@@ -1,0 +1,42 @@
+{
+  "last_run_utc": "2026-12-19T02:05:32+00:00",
+  "markets": [
+    "KR",
+    "US"
+  ],
+  "base_survivors": 1713,
+  "snapshot_tickers": 1713,
+  "market_survivors": {
+    "KR": 449,
+    "US": 1264
+  },
+  "ohlc_inconsistent": {
+    "KR": 0.0047,
+    "US": 0.0005
+  },
+  "last_price_date": "2026-12-18",
+  "fundamentals_available": 0.971,
+  "valuations_available": 0.966,
+  "signal_fill": {
+    "f_score": 0.886,
+    "altman_z": 0.877,
+    "accrual_ratio": 0.911,
+    "gross_profitability": 0.777
+  },
+  "fundamentals_asof": {
+    "KR": {
+      "median": "2026-09-30",
+      "latest": "2026-09-30",
+      "n": 432,
+      "stale_share": 0.002,
+      "expected": "2026-09-30"
+    },
+    "US": {
+      "median": "2026-09-30",
+      "latest": "2026-11-30",
+      "n": 1120,
+      "stale_share": 0.073,
+      "expected": "2026-09-30"
+    }
+  }
+}
