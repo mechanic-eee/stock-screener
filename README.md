@@ -1,4 +1,4 @@
-# stock-screener — 폭락주 스크리너 + 검증된 점수 모델
+# stock-screener — 폭락주 스크리너 + 보유·매도 관리
 
 5년 고가 대비 폭락한 종목(KR+US) 중 **회복 가능성 높은 쪽을 점수로 줄 세워** 발굴→결정→사이징→추적→감시까지 잇는 투자 보조 서비스. 점수는 **백테스트로 검증됐다**(2026-06).
 
@@ -8,9 +8,16 @@
 ## 한 줄 요약 (검증으로 확인)
 - 폭락주를 *그냥* 사면 동전던지기(승률~40%). **점수는 그 안에서 회복주 vs falling knife를 줄 세우는 랭킹 필터.**
 - 엣지 = **저변동성(ATR) + 부도회피(Altman) + 퀄리티(GP·Piotroski·재무)**. 두 시장 高검정력으로 확증(per-date IC t4~7). 가중치는 IC로 보정됨.
-- **랭킹엔 펀더 필수**(가격만은 최상위 역전) · **배치는 시장 200일선 위에서** · **바운스 기다리지 마라**. 상세: `docs/score-validation-2026-06-27.md`.
+- **랭킹엔 펀더 필수**(가격만은 최상위 역전) · 배치는 시장 200일선 위에서(위험 관리 규칙 — 수익 근거는 2026-12 재검증에서 무너짐) · **바운스 기다리지 마라**. 상세: `docs/score-validation-2026-06-27.md`.
 
 > **운영자는 `docs/사용-매뉴얼.md` 하나로 시작** — 요일별 사용법·알림 대응표·치트시트·고장 대응.
+
+## 보유·매도 화면과 자동 매도 (2026-12, 이 PC 전용)
+- `run_app.bat`으로 열면 스크리너 옆에 **보유·출구 / 주문 / 엔진·연결** 화면이 생긴다. 차트에서 손절선·익절선을 끌어 정한다.
+- 기본은 🧪 페이퍼(가상 체결)다. 실전은 토스증권 Open API로 연결한다: [`docs/토스증권-연결-가이드.md`](docs/토스증권-연결-가이드.md).
+- 장중 도달 규칙은 토스 서버의 조건주문으로 걸려 PC가 꺼져 있어도 동작하고, 종가 기준 규칙은 매일 21시 점검이 집행한다.
+- 자동 엔진은 **매도만** 한다. 설계와 안전장치: [`docs/trading-architecture.md`](docs/trading-architecture.md).
+- 호스팅된 앱(Streamlit Cloud)에는 이 화면이 등록되지 않는다. 휴대폰에서는 VPN과 비밀번호로 이 PC에 접속한다: [`docs/휴대폰에서-보기.md`](docs/휴대폰에서-보기.md).
 
 ## 닫힌 루프
 ```
@@ -25,7 +32,8 @@
 
 ## 구조
 ```
-app.py                 Streamlit 대시보드 (4그룹 지표 토글·행클릭 점수분해·레짐 배지·모바일 대응)
+app.py                 라우터 (비밀번호 게이트, TRADING_UI=1일 때만 매매 화면 등록)
+screener_page.py       스크리너 화면 (지표 토글·행클릭 점수분해·레짐 배지·모바일 대응)
 scan.py                CLI 스캔
 scripts/
   daily_scan.py        일일 스캔·알림 (GitHub Actions)
@@ -37,6 +45,7 @@ scripts/
   monitor.py           보유종목 손절이탈·DART위험공시 감시
   review.py            개인 보유 규율 대시보드 (holdings.json → 규칙 판정, 서비스정의서: docs/규율-대시보드-서비스정의서.md)
   daily.ps1            일일 리뷰 원클릭 (track+monitor+review, 평일 21:00 예약)
+  trader.py            자동 매도 CLI (status·daily·watch·arm·protect·broker-check·kill)
   selftest.py          검증된 가중치·파이프라인 회귀가드
 backtest/
   composite_decile_backtest.py  점수 검증 (production 필터를 PIT 슬라이스에 호출)
@@ -49,6 +58,9 @@ src/screener/
   models.py indicators.py scoring.py engine.py
   filters/   base(레지스트리) + 지표 필터 1파일씩 (score+weight, IC로 보정됨)
   data/ news/ notify/
+  trading/  rules(발동 의미)·protection·engine·guards·journal·store·service(화면·CLI가 부르는 창구)
+  broker/   base(증권사 접점)·paper(가상 체결)·toss(토스증권)
+  ui/       bracket_chart(드래그 차트)·desk(매매 화면)
 docs/                  서비스개요·점수활용가이드·검증리포트·전략·레짐·타이밍 …
 ```
 
@@ -56,8 +68,9 @@ docs/                  서비스개요·점수활용가이드·검증리포트·
 - 기본 게이트: 5년 고가 대비 −50%↓ + 유동성 하한. 합성점수 = Σ(가중치×신호점수)/Σ가중치.
 - 🟢 강: atr_risk(0.20)·fundamental(0.25)·altman_z(0.18)·piotroski(0.20)·gross_profit(0.10)
 - 🟡 약: relative_strength·weekly_macd(0.05)·rsi·bollinger·moving_average(0.05)
+- 🔎 옵션(레지스트리 가중 0, 화면에서 켜면 0.10): ROIC·이자보상배율·PSR·이익수익률·12개월 모멘텀 등 19개. 지표마다 한국·미국 시험 결과를 표시하고, 투자 스타일 7개로 한 번에 켤 수 있다(`docs/월가-지표-옵션-2026-12-23.md`). 일일 알림과 추천은 옵션을 쓰지 않는다.
 - ⚪ 제외(가중0): obv·volume_surge·accruals (예측력 0/음수로 검증됨)
-- 검증·근거: `docs/score-validation-2026-06-27.md` (적대적 검증 포함).
+- 검증·근거: `docs/score-validation-2026-06-27.md` (적대적 검증 포함). 2026-12 재최적화 결과는 **현행 유지**: `docs/weight-optimization-2026-12-22.md`, 신규 신호 51개: `docs/signal-candidates-2026-12-22.md`.
 
 ## 실행
 ```powershell
