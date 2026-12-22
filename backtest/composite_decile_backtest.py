@@ -285,7 +285,7 @@ def main() -> int:
 
     # v1: point-in-time fundamentals (US/EDGAR). The getter caches companyfacts per
     # ticker and slices to <=T; _signals_from_rows(rows,'KR') reuses production
-    # scoring (annual rows -> KR path makes _annualized_flow a no-op).
+    # scoring (annual rows -> the KR path of _annual is a no-op).
     fund_keys: list[str] = []
     fund_getter = None
     if args.fundamentals == "edgar":

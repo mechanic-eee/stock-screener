@@ -8,7 +8,7 @@
 **시세 기준일: 2026-09-18 종가 — 진입·손절·수량 초안의 기준. 주문 전 현재가로 재계산**
 펀더 기준: KR 2026-06-30(중앙값) · US 2026-06-30(중앙값) — 점수·게이트가 본 재무 분기
 
-**계좌 가정: KR ₩8,147,431 · US $9,810 · R 1.0% (data/portfolio.json) — 실계좌와 다르면 수량·비중은 예시일 뿐 · ⛔ 실계좌 신규 진입 차단 중(히트 12.2% > 6%) — 이번 픽은 페이퍼만, 실계좌는 축소 후**
+**계좌 가정: (비공개) · R 1.0% (data/portfolio.json) — 실계좌와 다르면 수량·비중은 예시일 뿐 · ⛔ 실계좌 신규 진입 차단 중 — 이번 픽은 페이퍼만, 실계좌는 축소 후**
 
 **레짐:** US 200일선↑ 진입가능 +5.3%(기준 2026-09-16)
 
@@ -17,7 +17,7 @@
 ## ⭐ NVO — Novo Nordisk A/S Common Stock (US) · 점수 85.6 · US 3/15위 · Healthcare · 낙폭 69% · ATR 3.0%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NVO&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NVO&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=NVO%20stock)
-- 진입초안 $41.71 · 손절초안 $38.62 (−7.4%) · 수량초안 31주 · 포지션 $1,293.01 (13.2%, R 1.0%)
+- 진입초안 $41.71 · 손절초안 $38.62 (−7.4%) · 수량초안 (비공개) · 포지션 (13.2%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -29,7 +29,7 @@
 ## ⭐ VET — Vermilion Energy Inc. Common (Canada) (US) · 점수 84.6 · US 4/15위 · Energy · 낙폭 52% · ATR 3.8%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=VET&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=VET&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=VET%20stock)
-- 진입초안 $12.62 · 손절초안 $11.41 (−9.5%) · 수량초안 81주 · 포지션 $1,022.22 (10.4%, R 1.0%)
+- 진입초안 $12.62 · 손절초안 $11.41 (−9.5%) · 수량초안 (비공개) · 포지션 (10.4%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -41,7 +41,7 @@
 ## ⭐ ROKU — Roku, Inc. - Class A Common Stock (US) · 점수 83.5 · US 6/15위 · Communication Services · 낙폭 55% · ATR 1.4%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=ROKU&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=ROKU&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=ROKU%20stock)
-- 진입초안 $155.12 · 손절초안 $149.74 (−3.5%) · 수량초안 9주 · 포지션 $1,396.08 (14.2%, R 1.0%)
+- 진입초안 $155.12 · 손절초안 $149.74 (−3.5%) · 수량초안 (비공개) · 포지션 (14.2%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -54,7 +54,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: ROKU와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=DV&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=DV&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=DV%20stock)
-- 진입초안 $13.49 · 손절초안 $13.17 (−2.4%) · 수량초안 109주 · 포지션 $1,470.41 (15.0%, R 1.0%)
+- 진입초안 $13.49 · 손절초안 $13.17 (−2.4%) · 수량초안 (비공개) · 포지션 (15.0%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -66,7 +66,7 @@
 ## ⭐ CRCT — Cricut, Inc. - Class A common stock (US) · 점수 82.5 · US 9/15위 · Technology · 낙폭 76% · ATR 3.8%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=CRCT&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=CRCT&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=CRCT%20stock)
-- 진입초안 $5.59 · 손절초안 $5.06 (−9.5%) · 수량초안 184주 · 포지션 $1,028.56 (10.5%, R 1.0%)
+- 진입초안 $5.59 · 손절초안 $5.06 (−9.5%) · 수량초안 (비공개) · 포지션 (10.5%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -79,7 +79,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NVO와 동일 섹터(Healthcare) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=VIR&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=VIR&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=VIR%20stock)
-- 진입초안 $10.52 · 손절초안 $9.22 (−12.3%) · 수량초안 75주 · 포지션 $789.00 (8.0%, R 1.0%)
+- 진입초안 $10.52 · 손절초안 $9.22 (−12.3%) · 수량초안 (비공개) · 포지션 (8.0%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -91,7 +91,7 @@
 ## PDD — PDD Holdings Inc. - American Depositary Shares (US) · 점수 82.1 · US 12/15위 · Consumer Cyclical · 낙폭 50% · ATR 2.6%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=PDD&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=PDD&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=PDD%20stock)
-- 진입초안 $78.76 · 손절초안 $73.64 (−6.5%) · 수량초안 18주 · 포지션 $1,417.68 (14.5%, R 1.0%)
+- 진입초안 $78.76 · 손절초안 $73.64 (−6.5%) · 수량초안 (비공개) · 포지션 (14.5%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -104,7 +104,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: ROKU와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=SIRI&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=SIRI&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=SIRI%20stock)
-- 진입초안 $28.56 · 손절초안 $26.56 (−7.0%) · 수량초안 49주 · 포지션 $1,399.44 (14.3%, R 1.0%)
+- 진입초안 $28.56 · 손절초안 $26.56 (−7.0%) · 수량초안 (비공개) · 포지션 (14.3%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -117,7 +117,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NVO와 동일 섹터(Healthcare) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=PODD&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=PODD&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=PODD%20stock)
-- 진입초안 $140.60 · 손절초안 $126.24 (−10.2%) · 수량초안 6주 · 포지션 $843.60 (8.6%, R 1.0%)
+- 진입초안 $140.60 · 손절초안 $126.24 (−10.2%) · 수량초안 (비공개) · 포지션 (8.6%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -130,7 +130,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: PDD와 동일 섹터(Consumer Cyclical) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=CAL&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=CAL&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=CAL%20stock)
-- 진입초안 $12.02 · 손절초안 $10.23 (−14.9%) · 수량초안 54주 · 포지션 $649.08 (6.6%, R 1.0%)
+- 진입초안 $12.02 · 손절초안 $10.23 (−14.9%) · 수량초안 (비공개) · 포지션 (6.6%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)

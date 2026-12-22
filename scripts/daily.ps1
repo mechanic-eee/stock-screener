@@ -35,8 +35,12 @@ $fail = 0
 # ran 4h (stale sidecar -> live DART calls), Task Scheduler killed the parent pwsh
 # at its ExecutionTimeLimit but the python child survived as an orphan and pushed
 # Telegram messages at 21:00. Orphans also fight over the SQLite cache.
+# Only the scripts THIS file launches (review/track/monitor/trader daily), by full path:
+# the old "*stock-screener*scripts*" pattern matched the venv path itself, so it also
+# killed the live watcher (trader.py watch) and the Streamlit app.
+$stepPattern = [regex]::Escape($PSScriptRoot) + '\\((review|track|monitor)\.py|trader\.py"?\s+daily)\b'
 $mine = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like "*stock-screener*scripts*" }
+    Where-Object { $_.CommandLine -and ($_.CommandLine -replace '/', '\') -match $stepPattern }
 foreach ($o in $mine) {
     Write-Host "cleanup: killing leftover python pid $($o.ProcessId)" -ForegroundColor Yellow
     & taskkill /PID $o.ProcessId /T /F 2>&1 | Out-Null
@@ -53,6 +57,14 @@ Write-Host "=== REVIEW (personal holdings: discipline dashboard) ===" -Foregroun
 $rev = @((Join-Path $PSScriptRoot "review.py"))
 if ($Telegram) { $rev += "--telegram" }
 & $py $rev 2>&1 | Out-Host
+if ($LASTEXITCODE -ne 0) { $fail = 1 }
+
+# TRADER runs right after REVIEW: exit rules (stop / take-profit) -> orders. Default mode is
+# paper (no real orders); see docs/trading-architecture.md. Exit 2 = config error.
+Write-Host "`n=== TRADER (exit rules: judge completed bars, place/refresh exit orders) ===" -ForegroundColor Cyan
+$trd = @((Join-Path $PSScriptRoot "trader.py"), "daily")
+if ($Telegram) { $trd += "--telegram" }
+& $py $trd 2>&1 | Out-Host
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
 
 Write-Host "`n=== TRACK (seeds / positions: return, days, stop distance) ===" -ForegroundColor Cyan
@@ -94,7 +106,8 @@ if (Test-Path (Join-Path $scr ".git")) {
 $inv = Join-Path $PSScriptRoot "..\..\stock-investing"
 if (Test-Path (Join-Path $inv ".git")) {
     try {
-        & git -C $inv add -A 2>&1 | Out-Null
+        # never push the broker access-token cache or lock files, even to a private repo
+        & git -C $inv add -A -- . ":(exclude)*kis_token*" ":(exclude)*toss_token*" ":(exclude)*.lock" 2>&1 | Out-Null
         & git -C $inv -c commit.gpgsign=false commit -q -m ("daily " + (Get-Date -Format "yyyy-MM-dd HH:mm")) 2>&1 | Out-Null
         & git -C $inv push -q origin main 2>&1 | Out-Host
         Write-Host "journal: committed + pushed (stock-investing)"

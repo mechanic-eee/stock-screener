@@ -118,6 +118,49 @@ def atr_risk_score(atr_pct: float) -> float:
     return _piecewise(atr_pct, [(2.0, 100), (4.0, 70), (7.0, 40), (12.0, 10), (15.0, 0)])
 
 
+def long_vol_score(mean_abs_ret_pct: float) -> float:
+    """Mean |daily return| over ~250 days, in % (close-to-close). Calmer = higher.
+
+    Curve fixed on 2017-2024 quantiles BEFORE the out-of-sample test
+    (docs/signal-candidates-2026-12-22.md §1.3); do not retune on later data."""
+    return _piecewise(mean_abs_ret_pct, [(1.2, 100), (2.0, 75), (3.0, 45), (4.5, 20), (7.0, 0)])
+
+
+def skewness_score(skew: float) -> float:
+    """Skewness of ~250 daily returns. Lottery-like positive skew scores low."""
+    return _piecewise(skew, [(-1.5, 90), (0.0, 60), (0.8, 45), (2.5, 10)])
+
+
+def high52_score(proximity: float) -> float:
+    """Close / 52-week high (0..1). Closer to the high scores higher."""
+    return _piecewise(proximity, [(0.35, 10), (0.6, 50), (0.85, 90)])
+
+
+# --- Optional Wall Street indicators (weight 0). Curves use rules of thumb practitioners quote,
+# fixed before any test: docs/월가-지표-옵션-2026-12-23.md §0.2. Do not retune on results. ---
+OPTION_CURVES: dict[str, list[tuple[float, float]]] = {
+    "earnings_yield": [(0.0, 0), (0.05, 50), (0.10, 80), (0.20, 100)],
+    "psr": [(0.3, 100), (1.0, 75), (3.0, 40), (10.0, 0)],
+    "cfo_yield": [(0.0, 0), (0.05, 50), (0.10, 80), (0.20, 100)],
+    "roic": [(0.0, 0), (0.08, 50), (0.15, 80), (0.25, 100)],
+    "cfo_assets": [(-0.05, 0), (0.0, 30), (0.05, 55), (0.10, 80), (0.20, 100)],
+    "interest_cover": [(0.0, 0), (1.0, 25), (3.0, 60), (8.0, 90), (15.0, 100)],
+    "cash_runway": [(0.0, 0), (12.0, 30), (24.0, 60), (48.0, 80)],      # months; self-funding = 100
+    "rev_growth": [(-0.20, 0), (0.0, 40), (0.10, 60), (0.25, 85), (0.50, 100)],
+    "margin_trend": [(-0.10, 0), (0.0, 50), (0.10, 100)],
+    "rule40": [(-0.20, 0), (0.0, 20), (0.20, 50), (0.40, 85), (0.60, 100)],
+    "mom_12_1": [(-0.60, 0), (-0.30, 25), (0.0, 60), (0.50, 100)],
+    "trend_template": [(0.0, 0), (1.0, 100)],                            # share of conditions met
+    "updown_vol": [(0.5, 0), (1.0, 50), (1.5, 80), (2.0, 100)],
+    "beta": [(0.3, 100), (0.8, 75), (1.2, 50), (2.0, 10), (2.5, 0)],
+    "max_ret": [(3.0, 100), (6.0, 70), (10.0, 40), (20.0, 10), (30.0, 0)],
+}
+
+
+def option_score(key: str, x: float) -> float:
+    return _piecewise(x, OPTION_CURVES[key])
+
+
 def obv_accumulation_score(net_ratio: float) -> float:
     """OBV net accumulation over the window as a fraction of traded volume.
 

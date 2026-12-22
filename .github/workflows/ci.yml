@@ -43,3 +43,65 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python tests/test_recommend.py
+
+      - name: Track corporate-action tests
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_track_corp_action.py
+
+      - name: Trading subsystem tests (no network, temp dirs only)
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests/test_trading_rules.py
+          python tests/test_trading_infra.py
+          python tests/test_trading_engine.py
+          python tests/test_trading_service.py
+          python tests/test_trading_protect.py
+          python tests/test_broker_toss.py
+          python tests/test_toss_engine.py
+
+      - name: Valuation + reference indicator tests
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests/test_valuation_ttm.py
+          python tests/test_reference_indicators.py
+          python tests/test_style_options.py
+          python tests/test_annual_basis.py
+
+      - name: Bracket chart component tests
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_bracket_chart.py
+
+      - name: Trading pages (router, password gate, holdings / orders / engine; synthetic data)
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_trading_pages.py
+
+      - name: Phone access (password gate; launcher and Tailscale script are Windows-only)
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_remote_access.py
+
+  # Random scenarios, injected crashes and write failures against the sell engine
+  # (fake broker, temp dirs). Slow on few cores, so it runs next to the main job.
+  trading-faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fault injection
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_trading_chaos.py

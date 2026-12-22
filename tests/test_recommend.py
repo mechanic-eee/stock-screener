@@ -147,7 +147,15 @@ def test_seed_cohort_survives_decision() -> None:
         "| 2026-07-18 | 259630 | 매수 | 9720 | 7923 | 55 | 5% | 페이퍼 (점수 85) | 보유(페이퍼) | — |",
     ]), encoding="utf-8")
 
-    items = track._collect(wl, dc)
+    # 대조군 표는 격리한다: _collect는 모듈 전역 track.CONTROL(실제 저널)을 읽는데,
+    # 실저널에 NVO 대조군 행(2026-09-24)이 생긴 뒤로 이 테스트가 로컬에서만 깨졌다
+    # (CI에는 저널이 없어 통과 — 테스트가 운영 데이터에 의존하던 격리 누락).
+    orig_control = track.CONTROL
+    track.CONTROL = tmp / "no-control.md"
+    try:
+        items = track._collect(wl, dc)
+    finally:
+        track.CONTROL = orig_control
     nvo = [r for r in items if r["ticker"] == "NVO"]
     amp = [r for r in items if r["ticker"] == "259630"]
     # NVO: 6/25 시드(watchlist)와 7/20 실포지션(decision) 둘 다 살아야 한다
@@ -671,18 +679,22 @@ def test_account_heat():
     def row(tkr, mk, price, sh, stop):
         return {"h": {"ticker": tkr, "market": mk, "shares": sh, "stop": stop}, "price": price}
     fx = 1460.0
-    rows = [row("KRX", "KR", 62600.0, 130, 45000),   # (17,600×130)/1460 = $1,567 risk, $5,574 value
-            row("SNDK", "US", 1740.0, 1, 1465.0),      # $275 risk
+    rows = [row("KRX", "KR", 50000.0, 150, 36500),   # (13,500×150)/1460 = $1,387 risk, $5,137 value
+            row("BIGP", "US", 1700.0, 1, 1425.0),      # $275 risk
             row("NOSTOP", "US", 100.0, 10, None),      # no stop -> $1,000 risk (=value)
             row("NOPX", "US", None, 5, 50.0)]          # skipped
-    st, line = review._account_heat(rows, fx, cash_krw=9431, cash_usd=4000.0)
-    total = 62600 * 130 / fx + 1740 + 1000 + 9431 / fx + 4000
-    risk = 17600 * 130 / fx + 275 + 1000
+    st, line = review._account_heat(rows, fx, cash_krw=73000, cash_usd=4000.0)
+    total = 50000 * 150 / fx + 1700 + 1000 + 73000 / fx + 4000
+    risk = 13500 * 150 / fx + 275 + 1000
     assert abs(st["total_usd"] - round(total)) <= 1 and abs(st["open_risk_usd"] - round(risk)) <= 1
     assert abs(st["heat_pct"] - risk / total * 100) < 0.05
     assert st["n_positions"] == 3 and st["skipped"] == ["NOPX"]
     assert st["block_new"] is True and any("히트" in r for r in st["reasons"]) and "⛔" in line
     assert st["worst"]["ticker"] == "KRX"
+
+    # a stop that was already crossed protects nothing -> full value, not zero (2026-12-22)
+    st, _ = review._account_heat([row("B", "US", 40.0, 10, 60.0), row("C", "US", 50.0, 2, 50.0)], fx, cash_usd=500.0)
+    assert st["open_risk_usd"] == 500 and abs(st["heat_pct"] - 50.0) < 0.05, st
 
     # small book -> no block; six positions -> block by count
     st, line = review._account_heat([row("A", "US", 100.0, 1, 95.0)], fx, cash_usd=10_000.0)
@@ -723,7 +735,7 @@ def test_paper_auto_exit_and_close_position():
         "| _예) 2026-06-25_ | _005930_ | _매수_ | _58,400_ | _52,000_ | _17_ | _10%_ | _x_ | _보유_ | _—_ |",
         "| 2026-07-18 | 259630 | 매수 | 9,720 | 7,923 | 55 | 5% | a (점수 85) | 보유(페이퍼) | — |",
         "| 2026-08-17 | 259630 | 추가매수 | 10,170 | 8,727 | 51 | 7% | b (점수 85) | 보유(페이퍼) | — |",
-        "| 2026-08-11 | NVO | 매수 | 47.59 | 43.10 | 20 | 10% | c | 보유 | — |",
+        "| 2026-08-11 | DEMO | 매수 | 60.00 | 55.00 | 10 | 10% | c | 보유 | — |",
         "", "## 🗒 결정 로그 (관망·보류 포함, append-only, 최신 위)", "> note", "",
         "- [2026-09-05] older bullet", ""]), encoding="utf-8")
     jl = tmp / "decisions.jsonl"
@@ -734,7 +746,7 @@ def test_paper_auto_exit_and_close_position():
                                     date_str="2026-09-04", src="auto-stop", code="손절")
         assert res and len(res["rows"]) == 2 and res["paper"] is True
         txt = dec.read_text(encoding="utf-8")
-        assert txt.count("| 청산(페이퍼) |") == 2 and "| 보유 | — |" in txt      # both tranches closed, NVO untouched
+        assert txt.count("| 청산(페이퍼) |") == 2 and "| 보유 | — |" in txt      # both tranches closed, DEMO untouched
         assert "8,500 (-12.6%)" in txt and "8,500 (-16.4%)" in txt
         bl = [ln for ln in txt.splitlines() if ln.startswith("- [2026-09-04] 259630 청산(페이퍼)")]
         assert bl and "| verdict=청산 | src=auto-stop | px=8500 | code=손절" in bl[0]
@@ -745,10 +757,10 @@ def test_paper_auto_exit_and_close_position():
         assert decide.close_position("ZZZ", 1.0) is None
         # same ticker paper + real: only_paper=True closes the paper row only
         dec.write_text(dec.read_text(encoding="utf-8").replace(
-            "| 2026-08-11 | NVO | 매수 | 47.59 | 43.10 | 20 | 10% | c | 보유 | — |",
-            "| 2026-08-17 | SIRI | 매수 | 28.46 | 25.93 | 37 | 11% | p | 보유(페이퍼) | — |\n"
-            "| 2026-08-17 | SIRI | 매수 | 28.35 | 25.93 | 37 | 11% | r | 보유 | — |"), encoding="utf-8")
-        res = decide.close_position("SIRI", 25.5, note="auto", date_str="2026-09-10", only_paper=True)
+            "| 2026-08-11 | DEMO | 매수 | 60.00 | 55.00 | 10 | 10% | c | 보유 | — |",
+            "| 2026-08-17 | EXMP | 매수 | 20.10 | 18.00 | 50 | 10% | p | 보유(페이퍼) | — |\n"
+            "| 2026-08-17 | EXMP | 매수 | 20.00 | 18.00 | 50 | 10% | r | 보유 | — |"), encoding="utf-8")
+        res = decide.close_position("EXMP", 17.5, note="auto", date_str="2026-09-10", only_paper=True)
         assert res and len(res["rows"]) == 1 and res["paper"] is True
         t2 = dec.read_text(encoding="utf-8")
         assert "| r | 보유 | — |" in t2 and "| p | 청산(페이퍼) |" in t2
@@ -794,14 +806,14 @@ def test_control_cohort_and_verdict_summary():
         "## 📌 포지션", "",
         "| 날짜 | 티커 | 액션 | 진입가 | 손절 | 수량 | 비중% | 논거 (점수) | 상태 | 청산가/수익률 |",
         "|---|---|---|---|---|---|---|---|---|---|",
-        "| 2026-08-17 | SIRI | 매수 | 28.46 | 25.93 | 37 | 11% | p | 보유(페이퍼) | — |",
-        "| 2026-08-17 | SIRI | 매수 | 28.35 | 25.93 | 37 | 11% | r | 보유 | — |", ""]), encoding="utf-8")
+        "| 2026-08-17 | EXMP | 매수 | 20.10 | 18.00 | 50 | 10% | p | 보유(페이퍼) | — |",
+        "| 2026-08-17 | EXMP | 매수 | 20.00 | 18.00 | 50 | 10% | r | 보유 | — |", ""]), encoding="utf-8")
     track.CONTROL = tmp / "none.md"
     try:
         pos = track._collect(tmp / "nowl.md", dec2)
     finally:
         track.CONTROL = orig
-    assert sorted((r["ticker"], bool(r.get("paper"))) for r in pos) == [("SIRI", False), ("SIRI", True)]
+    assert sorted((r["ticker"], bool(r.get("paper"))) for r in pos) == [("EXMP", False), ("EXMP", True)]
 
     valid = [
         {"date": date(2026, 7, 18), "paper": True, "control": False, "source": "decision", "ret": 8.0,

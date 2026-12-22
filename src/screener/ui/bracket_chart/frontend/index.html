@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bracket_chart</title>
+<!-- One self-contained file on purpose: Streamlit serves component .html with
+     no-cache but other assets as cacheable, so a split .js could go stale after an
+     update. No external requests, no build step. -->
+<style>
+  :root {
+    --bg: #fff; --panel: #f6f7f9; --text: #1f2430; --muted: #5f6777; --line: #dfe2e8;
+    --up: #d92d2d; --down: #2563eb; --warn: #9a5b00; --warn-bg: #fff4dc; --focus: #10b981;
+  }
+  :root.dark {
+    --panel: #1b1e26; --text: #f1f3f7; --muted: #a4acbb; --line: #333845;
+    --up: #ff7070; --down: #6ea8ff; --warn: #ffcf70; --warn-bg: #3a2d10;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body, button { font: 13px/1.45 var(--font, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif); }
+  #app { padding: 2px; font-variant-numeric: tabular-nums; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; min-height: 30px; }
+  .ranges { display: flex; }
+  .ranges button { border: 0; background: none; color: var(--muted); padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+  .ranges button[aria-pressed=true] { background: var(--panel); color: var(--text); font-weight: 600; }
+  #rr { margin-left: auto; white-space: nowrap; color: var(--muted); }
+  #rr b { color: var(--text); font-size: 15px; }
+
+  button.act { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 7px;
+    padding: 4px 10px; min-height: 30px; cursor: pointer; white-space: nowrap; }
+  button.act:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .42; cursor: not-allowed; }
+  button:focus-visible, .handle:focus-visible .pill { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  #plot { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .handle { position: absolute; left: 0; height: 0; outline: none; z-index: 1; }
+  .handle:hover, .handle:focus { z-index: 2; }
+  .handle.drag { z-index: 3; }
+  .strip { position: absolute; left: 0; right: 0; top: -7px; height: 14px; cursor: ns-resize; touch-action: none; }
+  .pill { position: absolute; left: 6px; top: 0; transform: translateY(-50%); padding: 3px 9px 3px 6px; border-radius: 7px;
+    color: #fff; font-size: 12px; line-height: 18px; white-space: nowrap; cursor: ns-resize; touch-action: none;
+    user-select: none; -webkit-user-select: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .pill::before { content: ""; position: absolute; inset: -9px -8px; }
+  .stop .pill { background: #1d5fe0; }
+  .tp .pill { background: #cf2929; }
+  .handle.changed .pill { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; }
+  .stop.changed .pill { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #1d5fe0; }
+  .tp.changed .pill { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #cf2929; }
+  .pill .grip { margin-right: 5px; opacity: .8; }
+  .pill b + span, .pill span + span { margin-left: 7px; }
+  .pill .more { display: none; margin-left: 16px; opacity: .95; }
+  .handle.drag .more, .handle:focus-visible .more { display: block; }
+  .locked .strip, .locked .pill { cursor: default; touch-action: auto; }
+  /* A line that does not exist yet: dashed, hollow, and it says so — never to be mistaken for a set price. */
+  .ghost .pill { background: var(--bg); border: 1.5px dashed currentColor; box-shadow: none; padding: 2px 9px 2px 6px; }
+  .ghost.stop, .ghost.stop .pill { color: var(--down); } .ghost.tp, .ghost.tp .pill { color: var(--up); }
+  .ghost .strip::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; border-top: 1.5px dashed currentColor; opacity: .4; }
+  #plot.live canvas { cursor: ns-resize; }
+  /* one line that never changes height: the instruction, or the candle under the mouse */
+  #say { flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+  #tip b { font-weight: 600; } #tip .s { color: var(--down); } #tip .t { color: var(--up); }
+  /* On touch only the label drags; the rest of the line scrolls the page as usual. */
+  @media (pointer: coarse) {
+    .strip { display: none; }
+    .pill { padding: 6px 11px 6px 8px; }
+    button.act, .ranges button { min-height: 40px; }
+  }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .card { background: var(--panel); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .card h3 { margin: 0; font-size: 13px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .card h3 i { width: 14px; height: 3px; border-radius: 2px; align-self: center; }
+  .card h3 b { font-size: 18px; }
+  .card h3 s { color: var(--muted); font-weight: 400; font-size: 12px; text-decoration: none; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 6px 0 8px; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btns .clear { margin-left: auto; }
+  .chip { display: block; margin: 0 0 8px; padding: 3px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .none { color: var(--muted); margin: 6px 0 10px; }
+  #lock { margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) {
+    .cards { grid-template-columns: 1fr; }
+    #say { flex-basis: 100%; order: 9; }
+    .ranges button { padding: 4px 7px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="ranges" role="group" aria-label="표시 기간"></div>
+    <span id="say"><span id="tip"></span><span id="hover"></span></span>
+    <span id="rr"></span>
+    <button class="act" id="reset" type="button">되돌리기</button>
+  </div>
+  <div id="plot">
+    <canvas role="img" aria-label="일봉 캔들 차트"></canvas>
+    <div class="handle tp" data-k="tp" role="slider" tabindex="0" aria-orientation="vertical" aria-label="익절가" hidden>
+      <div class="strip"></div><div class="pill"></div></div>
+    <div class="handle stop" data-k="stop" role="slider" tabindex="0" aria-orientation="vertical" aria-label="손절가" hidden>
+      <div class="strip"></div><div class="pill"></div></div>
+  </div>
+  <div class="cards"><section class="card" id="card-stop"></section><section class="card" id="card-tp"></section></div>
+  <div id="lock" hidden></div>
+</div>
+
+<script>
+"use strict";
+/* ---------- ticks: mirror of screener/trading/ticks.py (pinned by tests) ---------- */
+const KR_TICKS = [[2000, 1], [5000, 5], [20000, 10], [50000, 50], [200000, 100], [500000, 500]];
+const KR_TICK_TOP = 1000;
+const US_TICK = 0.01, US_TICK_SUB_DOLLAR = 0.0001;
+
+const BracketTicks = (() => {
+  const SCALE = 10000;                       // every tick is a whole number of 1/10000
+  function tickSize(m, p) {
+    if (m === "KR") { for (const [bound, t] of KR_TICKS) if (p < bound) return t; return KR_TICK_TOP; }
+    return p >= 1 ? US_TICK : US_TICK_SUB_DOLLAR;
+  }
+  function on(p, t, mode) {                  // epsilon absorbs binary noise (1.005 -> 100.4999…)
+    const ti = Math.round(t * SCALE), q = p * SCALE / ti, e = q * 1e-12;
+    const n = mode === "down" ? Math.floor(q + e) : mode === "up" ? Math.ceil(q - e) : Math.floor(q + 0.5 + e);
+    return n * ti / SCALE;
+  }
+  function round(m, p, mode) {
+    const t = tickSize(m, p);
+    let q = on(p, t, mode);
+    if (mode !== "down" && q > 0) { const t2 = tickSize(m, q); if (t2 !== t) q = on(q, t2, "up"); }
+    return q > 0 ? q : t;
+  }
+  function step(m, p, n) {
+    p = round(m, p, "nearest");
+    for (let i = Math.abs(n); i > 0; i--)
+      p = n > 0 ? round(m, p + tickSize(m, p), "nearest") : round(m, p * (1 - 1e-9), "down");
+    return p;
+  }
+  return { tickSize, step, down: (m, p) => round(m, p, "down"), up: (m, p) => round(m, p, "up"),
+           nearest: (m, p) => round(m, p, "nearest") };
+})();
+window.BracketTicks = BracketTicks;
+
+/* ---------- state ---------- */
+const $ = (s) => document.querySelector(s);
+const plot = $("#plot"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+const handles = { stop: $(".handle.stop"), tp: $(".handle.tp") };
+const NAME = { stop: "손절", tp: "익절" };
+const COST = "평단", costName = () => A.entry_label || COST;     // a buy ticket has no average cost yet, only a price to pay
+const RANGES = [["1개월", 21], ["3개월", 63], ["6개월", 126], ["1년", 252], ["전체", 1e9]];
+
+let A = null;                                // latest args from Python
+let S = { stop: null, tp: null };            // lines as shown now
+let base = { stop: null, tp: null };         // target of "되돌리기"
+let lastArgs = null, lastRev = null, seq = 0, sent = [];
+let drag = null, keyTimer = null, keyFrom = null, revealed = false;
+let nBars = 126, view = null, fit = {}, hoverX = null, hoverY = null, dark = false, frameH = 0;
+
+const argLevels = () => ({ stop: A.stop, tp: A.take_profit });
+const same = (a, b) => a.stop === b.stop && a.tp === b.tp;
+const locked = () => A.locked || A.last == null;
+const COARSE = matchMedia("(pointer: coarse)");  // finger: a drag on the plot scrolls the page, so only labels drag
+const ghost = (k) => S[k] == null && !locked();  // the line is not set; its label offers a place to start from
+
+/* ---------- Streamlit protocol ---------- */
+const post = (type, d) => window.parent.postMessage({ isStreamlitMessage: true, type, ...d }, "*");
+function commit(event) {
+  seq++;
+  sent.push({ ...S }); if (sent.length > 30) sent.shift();
+  post("streamlit:setComponentValue", { dataType: "json",
+    value: { stop: S.stop, take_profit: S.tp, event, seq } });
+}
+window.addEventListener("message", (e) => {
+  if (!e.data || e.data.type !== "streamlit:render") return;
+  A = e.data.args;
+  if (e.data.disabled) A.locked = true;
+  applyTheme(e.data.theme);
+  if (lastArgs === null) {                   // first render
+    S = argLevels(); lastArgs = argLevels(); base = argLevels(); lastRev = A.revision; seq = A.ack || 0;
+    if (A.last != null && A.bars.length) nBars = firstRange();
+  }
+  if (A.locked) cancelEdit();
+  if (!drag && !keyTimer) sync();
+  if (A.saved) base = { stop: A.saved.stop, tp: A.saved.take_profit };
+  render();
+  if (!A.reveal) revealed = false;
+  else if (!revealed) { revealed = true; requestAnimationFrame(bringIntoView); }
+});
+/* The page around the frame has the same origin, so the frame can ask it to scroll. */
+function bringIntoView() {
+  try {
+    const f = window.frameElement, el = f.closest('[data-testid="stColumn"]') || f;
+    if (el.getBoundingClientRect().top > window.parent.innerHeight * .55) el.scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (_) { /* a host that isolates the frame: nothing to do */ }
+}
+
+/* Adopt Python's levels only when Python really moved them. A run that began before
+   the user's latest action (ack < seq), or that is echoing an older action, must not
+   yank the line back. */
+function sync() {
+  const cur = argLevels();
+  if (A.revision !== lastRev) {
+    lastRev = A.revision; lastArgs = cur; S = { ...cur }; base = { ...cur }; sent = []; fit = {};
+    return;
+  }
+  if (A.ack != null && A.ack < seq) return;
+  if (same(cur, lastArgs)) return;
+  lastArgs = cur;
+  const i = sent.findLastIndex((v) => same(v, cur));
+  if (i >= 0 && i < sent.length - 1) return;
+  if (i < 0) base = { ...cur };              // an outside change is the new reference point
+  S = { ...cur }; sent = [];
+}
+
+function applyTheme(t) {
+  const r = document.documentElement;
+  const bg = (t && t.backgroundColor) || "#ffffff";
+  const m = /^#(..)(..)(..)/.exec(bg);
+  dark = m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) < 128
+           : !!(t && t.base === "dark");
+  r.classList.toggle("dark", dark);
+  r.style.setProperty("--bg", bg);
+  if (t && t.textColor) r.style.setProperty("--text", t.textColor);
+  if (t && t.primaryColor) r.style.setProperty("--focus", t.primaryColor);
+}
+
+/* ---------- formatting ---------- */
+const group = (v, d) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const dec = (p) => A.market === "KR" ? 0 : p < 1 ? 4 : 2;
+const num = (p) => group(p, dec(p));
+const price = (p) => A.market === "KR" ? num(p) + "원" : "$" + num(p);
+const sign = (v, zero) => zero ? "" : v < 0 ? "−" : "+";
+function pct(v, d = 1) { const a = Math.abs(v * 100).toFixed(d); return sign(v, +a === 0) + a + "%"; }
+function money(v, compact) {
+  const d = A.market === "KR" || (compact && Math.abs(v) >= 100) ? 0 : 2;
+  const a = group(Math.abs(v), d), s = sign(v, Math.abs(v) < 0.5 * 10 ** -d);
+  return A.market === "KR" ? s + a + "원" : s + "$" + a;
+}
+const cls = (v) => v > 0 ? "up" : v < 0 ? "down" : "";
+
+/* ---------- numbers ---------- */
+/* The price is already past this level (below the stop / above the target): nothing can be
+   sold there any more, so the money shown is what selling at the current price gives. */
+function passed(k, p) { return p != null && A.last != null && (k === "stop" ? p >= A.last : p <= A.last); }
+function metrics(k, p) {
+  const ref = A.entry ?? A.last, all = A.shares, over = passed(k, p);
+  const qty = k === "tp" && A.tp_shares ? Math.min(A.tp_shares, all ?? A.tp_shares) : all;
+  const pnl = qty && !(over && !A.entry) ? ((over ? A.last : p) - ref) * qty : null;
+  return { qty, pnl, over, last: p / A.last - 1, entry: A.entry ? p / A.entry - 1 : null,
+           acct: pnl != null && A.account_value ? pnl / A.account_value : null,
+           atr: A.atr ? Math.abs(A.last - p) / A.atr : null };
+}
+/* R is entry − stop, like rules.risk_reward. Once the stop is at or above the entry
+   (profit locked in) that is undefined, so distances from the current price are used. */
+function riskRef(stop) {
+  if (stop == null) return null;
+  if (A.entry && stop < A.entry) return { from: A.entry, r: A.entry - stop, name: costName() + " 기준" };
+  return stop < A.last ? { from: A.last, r: A.last - stop, name: "현재가 기준" } : null;
+}
+function rr() {
+  const f = riskRef(S.stop);
+  return f && S.tp != null && S.tp > f.from && !passed("tp", S.tp) ? { v: (S.tp - f.from) / f.r, name: f.name } : null;
+}
+function warning(k) {                        // short live hints; full text: rules.level_warnings
+  const p = S[k];
+  if (p == null) return "";
+  if (S.stop != null && S.tp != null && S.stop >= S.tp) return "손절가가 익절가 이상입니다";
+  if (k === "stop" && p >= A.last) return "현재가 이상: 켜면 바로 매도됩니다";
+  if (k === "tp" && p <= A.last) return "현재가 이하: 켜면 바로 매도됩니다";
+  if (k === "stop" && A.atr && (A.last - p) / A.atr < 1) return "1×ATR 안쪽: 평소 흔들림에도 발동(휩쏘)";
+  return "";
+}
+function presets(k) {
+  const m = A.market, T = BracketTicks, out = [];
+  const entryOk = A.entry && (k === "stop" ? A.entry < A.last : A.entry > A.last);
+  if (k === "stop") {
+    const p = A.atr ? A.last - 2.5 * A.atr : 0;
+    out.push(["2.5×ATR", p > 0 ? T.down(m, p) : null, A.atr ? "" : "ATR 값이 없습니다"]);
+  } else {
+    const f = riskRef(S.stop);
+    for (const n of [2, 3]) {
+      const p = f ? T.nearest(m, f.from + n * f.r) : null;
+      out.push(["+" + n + "R", p > A.last ? p : null,
+        !f ? "손절선이 현재가 아래에 있어야 R을 계산합니다" : "현재가가 이미 이 가격을 넘었습니다"]);
+    }
+  }
+  if (costName() === COST) out.push(["본전", entryOk ? T.up(m, A.entry) : null,
+    !A.entry ? "평단이 없습니다" : k === "stop" ? "현재가가 평단 이하입니다" : "이미 평단 위입니다"]);
+  return out;
+}
+function defaultLevel(k) {
+  const m = A.market, T = BracketTicks;
+  if (k === "stop") { const p = A.last - 2.5 * (A.atr || 0); return T.down(m, A.atr && p > 0 ? p : A.last * 0.92); }
+  const two = presets("tp")[0][1];
+  return two ?? T.up(m, A.last + (A.atr ? 5 * A.atr : A.last * 0.15));
+}
+
+/* Where a level chosen by pressing the plot itself may lie: a stop stays below the current
+   price and a target above it, whatever the pointer does. (Dragging a label is not limited:
+   that is a deliberate act on an existing line, and the warning chip covers it.) */
+function clampSide(k, p) {
+  const m = A.market, T = BracketTicks, q = T.nearest(m, Math.max(p, 1e-6));
+  if (k === "stop") return Math.min(q, T.step(m, T.down(m, A.last), T.down(m, A.last) === A.last ? -1 : 0));
+  return Math.max(q, T.step(m, T.up(m, A.last), T.up(m, A.last) === A.last ? 1 : 0));
+}
+
+/* ---------- geometry ---------- */
+const AXIS_H = 22, ROOM = { below: .3, above: .22 };      // share of the plot kept free on each side of the price
+let W = 0, H = 0, axisW = 60, plotH = 0;
+const yOf = (p) => (view.hi - p) / (view.hi - view.lo) * plotH;
+const pAt = (y) => view.hi - y / plotH * (view.hi - view.lo);
+const sideAt = (y) => y > yOf(A.last) ? "stop" : "tp";
+const visible = () => A.bars.slice(-nBars);
+
+/* Candles set the scale; it stretches to include the lines, but not so far that the
+   candles become a flat strip. A line left outside gets an edge label. */
+function computeView() {
+  const b = visible();
+  let lo = Math.min(A.last, ...b.map((r) => r[3])), hi = Math.max(A.last, ...b.map((r) => r[2]));
+  if (hi - lo < A.last * 0.04) { lo -= A.last * 0.04; hi += A.last * 0.04; }
+  const limit = (hi - lo) * 2.2;
+  const lv = [["stop", S.stop], ["tp", S.tp], ["entry", A.entry]].filter((x) => x[1] != null)
+    .sort((x, y) => Math.abs(x[1] - A.last) - Math.abs(y[1] - A.last));
+  for (const [k, p] of lv) {
+    const l = Math.min(lo, p), h = Math.max(hi, p);
+    if (fit[k] || h - l <= limit) { lo = l; hi = h; }
+  }
+  const pad = (hi - lo) * 30 / Math.max(60, plotH - 60);
+  lo -= pad; hi += pad;
+  if (!locked()) {                           // room to drag on both sides, also for a stock sitting at its low
+    lo = Math.min(lo, A.last - (hi - A.last) * ROOM.below / (1 - ROOM.below));
+    hi = Math.max(hi, A.last + (A.last - Math.max(0, lo)) * ROOM.above / (1 - ROOM.above));
+  }
+  view = { lo: Math.max(0, lo), hi };
+}
+/* The first period shown: the longest one in which the candles span no more than 1.2x the
+   current price. A stock that fell from 300 to 85 would otherwise squeeze every useful stop
+   into a few pixels. The buttons still offer the longer periods. */
+function firstRange() {
+  for (const n of [126, 63, 21]) {
+    const b = A.bars.slice(-n);
+    if (Math.max(...b.map((r) => r[2])) - Math.min(...b.map((r) => r[3])) <= A.last * 1.2) return n;
+  }
+  return 21;
+}
+
+/* ---------- drawing ---------- */
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function niceStep(range, n) {
+  const raw = range / n, e = 10 ** Math.floor(Math.log10(raw)), f = raw / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+}
+function hline(y, color, dash, width, alpha) {
+  if (y < 0 || y > plotH) return;
+  ctx.save(); ctx.globalAlpha = alpha ?? 1; ctx.strokeStyle = color; ctx.lineWidth = width || 1; ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W - axisW, Math.round(y) + .5); ctx.stroke(); ctx.restore();
+}
+function draw() {
+  W = plot.clientWidth; H = plot.clientHeight; plotH = H - AXIS_H;
+  if (!W || !A) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const font = getComputedStyle(document.body).fontFamily;
+  ctx.font = "12px " + font; ctx.textBaseline = "middle";
+  if (A.last == null) {
+    ctx.fillStyle = css("--muted"); ctx.textAlign = "center";
+    ctx.fillText("시세가 없어 차트를 그릴 수 없습니다", W / 2, H / 2); return;
+  }
+  if (!drag) computeView();
+  const C = { text: css("--text"), muted: css("--muted"), line: css("--line"), up: css("--up"), down: css("--down"), bg: css("--bg") };
+  axisW = Math.ceil(ctx.measureText(num(Math.max(view.hi, 1))).width) + 16;
+  const pw = W - axisW, bars = visible();
+
+  // zones between the current price and each line
+  const zone = (a, b, c) => { const y1 = Math.max(0, yOf(a)), y2 = Math.min(plotH, yOf(b));
+    if (y2 > y1) { ctx.globalAlpha = dark ? .13 : .08; ctx.fillStyle = c; ctx.fillRect(0, y1, pw, y2 - y1); ctx.globalAlpha = 1; } };
+  if (S.stop != null) zone(A.last, S.stop, C.down);
+  if (S.tp != null) zone(S.tp, A.last, C.up);
+
+  // grid + price axis
+  const st = niceStep(view.hi - view.lo, Math.max(3, plotH / 55)), grid = [];
+  for (let p = Math.ceil(view.lo / st) * st; p < view.hi; p += st) if (p > 0) grid.push(p);
+  for (const p of grid) hline(yOf(p), C.line, null, 1, .6);
+
+  // candles
+  // the strip on the right stays free for the 현재가 / 평단 names
+  const slot = (pw - 46) / (bars.length + 1), x = (i) => (i + 1) * slot, bw = Math.max(1, Math.min(14, slot * .68));
+  bars.forEach(([, o, h, l, c], i) => {
+    ctx.fillStyle = c >= o ? C.up : C.down;
+    const cx = x(i), yo = yOf(o), yc = yOf(c);
+    ctx.fillRect(cx - .5, yOf(h), 1, Math.max(1, yOf(l) - yOf(h)));
+    ctx.fillRect(cx - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yo - yc)));
+  });
+
+  // time axis: buy marker first, month labels where they fit
+  const ay = plotH + AXIS_H / 2 + 1, used = [];
+  hline(plotH - .5, C.line);
+  if (A.entry_date && bars.length) {
+    let i = bars.findIndex((r) => r[0] >= A.entry_date), t = "매수 " + A.entry_date.slice(2), old = A.entry_date < bars[0][0];
+    if (i < 0) i = bars.length - 1;
+    if (old) t = "◀ " + t;
+    const tw = ctx.measureText(t).width + 10, cx = old ? tw / 2 : Math.min(pw - tw / 2, Math.max(tw / 2, x(i)));
+    if (!old) { ctx.save(); ctx.strokeStyle = C.muted; ctx.setLineDash([2, 3]); ctx.beginPath();
+      ctx.moveTo(Math.round(x(i)) + .5, 0); ctx.lineTo(Math.round(x(i)) + .5, plotH); ctx.stroke(); ctx.restore(); }
+    ctx.fillStyle = css("--panel"); ctx.fillRect(cx - tw / 2, plotH + 2, tw, AXIS_H - 3);
+    ctx.fillStyle = C.text; ctx.textAlign = "center"; ctx.fillText(t, cx, ay);
+    used.push([cx - tw / 2, cx + tw / 2]);
+  }
+  ctx.fillStyle = C.muted; ctx.textAlign = "center";
+  let prev = null;
+  bars.forEach(([d], i) => {
+    const ym = d.slice(0, 7);
+    if (prev && ym !== prev) {
+      const t = d.slice(5, 7) === "01" ? d.slice(0, 4) : +d.slice(5, 7) + "월", w = ctx.measureText(t).width / 2 + 8;
+      if (x(i) - w > 0 && x(i) + w < pw && used.every(([a, b]) => x(i) + w < a || x(i) - w > b)) {
+        ctx.fillText(t, x(i), ay); used.push([x(i) - w, x(i) + w]);
+      }
+    }
+    prev = ym;
+  });
+
+  // reference lines
+  if (A.entry) hline(yOf(A.entry), C.text, [6, 4], 1, .75);
+  hline(yOf(A.last), C.muted, null, 1, .9);
+  for (const k of ["stop", "tp"]) {
+    const c = k === "stop" ? C.down : C.up;
+    if (base[k] != null && base[k] !== S[k]) hline(yOf(base[k]), c, [2, 4], 1, .7);
+    if (S[k] != null) hline(yOf(S[k]), c, null, 2);
+  }
+
+  // axis tags, pushed apart so they never overlap
+  const tags = [];
+  const tag = (p, bg, fg, name, border) => { if (p == null) return; const y = yOf(p);
+    tags.push({ y: Math.max(9, Math.min(plotH - 9, y)), out: y < 0 ? "▲ " : y > plotH ? "▼ " : "", p, bg, fg, name, border }); };
+  tag(A.last, C.muted, C.bg, "현재가");
+  tag(A.entry, C.bg, C.text, costName(), C.text);
+  tag(S.stop, "#1d5fe0", "#fff"); tag(S.tp, "#cf2929", "#fff");
+  tags.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < tags.length; i++) tags[i].y = Math.max(tags[i].y, tags[i - 1].y + 18);
+  for (let i = tags.length - 1, max = plotH - 9; i >= 0; i--) { tags[i].y = Math.min(tags[i].y, max); max = tags[i].y - 18; }
+  ctx.textAlign = "left"; ctx.fillStyle = C.muted;
+  for (const p of grid) { const y = yOf(p); if (y > 8 && y < plotH - 6 && tags.every((t) => Math.abs(t.y - y) > 16)) ctx.fillText(num(p), pw + 8, y); }
+  for (const t of tags) {
+    ctx.fillStyle = t.bg; ctx.fillRect(pw + 2, t.y - 8.5, axisW - 3, 17);
+    if (t.border) { ctx.strokeStyle = t.border; ctx.strokeRect(pw + 2.5, t.y - 8, axisW - 4, 16); }
+    ctx.fillStyle = t.fg; ctx.fillText(num(t.p), pw + 8, t.y + .5);
+    if (t.name) {
+      const s = t.out + t.name, w = ctx.measureText(s).width;
+      ctx.globalAlpha = .85; ctx.fillStyle = C.bg; ctx.fillRect(pw - w - 7, t.y - 8, w + 6, 16); ctx.globalAlpha = 1;
+      ctx.fillStyle = C.text; ctx.fillText(s, pw - w - 4, t.y + .5);
+    }
+  }
+
+  // hover preview: what pressing here would set
+  if (hoverX != null && !drag && !locked() && hoverX < pw && hoverY >= 0 && hoverY <= plotH) {
+    const k = sideAt(hoverY), p = clampSide(k, pAt(hoverY)), y = yOf(p), c = k === "stop" ? C.down : C.up, m = metrics(k, p);
+    zone(k === "stop" ? A.last : p, k === "stop" ? p : A.last, c);
+    hline(y, c, [5, 4], 1.5, .9);
+    const t = `누르고 끌면 ${NAME[k]} ${price(p)}  ${pct(m.last)}` + (m.pnl != null ? `  ${money(m.pnl, true)}` : "");
+    ctx.save(); ctx.font = "600 12px " + font; ctx.textAlign = "left";
+    const w = ctx.measureText(t).width + 16, bx = Math.max(4, Math.min(pw - w - 4, hoverX + 14)), by = Math.max(12, Math.min(plotH - 12, y - 16));
+    ctx.fillStyle = C.bg; ctx.strokeStyle = c; ctx.globalAlpha = .96; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by - 11, w, 22, 6); else ctx.rect(bx, by - 11, w, 22);
+    ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.fillText(t, bx + 8, by + .5); ctx.restore();
+  }
+
+  // hover readout
+  let ht = "";
+  if (hoverX != null && !drag && bars.length && hoverX < pw) {
+    const i = Math.max(0, Math.min(bars.length - 1, Math.round(hoverX / slot) - 1)), r = bars[i];
+    ctx.save(); ctx.strokeStyle = C.muted; ctx.globalAlpha = .5; ctx.beginPath();
+    ctx.moveTo(Math.round(x(i)) + .5, 0); ctx.lineTo(Math.round(x(i)) + .5, plotH); ctx.stroke(); ctx.restore();
+    ht = `${r[0]}  시 ${num(r[1])}  고 ${num(r[2])}  저 ${num(r[3])}  종 ${num(r[4])}`;
+  }
+  $("#hover").textContent = ht;
+  $("#tip").hidden = locked() || !!ht;
+  placeHandles(pw);
+}
+
+function placeHandles(pw) {
+  const pos = {};
+  for (const k of ["stop", "tp"]) {
+    const h = handles[k], g = ghost(k), p = g ? ghostLevel(k) : S[k];
+    h.hidden = p == null;
+    h.classList.toggle("ghost", g);
+    if (p == null) continue;
+    const m = metrics(k, p), y = yOf(p), out = y < 0 ? "▲ " : y > plotH ? "▼ " : "", r = rr();
+    h.style.width = pw + "px";
+    h.classList.toggle("locked", locked());
+    if (g) {
+      h.classList.remove("changed", "drag");
+      h.querySelector(".pill").innerHTML = `<span class="grip" aria-hidden="true">⠿</span><b>${NAME[k]} 없음</b><span>잡고 끌어서 정하기</span>`;
+      h.removeAttribute("aria-valuenow"); h.setAttribute("aria-valuetext", `${NAME[k]}선 없음. 방향키나 끌기로 정합니다`);
+      const half = h.querySelector(".pill").offsetHeight / 2;
+      pos[k] = { y: Math.max(0, Math.min(plotH, y)), half, c: Math.max(half + 2, Math.min(plotH - half - 2, y)) };
+      continue;
+    }
+    h.classList.toggle("changed", base[k] !== p);
+    h.classList.toggle("drag", !!drag && drag.k === k);
+    const more = [m.entry != null && costName() + " " + pct(m.entry), m.atr != null && m.atr.toFixed(1) + "×ATR",
+                  r && "손익비 " + r.v.toFixed(1)].filter(Boolean).join(" · ");
+    h.querySelector(".pill").innerHTML = `<span class="grip" aria-hidden="true">${locked() ? "🔒" : "⠿"}</span>` +
+      `<b>${out}${NAME[k]} ${price(p)}</b><span>${pct(m.last)}</span>` +
+      (m.pnl != null ? `<span>${m.over ? "지금 팔면 " : ""}${money(m.pnl, true)}</span>` : "") + (more ? `<span class="more">${more}</span>` : "");
+    h.setAttribute("aria-valuenow", p); h.setAttribute("aria-valuemin", BracketTicks.tickSize(A.market, 1e-9));
+    h.setAttribute("aria-valuemax", +(A.last * 10).toFixed(4)); h.setAttribute("aria-disabled", locked());
+    h.setAttribute("aria-valuetext", `${price(p)}, 현재가 대비 ${pct(m.last)}` + (m.pnl != null ? `, ${m.over ? "지금 팔면" : "예상 손익"} ${money(m.pnl)}` : ""));
+    const half = h.querySelector(".pill").offsetHeight / 2;
+    pos[k] = { y: Math.max(0, Math.min(plotH, y)), half, c: Math.max(half + 2, Math.min(plotH - half - 2, y)) };
+  }
+  if (pos.stop && pos.tp) {                  // keep the two labels apart when the lines are close
+    const [a, b] = pos.tp.y <= pos.stop.y ? [pos.tp, pos.stop] : [pos.stop, pos.tp];
+    const need = a.half + b.half + 5, over = need - (b.c - a.c);
+    if (over > 0) {
+      a.c = Math.max(a.half + 2, a.c - over / 2); b.c = a.c + need;
+      if (b.c > plotH - b.half - 2) { b.c = plotH - b.half - 2; a.c = b.c - need; }
+    }
+  }
+  for (const k in pos) {
+    handles[k].style.top = pos[k].y + "px";
+    handles[k].querySelector(".pill").style.top = pos[k].c - pos[k].y + "px";
+  }
+}
+
+/* A ghost label waits where the default level would be, but always inside the plot. */
+function ghostLevel(k) {
+  const p = defaultLevel(k), y = yOf(p), edge = 26;
+  return y < edge ? pAt(edge) : y > plotH - edge ? pAt(plotH - edge) : p;
+}
+
+/* ---------- panel ---------- */
+function panel() {
+  const r = rr();
+  $("#rr").innerHTML = r ? `손익비 <b>1 : ${r.v.toFixed(1)}</b> (${r.name})`
+    : S.stop != null && S.tp != null ? "손익비 계산 불가" : "";
+  $("#reset").disabled = locked() || same(S, base);
+  $("#tip").innerHTML = COARSE.matches ? "이름표를 잡고 위아래로 끌어서 정하세요"
+    : '차트를 누른 채 끌어서 정하세요. 현재가 <b class="s">아래는 손절</b>, <b class="t">위는 익절</b>';
+  $("#lock").hidden = !A.locked;
+  $("#lock").textContent = "🔒 " + (A.locked_reason || "잠겨 있어 가격을 바꿀 수 없습니다.");
+  for (const b of document.querySelectorAll(".ranges button")) b.setAttribute("aria-pressed", +b.dataset.n === nBars);
+  if (A.last == null) { $("#card-stop").innerHTML = $("#card-tp").innerHTML = ""; return; }
+  for (const k of ["stop", "tp"]) {
+    const p = S[k], off = locked() ? "disabled" : "", w = warning(k), ps = presets(k);
+    let h = `<h3><i style="background:${k === "stop" ? "#1d5fe0" : "#cf2929"}"></i>${NAME[k]}`;
+    if (p != null) h += `<b>${price(p)}</b>`;
+    if (base[k] !== p) h += `<s>변경 전 ${base[k] == null ? "없음" : price(base[k])}</s>`;
+    h += "</h3>";
+    if (p == null) h += `<p class="none">${NAME[k]}선이 없습니다.</p>`;
+    else {
+      const m = metrics(k, p);
+      h += `<dl><dt>현재가 대비</dt><dd>${pct(m.last)}</dd>`;
+      if (m.entry != null) h += `<dt>${costName()} 대비</dt><dd>${pct(m.entry)}</dd>`;
+      if (m.pnl != null) h += `<dt>${m.over ? "지금 팔면" : A.entry ? "예상 손익" : "현재가 대비 금액"} (${group(m.qty, 0)}주)</dt><dd class="${cls(m.pnl)}"><b>${money(m.pnl)}</b></dd>`;
+      if (m.acct != null) h += `<dt>계좌 대비</dt><dd>${pct(m.acct)}</dd>`;
+      if (m.atr != null) h += `<dt>현재가와 거리</dt><dd>${m.atr.toFixed(1)}×ATR</dd>`;
+      h += "</dl>";
+    }
+    if (w) h += `<span class="chip" role="status">⚠ ${w}</span>`;
+    h += '<div class="btns">';
+    if (p == null) h += `<button type="button" class="act" data-act="add" data-k="${k}" ${off}>${NAME[k]}선 추가</button>`;
+    ps.forEach(([t, v, why], i) => { h += `<button type="button" class="act" data-act="preset" data-k="${k}" data-i="${i}" ` +
+      (v == null ? `disabled title="${why}"` : `title="${price(v)}" ${off}`) + `>${t}</button>`; });
+    if (p != null) h += `<button type="button" class="act clear" data-act="clear" data-k="${k}" ${off}>삭제</button>`;
+    h += "</div>";
+    const why = ps[0][1] == null ? ps[0][2] : "";
+    if (why && !A.locked) h += `<div class="hint">${ps[0][0]}: ${why}</div>`;
+    const el = $("#card-" + k), f = el.contains(document.activeElement) ? document.activeElement.dataset : null;
+    el.innerHTML = h;
+    if (f) { const b = el.querySelector(`[data-act="${f.act}"]${f.i != null ? `[data-i="${f.i}"]` : ""}`) || el.querySelector("button:not(:disabled)"); if (b) b.focus(); }
+  }
+}
+function render() {
+  if (!A) return;
+  plot.style.height = A.height + "px";
+  plot.classList.toggle("live", !locked());
+  panel(); draw(); resizeFrame();
+}
+function resizeFrame() {
+  const h = Math.ceil($("#app").getBoundingClientRect().height) + 2;
+  if (h !== frameH) { frameH = h; post("streamlit:setFrameHeight", { height: h }); }
+}
+
+/* ---------- interaction ---------- */
+function setLevel(k, p, event) { S[k] = p; fit[k] = true; render(); commit(event); }
+
+function startDrag(k, e) {
+  if (locked() || drag || (e.button !== undefined && e.button > 0)) return;
+  flushKeys();
+  e.preventDefault();
+  const h = handles[k], y = e.clientY - plot.getBoundingClientRect().top;
+  h.focus({ preventScroll: true });
+  if (ghost(k)) {                            // picking up the ghost creates the line right there
+    const p = BracketTicks.nearest(A.market, ghostLevel(k));
+    drag = { k, id: e.pointerId, from: null, y0: y, y, off: y - yOf(p), moved: true, side: k };
+    S[k] = p; fit[k] = true;
+    h.setPointerCapture(e.pointerId);
+    panel(); draw(); resizeFrame();
+    requestAnimationFrame(tickDrag);
+    return;
+  }
+  if (yOf(S[k]) < 0 || yOf(S[k]) > plotH) { fit[k] = true; computeView(); }   // bring an off-screen line in first
+  drag = { k, id: e.pointerId, from: S[k], y0: y, y, off: y - yOf(S[k]), moved: false };
+  h.setPointerCapture(e.pointerId);
+  draw();
+  requestAnimationFrame(tickDrag);
+}
+/* Pressing the plot itself: the line for that side jumps to the pointer and follows it.
+   Mouse and pen only — with a finger the same gesture has to scroll the page. */
+function pressPlot(e) {
+  if (e.pointerType === "touch" || !A || locked() || drag || e.button > 0) return;
+  const r = plot.getBoundingClientRect(), y = e.clientY - r.top;
+  if (e.clientX - r.left > W - axisW || y > plotH) return;
+  flushKeys();
+  e.preventDefault();
+  const k = sideAt(y), h = handles[k];
+  drag = { k, id: e.pointerId, from: S[k], y0: y, y, off: 0, moved: true, side: k };
+  fit[k] = true; hoverX = hoverY = null;
+  canvas.setPointerCapture(e.pointerId);
+  updateDrag();
+  h.focus({ preventScroll: true });
+  requestAnimationFrame(tickDrag);
+}
+/* A tap on the plot offers the missing line on that side; it never moves one that exists. */
+function tapPlot(e) {
+  const finger = e.pointerType ? e.pointerType === "touch" : COARSE.matches;     // older Safari: click has no pointerType
+  if (!finger || !A || locked() || drag) return;
+  const r = plot.getBoundingClientRect(), y = e.clientY - r.top, k = sideAt(y);
+  if (e.clientX - r.left > W - axisW || y > plotH || S[k] != null) return;
+  flushKeys();
+  setLevel(k, clampSide(k, pAt(y)), "add_" + k);
+}
+function moveDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.y = e.clientY - plot.getBoundingClientRect().top;
+  if (Math.abs(drag.y - drag.y0) >= 3) drag.pulled = drag.moved = true;
+  if (!drag.moved) return;
+  updateDrag();
+}
+function updateDrag() {
+  const y = Math.max(0, Math.min(plotH, drag.y - drag.off)), p = pAt(y);
+  S[drag.k] = drag.side ? clampSide(drag.side, p) : BracketTicks.nearest(A.market, Math.max(p, 1e-6));
+  panel(); draw(); resizeFrame();
+}
+function tickDrag() {                        // hold near an edge: the price axis keeps stretching
+  if (!drag) return;
+  if (drag.pulled) {                         // not for a plain click: the price must stay where it was clicked
+    const span = view.hi - view.lo, y = drag.y - drag.off, up = y < 10, down = y > plotH - 10;
+    drag.edge = up || down ? (drag.edge || 0) + 1 : 0;
+    if (drag.edge > 18) {                    // only after a short hold: passing by the edge must not run away
+      if (up && view.hi < A.last * 6) { view.hi += span * .006; updateDrag(); }
+      else if (down && view.lo > 0) { view.lo = Math.max(0, view.lo - span * .006); updateDrag(); }
+    }
+  }
+  requestAnimationFrame(tickDrag);
+}
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (d.moved) fit[d.k] = true;
+  if (d.moved && S[d.k] !== d.from) commit("drag_end"); else if (A) sync();
+  render();
+}
+function cancelEdit() {
+  if (drag) { S[drag.k] = drag.from; drag = null; }
+  if (keyTimer) { clearTimeout(keyTimer); keyTimer = null; S = { ...keyFrom }; }
+}
+function flushKeys() {
+  if (!keyTimer) return;
+  clearTimeout(keyTimer); keyTimer = null;
+  if (!same(S, keyFrom)) commit("drag_end");
+}
+const dropDrag = (e) => { if (drag && e.pointerId === drag.id) { cancelEdit(); sync(); render(); } };
+canvas.addEventListener("pointerdown", pressPlot);
+canvas.addEventListener("pointermove", moveDrag);
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", dropDrag);
+canvas.addEventListener("click", tapPlot);
+for (const k of ["stop", "tp"]) {
+  const h = handles[k];
+  h.addEventListener("pointerdown", (e) => startDrag(k, e));
+  h.addEventListener("pointermove", moveDrag);
+  h.addEventListener("pointerup", endDrag);
+  h.addEventListener("pointercancel", dropDrag);
+  h.addEventListener("blur", flushKeys);
+  h.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { cancelEdit(); sync(); render(); return; }
+    const n = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (!n || locked() || drag) return;
+    e.preventDefault();
+    if (keyTimer) clearTimeout(keyTimer); else keyFrom = { ...S };
+    S[k] = S[k] == null ? BracketTicks.nearest(A.market, ghostLevel(k))
+      : BracketTicks.step(A.market, S[k], e.shiftKey && Math.abs(n) === 1 ? n * 10 : n);
+    fit[k] = true;
+    keyTimer = setTimeout(flushKeys, 500);   // one update per burst of key presses
+    render();
+  });
+}
+document.querySelector(".cards").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled || locked()) return;
+  flushKeys();
+  const k = b.dataset.k, act = b.dataset.act;
+  if (act === "add") setLevel(k, defaultLevel(k), "add_" + k);
+  else if (act === "clear") setLevel(k, null, "clear_" + k);
+  else { const p = presets(k)[+b.dataset.i][1]; if (p != null) setLevel(k, p, "preset"); }
+});
+$("#reset").addEventListener("click", () => { flushKeys(); S = { ...base }; fit = {}; render(); commit("reset"); });
+for (const [t, n] of RANGES) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.n = n;
+  b.addEventListener("click", () => { nBars = n; fit = {}; render(); });
+  $(".ranges").append(b);
+}
+canvas.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && A && !drag) { hoverX = e.offsetX; hoverY = e.offsetY; draw(); } });
+canvas.addEventListener("pointerleave", () => { hoverX = hoverY = null; if (A) draw(); });
+new ResizeObserver(() => { if (A) { draw(); resizeFrame(); } }).observe(document.body);
+
+post("streamlit:componentReady", { apiVersion: 1 });
+</script>
+</body>
+</html>

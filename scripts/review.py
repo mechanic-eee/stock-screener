@@ -333,7 +333,7 @@ def _account_heat(rows: list[dict], fx: float, cash_krw=0.0, cash_usd=0.0,
                   cap_pct: float = HEAT_CAP_PCT, max_pos: int = MAX_POSITIONS) -> tuple[dict, str]:
     """(state, line) — 계좌 히트 = Σ max(0, 가격−손절)×수량 / 총자산(보유 평가 + 현금), USD 환산.
 
-    손절선이 없는 종목은 평가액 전부를 오픈리스크로 센다(손절 없음 = 전액이 리스크).
+    손절선이 없거나 이미 손절선 아래인 종목은 평가액 전부를 오픈리스크로 센다(지켜 줄 손절이 없음 = 전액이 리스크).
     가격 조회 실패 종목은 분모·분자 모두에서 빠지고 state["skipped"]에 남는다.
     block_new = 히트 > 한도 또는 보유수 ≥ 상한 → 신규 실계좌 진입 차단 플래그."""
     total = risk = 0.0
@@ -355,7 +355,9 @@ def _account_heat(rows: list[dict], fx: float, cash_krw=0.0, cash_usd=0.0,
             stop = float(h.get("stop")) if h.get("stop") else None
         except (TypeError, ValueError):
             stop = None
-        orisk = max(0.0, price - stop) * sh * conv if (stop and stop > 0) else val
+        # 손절가를 이미 지나친 채 들고 있으면 그 손절은 더 이상 지켜 주지 않는다 → 손절 없음과 같이 전액.
+        # 예전엔 0으로 세서, 손절을 어긴 종목이 많을수록 히트가 낮게 나왔다(2026-12-22).
+        orisk = (price - stop) * sh * conv if (stop and 0 < stop < price) else val
         risk += orisk
         per.append((orisk, h.get("ticker", "?")))
     total += float(cash_krw or 0) / fx + float(cash_usd or 0)
@@ -623,6 +625,8 @@ def main() -> int:
         fx = 1460.0
     if fx <= 0:
         fx = 1460.0
+    from screener.fx import usdkrw
+    fx = usdkrw(fx)            # 장부의 고정 환율은 조회 실패 때만
     themes = data.get("themes", {})
 
     print(f"보유 {len(holdings)}종목 규율 점검 — 현재가/위험/랭킹 조회 중...", flush=True)

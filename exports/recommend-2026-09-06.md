@@ -7,7 +7,7 @@
 
 **시세 기준일: 2026-09-04 종가 — 진입·손절·수량 초안의 기준. 주문 전 현재가로 재계산**
 
-**계좌 가정: KR ₩8,147,431 · US $9,810 · R 1.0% (data/portfolio.json) — 실계좌와 다르면 수량·비중은 예시일 뿐 · ⛔ 실계좌 신규 진입 차단 중(히트 16.4% > 6%) — 이번 픽은 페이퍼만, 실계좌는 축소 후**
+**계좌 가정: (비공개) · R 1.0% (data/portfolio.json) — 실계좌와 다르면 수량·비중은 예시일 뿐 · ⛔ 실계좌 신규 진입 차단 중 — 이번 픽은 페이퍼만, 실계좌는 축소 후**
 
 **레짐:** US 200일선↑ 진입가능 +8.1%(기준 2026-09-04)
 
@@ -16,7 +16,7 @@
 ## ⭐ NVO — Novo Nordisk A/S Common Stock (US) · 점수 93.2 · US 1/15위 · Healthcare · 낙폭 65% · ATR 2.8%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NVO&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NVO&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=NVO%20stock)
-- 진입초안 $47.51 · 손절초안 $44.13 (−7.1%) · 수량초안 29주 · 포지션 $1,377.79 (14.0%, R 1.0%)
+- 진입초안 $47.51 · 손절초안 $44.13 (−7.1%) · 수량초안 (비공개) · 포지션 (14.0%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -28,7 +28,7 @@
 ## ⭐ NRDS — NerdWallet, Inc. - Class A Common Stock (US) · 점수 86.7 · US 3/15위 · Communication Services · 낙폭 65% · ATR 3.4%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NRDS&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=NRDS&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=NRDS%20stock)
-- 진입초안 $9.91 · 손절초안 $9.07 (−8.5%) · 수량초안 116주 · 포지션 $1,149.56 (11.7%, R 1.0%)
+- 진입초안 $9.91 · 손절초안 $9.07 (−8.5%) · 수량초안 (비공개) · 포지션 (11.7%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -41,7 +41,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NRDS와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=TBLA&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=TBLA&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=TBLA%20stock)
-- 진입초안 $3.87 · 손절초안 $3.40 (−12.2%) · 수량초안 208주 · 포지션 $804.96 (8.2%, R 1.0%)
+- 진입초안 $3.87 · 손절초안 $3.40 (−12.2%) · 수량초안 (비공개) · 포지션 (8.2%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -53,7 +53,7 @@
 ## ⭐ MNSO — MINISO Group Holding Limited American Depositary Shares, each representing four Ordinary Shares (US) · 점수 85.2 · US 6/15위 · Consumer Cyclical · 낙폭 65% · ATR 4.0%
 - 위험공시 라이브 재점검: 통과
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=MNSO&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=MNSO&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=MNSO%20stock)
-- 진입초안 $9.67 · 손절초안 $8.69 (−10.1%) · 수량초안 100주 · 포지션 $967.00 (9.9%, R 1.0%)
+- 진입초안 $9.67 · 손절초안 $8.69 (−10.1%) · 수량초안 (비공개) · 포지션 (9.9%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -66,7 +66,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NRDS와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=SIRI&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=SIRI&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=SIRI%20stock)
-- 진입초안 $29.77 · 손절초안 $27.70 (−7.0%) · 수량초안 47주 · 포지션 $1,399.19 (14.3%, R 1.0%)
+- 진입초안 $29.77 · 손절초안 $27.70 (−7.0%) · 수량초안 (비공개) · 포지션 (14.3%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -79,7 +79,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: MNSO와 동일 섹터(Consumer Cyclical) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=GOOS&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=GOOS&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=GOOS%20stock)
-- 진입초안 $8.15 · 손절초안 $7.50 (−7.9%) · 수량초안 151주 · 포지션 $1,230.65 (12.5%, R 1.0%)
+- 진입초안 $8.15 · 손절초안 $7.50 (−7.9%) · 수량초안 (비공개) · 포지션 (12.5%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -92,7 +92,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NVO와 동일 섹터(Healthcare) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=AMN&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=AMN&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=AMN%20stock)
-- 진입초안 $33.41 · 손절초안 $29.44 (−11.9%) · 수량초안 24주 · 포지션 $801.84 (8.2%, R 1.0%)
+- 진입초안 $33.41 · 손절초안 $29.44 (−11.9%) · 수량초안 (비공개) · 포지션 (8.2%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -105,7 +105,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NRDS와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=TME&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=TME&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=TME%20stock)
-- 진입초안 $8.20 · 손절초안 $7.45 (−9.2%) · 수량초안 130주 · 포지션 $1,066.00 (10.9%, R 1.0%)
+- 진입초안 $8.20 · 손절초안 $7.45 (−9.2%) · 수량초안 (비공개) · 포지션 (10.9%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -118,7 +118,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NVO와 동일 섹터(Healthcare) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=ADMA&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=ADMA&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=ADMA%20stock)
-- 진입초안 $9.58 · 손절초안 $8.82 (−8.0%) · 수량초안 128주 · 포지션 $1,226.24 (12.5%, R 1.0%)
+- 진입초안 $9.58 · 손절초안 $8.82 (−8.0%) · 수량초안 (비공개) · 포지션 (12.5%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -131,7 +131,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NRDS와 동일 섹터(Communication Services) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=DV&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=DV&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=DV%20stock)
-- 진입초안 $13.35 · 손절초안 $12.91 (−3.3%) · 수량초안 110주 · 포지션 $1,468.50 (15.0%, R 1.0%)
+- 진입초안 $13.35 · 손절초안 $12.91 (−3.3%) · 수량초안 (비공개) · 포지션 (15.0%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
@@ -144,7 +144,7 @@
 - 위험공시 라이브 재점검: 통과
 - ⚠️ 섹터 중복: NVO와 동일 섹터(Healthcare) — 픽은 섹터당 1(점수 상위 우선)
 - 조사 링크: [EDGAR 8-K](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=BSX&type=8-K&count=10) · [EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=BSX&type=424&count=10) · [구글뉴스](https://news.google.com/search?q=BSX%20stock)
-- 진입초안 $46.95 · 손절초안 $42.34 (−9.8%) · 수량초안 21주 · 포지션 $985.95 (10.1%, R 1.0%)
+- 진입초안 $46.95 · 손절초안 $42.34 (−9.8%) · 수량초안 (비공개) · 포지션 (10.1%, R 1.0%)
 - [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): 
 - [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)
 - [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)
