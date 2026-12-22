@@ -65,9 +65,12 @@ def memory_files():
         {"_note": "메모", "holdings": hs, "watch": [{"ticker": "NVO"}]}, ensure_ascii=False, indent=2) + "\n")
     for m in mods:
         m.file_lock = no_lock
+    chmod = os.chmod            # 리눅스에서는 토큰 파일의 권한을 좁힌다 — 메모리 파일에는 디스크에 실체가 없다
+    os.chmod = lambda path, *a, **k: None if str(path) in fs else chmod(path, *a, **k)
     try:
         yield fs
     finally:
+        os.chmod = chmod
         for o, n, v in old:
             setattr(o, n, v)
 
