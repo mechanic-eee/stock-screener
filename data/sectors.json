@@ -46,6 +46,18 @@
   "SITE": "Industrials",
   "VET": "Energy",
   "CAL": "Consumer Cyclical",
-  "TOYO": "Technology"
+  "TOYO": "Technology",
+  "SPSC": "Technology",
+  "XYZ": "Technology",
+  "INTU": "Technology",
+  "SE": "Consumer Cyclical",
+  "HL": "Basic Materials",
+  "CELH": "Consumer Defensive",
+  "NFLX": "Communication Services",
+  "TREX": "Industrials",
+  "BILL": "Technology",
+  "SRAD": "Technology",
+  "TRUP": "Financial Services",
+  "EPAM": "Technology"
  }
 }

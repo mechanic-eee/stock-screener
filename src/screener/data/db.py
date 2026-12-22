@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS price_fetch_log (
   rows INTEGER
 );
 
+-- US splits as they come with the price history (8.0 = 8-for-1): the price is restated at once,
+-- the share count of the balance sheet only with the next report
+CREATE TABLE IF NOT EXISTS splits (
+  ticker TEXT NOT NULL,
+  date TEXT NOT NULL,
+  ratio REAL NOT NULL,
+  PRIMARY KEY (ticker, date)
+);
+
 -- forward-compatible enrichment tables (unused by current pipeline)
 CREATE TABLE IF NOT EXISTS signals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,6 +114,16 @@ CREATE TABLE IF NOT EXISTS fundamentals (
   retained_earnings REAL,            -- Altman RE/TA
   audit_qualified INTEGER,           -- KR DART: non-적정 audit opinion (lethal)
   risk_event TEXT,                   -- KR DART: 부도/영업정지/회생/채권관리 event
+  -- 2026-12 optional indicators (docs/월가-지표-옵션-2026-12-23.md). Same reports, more lines.
+  interest_expense REAL,             -- US: the quarter / KR: year to date
+  cash REAL,                         -- cash + short-term investments
+  borrowings REAL,                   -- interest-bearing debt (KR total_debt is TOTAL liabilities)
+  revenue_ytd REAL,                  -- KR only, year to date: in KR quarterly and half-year
+  gross_profit_ytd REAL,             --   reports `revenue` .. `net_income` hold the 3-MONTH figure
+  op_income_ytd REAL,
+  net_income_ytd REAL,
+  currency TEXT,                     -- reporting currency of the statements
+  lines_at TEXT,                     -- when the lines above were fetched; NULL = row predates them
   fetched_at TEXT,
   PRIMARY KEY (ticker, period)
 );
@@ -162,6 +181,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE fundamentals ADD COLUMN audit_qualified INTEGER")
     if "risk_event" not in fcols:
         conn.execute("ALTER TABLE fundamentals ADD COLUMN risk_event TEXT")
+    # 2026-12: lines behind the optional Wall Street indicators.
+    for col, typ in (("interest_expense", "REAL"), ("cash", "REAL"), ("borrowings", "REAL"),
+                     ("revenue_ytd", "REAL"), ("gross_profit_ytd", "REAL"), ("op_income_ytd", "REAL"),
+                     ("net_income_ytd", "REAL"), ("currency", "TEXT"), ("lines_at", "TEXT")):
+        if col not in fcols:
+            conn.execute(f"ALTER TABLE fundamentals ADD COLUMN {col} {typ}")
 
 
 _initialized: set[str] = set()

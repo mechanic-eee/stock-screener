@@ -23,21 +23,27 @@ def get(key: str) -> Filter:
     return _REGISTRY[key]
 
 
-# UI display groups — ordered by pick-priority, grounded in the 2026-06 score
-# validation (docs/score-validation-2026-06-27.md): the top group is the
-# validated edge (per-date IC t4~7 across both markets), the bottom group is
-# signals that tested inert/anti-predictive and carry weight 0. The app renders
-# one sidebar section per group with a divider in between; keys not listed
-# anywhere fall into a trailing "기타" group so new filters stay visible until
-# classified. Engine logic is unaffected — it groups filters by role.
+# Signal tiers — ordered by pick-priority, grounded in the 2026-06 score
+# validation (docs/score-validation-2026-06-27.md): the top tier is the
+# validated edge (per-date IC t4~7 across both markets), the bottom tier is
+# signals that tested inert/anti-predictive and carry weight 0. The score
+# breakdown and the daily alert colour and count contributions by tier; the
+# app's sidebar groups by subject instead (evidence.look_groups). Keys not
+# listed anywhere fall into a trailing "기타" tier so new filters stay visible
+# until classified. Engine logic is unaffected — it groups filters by role.
 _DISPLAY_GROUPS: list[tuple[str, list[str]]] = [
     ("🟢 핵심 — 항상 켜기 (검증된 엣지)",
      ["fundamental", "piotroski", "atr_risk", "altman_z", "gross_profit"]),
-    ("🔵 보강 — 함께 켜면 좋음 (가치함정 게이트·희석·바닥구조)",
-     ["valuation", "share_issuance", "vcp_contraction"]),
+    ("🔵 보강 — 함께 켜면 좋음 (희석·바닥구조)",
+     ["share_issuance", "vcp_contraction"]),
     ("🟡 확증·타이밍 — 약신호 (낮은 가중, 선택)",
      ["relative_strength", "weekly_macd", "macd_cross",
       "rsi", "bollinger", "moving_average", "news", "catalyst"]),
+    ("🔎 참고 — 월가 지표 (선택용, 기본 점수에는 미반영, 가중 0)",
+     ["long_vol", "skewness", "high52", "valuation",
+      "roic", "cfo_assets", "interest_cover", "cash_runway",
+      "earnings_yield", "psr", "cfo_yield", "rev_growth", "margin_trend", "rule40",
+      "mom_12_1", "trend_template", "updown_vol", "beta", "max_ret", "short_interest"]),
     ("⚪ 예측력 없음 — 꺼두기 권장 (검증 음성, 가중 0)",
      ["obv_accumulation", "volume_surge", "accruals"]),
 ]
@@ -62,7 +68,7 @@ def optional_filters() -> list[Filter]:
     return [f for f in all_filters() if not f.is_base]
 
 
-TIER_SHORT = ["핵심", "보강", "확증", "제외"]
+TIER_SHORT = ["핵심", "보강", "확증", "참고", "제외"]
 
 
 def label_tiers() -> dict[str, tuple[int, str]]:
@@ -112,4 +118,8 @@ def load_all() -> None:
     """
     from . import (drawdown, macd, weekly_macd, rsi, volume, moving_average,  # noqa: F401
                    bollinger, obv, vcp, rs, fundamental, valuation, catalyst, news,
-                   atr_risk, piotroski, altman_z, accruals, gross_profit, share_issuance)
+                   atr_risk, piotroski, altman_z, accruals, gross_profit, share_issuance,
+                   long_vol, skewness, high52,
+                   roic, cfo_assets, interest_cover, cash_runway, earnings_yield, psr, cfo_yield,
+                   rev_growth, margin_trend, rule40, mom_12_1, trend_template, updown_vol,
+                   beta, max_ret)

@@ -33,7 +33,7 @@ def check(name: str, cond: bool, detail: str = "") -> None:
 from screener.filters import base as fbase  # noqa: E402
 fbase.load_all()
 keys = {f.key for f in fbase.all_filters()}
-check("필터 레지스트리 로드", len(keys) >= 20, f"{len(keys)} filters")
+check("필터 레지스트리 로드", len(keys) >= 23, f"{len(keys)} filters")
 
 # 2) IC-validated weights (score-validation-2026-06-27) — the config the
 #    validation derived; an accidental revert here silently degrades the score.
@@ -45,6 +45,9 @@ EXPECT = {
     "rsi": 0.05, "bollinger": 0.05, "moving_average": 0.05,
     "drawdown": 0.10, "vcp_contraction": 0.10, "macd_cross": 0.10,
     "fundamental": 0.25, "altman_z": 0.18, "piotroski": 0.20, "gross_profit": 0.10,
+    # reference-only: tested 2026-12-22, deliberately not in the score
+    # (docs/signal-candidates-2026-12-22.md)
+    "valuation": 0.0, "long_vol": 0.0, "skewness": 0.0, "high52": 0.0,
 }
 for k, w in EXPECT.items():
     actual = fbase.get(k).weight
@@ -80,7 +83,7 @@ if rows:
           f"점수 {rows2[0]['점수'] if rows2 else 'no row'}")
 
 # 4) the loop scripts import cleanly (decide/monitor/track + key backtests)
-for mod in ("decide", "monitor", "track", "position_size", "review"):
+for mod in ("decide", "monitor", "track", "position_size", "review", "trader", "screener.trading.service"):
     try:
         __import__(mod)
         check(f"스크립트 import: {mod}", True)

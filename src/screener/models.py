@@ -141,6 +141,12 @@ class FundamentalsBundle:
     # Surfaced in the snapshot health line / recommend header so a stale
     # fundamentals feed is visible next to the price as-of (2026-09-05 P0-1).
     period: Optional[str] = None
+    # 2026-12 optional indicators (weight 0; docs/월가-지표-옵션-2026-12-23.md)
+    interest_cover: Optional[float] = None   # annual operating income / interest expense
+    roic: Optional[float] = None             # annual operating income / (equity + borrowings)
+    cfo_assets: Optional[float] = None       # annual operating cash flow / total assets
+    runway_months: Optional[float] = None    # cash / monthly cash burn; None when not burning
+    op_margin_chg: Optional[float] = None    # operating margin minus the same quarter a year ago
 
 
 @dataclass
@@ -161,7 +167,7 @@ class CatalystInfo:
 class ValuationBundle:
     """Valuation/quality multiples for one ticker (cheap vs merely fallen).
 
-    Ratios are plain multiples (per, pbr); roe and dividend_yield are fractions
+    Ratios are plain multiples (per, pbr, psr); the rest are fractions
     (0.15 = 15%). `available` is False when nothing usable was found -> neutral
     50, never excluded (fail-soft). US via yfinance .info; KR computed from DART
     equity/net-income + market cap.
@@ -172,3 +178,6 @@ class ValuationBundle:
     pbr: Optional[float] = None
     roe: Optional[float] = None
     dividend_yield: Optional[float] = None
+    earnings_yield: Optional[float] = None   # annual EBIT / (market cap + borrowings)
+    psr: Optional[float] = None              # market cap / annual revenue
+    cfo_yield: Optional[float] = None        # annual operating cash flow / market cap

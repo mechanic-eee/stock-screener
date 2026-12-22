@@ -274,6 +274,66 @@ def _current_price(market: str, ticker: str, max_age_days: float = PRICE_MAX_AGE
     return _current_quote(market, ticker, max_age_days)[0]
 
 
+# 기업행위(액면분할·병합·감자) 보정. 기준가는 기록 시점의 가격(옛 단위)으로 얼어 있는데
+# 시세 소스(FDR 전수정주가 / yfinance 수정주가)는 분할·병합 뒤 과거 봉을 새 단위로 다시
+# 쓴다 → 옛 단위 기준가를 새 단위 현재가와 비교하게 된다. 2026-12 실측: 002780(10:1 병합)이
+# 기준가 1,101원 → +377.7%로 표시됐지만 실제는 약 −52%, 025560(분할)은 −88.1%로 표시됐다.
+# 분할·병합은 최소 2:1이고 하루 등락은 이 유니버스에서도 ±50% 안쪽이라, 기록일 주변의
+# 모든 봉이 같은 방향으로 1.5배 넘게 어긋날 때만 기업행위로 본다(배당 조정은 수 %라 무관).
+CORP_ACTION_RATIO = 1.5
+CORP_ACTION_WINDOW_DAYS = 7
+
+
+def _corp_action_factor(ref_price, closes_near_date) -> "float | None":
+    """(순수 함수 — 테스트 대상) 기록 기준가와 기록일 주변 종가들(현재 수정 단위, 기록일에
+    가까운 순)을 받아 단위 환산 계수를 돌려준다. 정상 범위의 봉이 하나라도 있으면 None.
+
+    계수 = (기록일에 가장 가까운 봉의 종가) / 기준가 — 예: 10:1 병합이면 ≈10."""
+    try:
+        ref = float(ref_price)
+    except (TypeError, ValueError):
+        return None
+    vals = [float(c) for c in (closes_near_date or []) if c is not None and float(c) > 0]
+    if ref <= 0 or not vals:
+        return None
+    ratios = [c / ref for c in vals]
+    if all(r > CORP_ACTION_RATIO for r in ratios) or all(r < 1.0 / CORP_ACTION_RATIO for r in ratios):
+        return ratios[0]
+    return None
+
+
+def _corp_action(market: str, ticker: str, on_date, ref_price,
+                 max_age_days: float = PRICE_MAX_AGE_DAYS) -> "dict | None":
+    """기록일(on_date) 기준가가 현재 시세 단위와 어긋나면 {"factor", "adj_ref", "bar"}.
+
+    _current_quote가 같은 실행에서 이미 받아 둔 캐시를 읽으므로 추가 네트워크는 없다.
+    판단 불가(시세 없음·기록일이 시세 범위 밖)면 None — 보정하지 않고 기존 동작 유지."""
+    if on_date is None or not ref_price:
+        return None
+    try:
+        from datetime import timedelta
+        from screener.data import prices as prices_mod
+        df = prices_mod.get_prices(market, ticker, years=2, max_age_days=max_age_days)
+        if df is None or df.empty:
+            return None
+        near: list[tuple] = []
+        lo = on_date - timedelta(days=CORP_ACTION_WINDOW_DAYS)
+        hi = on_date + timedelta(days=1)
+        for ts, close in df["close"].items():
+            d = _bar_date(ts)
+            if d is not None and lo <= d <= hi:
+                near.append((abs((on_date - d).days), d, float(close)))
+        if not near:
+            return None
+        near.sort(key=lambda x: (x[0], x[1]))
+        factor = _corp_action_factor(ref_price, [c for _, _, c in near])
+        if factor is None:
+            return None
+        return {"factor": factor, "adj_ref": float(ref_price) * factor, "bar": near[0][1]}
+    except Exception:  # noqa: BLE001 — 보정은 best-effort, 추적 자체를 죽이지 않는다
+        return None
+
+
 def _fmt(market: str, v) -> str:
     if v is None:
         return "—"
@@ -441,15 +501,24 @@ def main() -> int:
         # `or` 폴백 금지: 청산가 0(전액손실)도 유효한 동결값이고(감사 F3), 파싱 실패
         # (exit_price None)면 라이브 재계산 대신 '가격없음'으로 표면화한다(감사 F9).
         closed = "청산" in (it.get("status") or "")
+        corp = None
         if closed:
             cur = it.get("exit_price")
         else:
             cur = _current_price(it["market"], it["ticker"])
+            # 열린 행만 보정한다: 닫힌 행은 기준가·청산가가 같은 옛 단위로 함께 얼어 있다.
+            if cur:
+                corp = _corp_action(it["market"], it["ticker"], it.get("date"), it["ref_price"])
+        if corp:
+            # 기준가·손절가를 현재 시세 단위로 환산(기록 원본은 건드리지 않는다 — 표시·계산만).
+            it = {**it, "ref_price": corp["adj_ref"],
+                  "stop": (it["stop"] * corp["factor"]) if it.get("stop") else it.get("stop"),
+                  "source": f"{it.get('source', '')} ⚠기업행위×{corp['factor']:.3g}"}
         ret = ((cur - it["ref_price"]) / it["ref_price"] * 100.0) if cur else None
         # 닫힌 행은 보유일도 동결('—') — 가격만 얼리고 기간은 늙는 부분 동결 방지(감사 F4)
         days = None if closed else ((today - it["date"]).days if it["date"] else None)
         vs_stop = ((cur - it["stop"]) / cur * 100.0) if (cur and it["stop"]) else None
-        rows.append({**it, "current": cur, "ret": ret, "days": days, "vs_stop": vs_stop})
+        rows.append({**it, "current": cur, "ret": ret, "days": days, "vs_stop": vs_stop, "corp": corp})
 
     rows.sort(key=lambda r: (r["ret"] is None, -(r["ret"] or 0)))
 
@@ -482,6 +551,10 @@ def main() -> int:
                f"_생성: {datetime.now().isoformat(timespec='minutes')} · `scripts/track.py`_",
                "_**가격 수익률** — 거래비용·세금(해외주식 양도세 22%)·환율·배당 미반영. "
                "기준가=기록 시점(시드/결정) 가격이며 워치리스트 시드는 산 적 없는 가상 기준._", ""]
+        corp_rows = [r for r in rows if r.get("corp")]
+        if corp_rows:
+            out.insert(-1, "_⚠ 기업행위(분할·병합) 보정 " + str(len(corp_rows)) + "건 — 기준가·손절가를 현재 시세 단위로 "
+                       "환산해 계산: " + ", ".join(f"{r['ticker']}(×{r['corp']['factor']:.3g})" for r in corp_rows) + "_")
         if cohort_lines:
             out.append("**코호트별** (시드일 기준 — 보유기간 다르면 비교는 시간 필요):")
             out += [f"- {ln}" for ln in cohort_lines]

@@ -209,6 +209,12 @@ def snapshot_meta(source: Optional[str | Path] = None) -> dict:
 # --------------------------------------------------------------------------- #
 # Enrichment sidecars (valuation / fundamentals)
 # --------------------------------------------------------------------------- #
+# Sidecar columns added 2026-12 for the optional indicators. A sidecar written before that has
+# none of them; the loaders below then leave the bundle fields None ("데이터 준비 중" in the app).
+_VAL_EXTRA = ("earnings_yield", "psr", "cfo_yield")
+_FUND_EXTRA = ("interest_cover", "roic", "cfo_assets", "runway_months", "op_margin_chg")
+
+
 def _opt_float(v):
     return None if (v is None or pd.isna(v)) else float(v)
 
@@ -274,8 +280,10 @@ def export_valuations(
     rows = [{
         "ticker": c.ticker, "available": bool(vb.available),
         "per": vb.per, "pbr": vb.pbr, "roe": vb.roe, "dividend_yield": vb.dividend_yield,
+        **{k: getattr(vb, k) for k in _VAL_EXTRA},
     } for c, vb in pairs]
-    out = pd.DataFrame(rows, columns=["ticker", "available", "per", "pbr", "roe", "dividend_yield"])
+    out = pd.DataFrame(rows, columns=["ticker", "available", "per", "pbr", "roe", "dividend_yield",
+                                      *_VAL_EXTRA])
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
@@ -307,12 +315,13 @@ def export_fundamentals(
         "gross_profitability": fb.gross_profitability, "share_change_yoy": fb.share_change_yoy,
         "audit_qualified": bool(fb.audit_qualified), "risk_event": fb.risk_event,
         "period": fb.period, "market": c.market,
+        **{k: getattr(fb, k) for k in _FUND_EXTRA},
     } for c, fb in pairs]
     out = pd.DataFrame(rows, columns=[
         "ticker", "available", "revenue_yoy", "op_margin", "debt_to_equity",
         "four_quarters_all_loss", "capital_impairment", "periods",
         "f_score", "altman_z", "accrual_ratio", "gross_profitability", "share_change_yoy",
-        "audit_qualified", "risk_event", "period", "market"])
+        "audit_qualified", "risk_event", "period", "market", *_FUND_EXTRA])
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     out.to_parquet(path, index=False)
@@ -332,6 +341,7 @@ def load_valuations(source: Optional[str | Path] = None) -> dict:
             available=bool(r.available),
             per=_opt_float(r.per), pbr=_opt_float(r.pbr),
             roe=_opt_float(r.roe), dividend_yield=_opt_float(r.dividend_yield),
+            **{k: _opt_float(getattr(r, k, None)) for k in _VAL_EXTRA},
         )
     return out
 
@@ -362,6 +372,7 @@ def load_fundamentals(source: Optional[str | Path] = None) -> dict:
             audit_qualified=bool(getattr(r, "audit_qualified", False)),
             risk_event=(lambda v: None if (v is None or (isinstance(v, float) and pd.isna(v)) or v == "") else str(v))(getattr(r, "risk_event", None)),
             period=(lambda v: None if (v is None or (isinstance(v, float) and pd.isna(v)) or v == "") else str(v))(getattr(r, "period", None)),
+            **{k: _opt_float(getattr(r, k, None)) for k in _FUND_EXTRA},
         )
     return out
 
@@ -499,6 +510,9 @@ def export_health(candidates: list[TickerData], markets: list[str],
         # 'available' (bundle presence) hides — the silent-degradation guard.
         "signal_fill": _fill_ratios(FUND_PATH, ["f_score", "altman_z", "accrual_ratio",
                                                 "gross_profitability"]),
+        # share of names with a figure for each optional-indicator column: shows the one-time
+        # top-up of 2026-12 filling in over three nightly runs
+        "option_fill": {**_fill_ratios(FUND_PATH, list(_FUND_EXTRA)), **_fill_ratios(VAL_PATH, list(_VAL_EXTRA))},
         # fundamentals as-of per market (2026-09-05 P0-1): a Q1 feed in September
         # is a *data* failure that fill-rate cannot see.
         "fundamentals_asof": fundamentals_asof(FUND_PATH),

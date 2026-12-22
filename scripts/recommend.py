@@ -173,6 +173,26 @@ def _load_rows(source: str, min_drop: int, years: int):
     return rows, px
 
 
+DEAL_CALM_DAYS, DEAL_RATIO, DEAL_BAND_PCT = 10, 0.30, 4.0
+
+
+def deal_pinned(close) -> "str | None":
+    """(순수 함수) 인수 제안가에 고정된 듯한 종목이면 경고 문구, 아니면 None.
+
+    최근 10일 등락폭이 1년 평균의 30% 미만이고 그 사이 가격 폭이 4% 안이면 표시한다. 낙폭 76%에 ATR 1%대인
+    '차분한 폭락주'는 회복 후보가 아니라 딜 차익거래다(DV 2026-09, BILL 2026-12). 과거 코호트 1만여 건 중
+    0.5%만 걸린다. 주식을 섞은 딜(ROKU 2026-08, 비율 0.44)은 놓친다 — 뉴스 확인을 대신하지 않는다."""
+    c = [float(x) for x in close if x == x and x > 0]
+    if len(c) < 201:
+        return None
+    r = [abs(b / a - 1) for a, b in zip(c[-251:-1], c[-250:])]
+    typical, calm = sum(r) / len(r), sum(r[-DEAL_CALM_DAYS:]) / DEAL_CALM_DAYS
+    w = c[-DEAL_CALM_DAYS - 1:]
+    if typical <= 0 or calm / typical >= DEAL_RATIO or (max(w) / min(w) - 1) * 100 >= DEAL_BAND_PCT:
+        return None
+    return f"최근 {DEAL_CALM_DAYS}일 등락이 평소의 {calm / typical * 100:.0f}% — 인수 제안가에 고정됐을 수 있음(뉴스 확인)"
+
+
 def _attach_drafts(rows: list[dict], px: dict, stop_mult: float,
                    cfg: dict, risk_pct: float) -> None:
     """ATR 손절 초안(to_watchlist 재사용) + 20일 거래대금 + R-사이징 초안 부착."""
@@ -181,6 +201,7 @@ def _attach_drafts(rows: list[dict], px: dict, stop_mult: float,
         if prices is None or prices.empty:
             continue
         twl._attach_atr(r, prices, stop_mult)  # -> atr_pct, stop
+        r["_deal"] = deal_pinned(prices["close"].tolist())
         try:
             turn = (prices["close"] * prices["volume"]).dropna().tail(20)
             if len(turn):
@@ -343,9 +364,9 @@ def _checklist_md(finalists: list[dict], dropped_all: list[tuple[dict, str]],
         out.append(head)
         stop_txt = (f"{_fmt(mk, r.get('stop'))} (−{r.get('stop_pct', 0):.1f}%)"
                     if r.get("stop") else "—")
-        size_txt = (f"{r.get('shares', 0):,}주 · 포지션 {_fmt(mk, r.get('pos_value'))} "
-                    f"({r.get('pos_pct', 0):.1f}%, R {risk_pct:.1f}%)"
-                    if r.get("shares") else "산출 불가")
+        # 이 파일은 공개 저장소에 올라간다: 수량·금액은 비중과 함께 적으면 계좌 크기가 드러난다(2026-12-22).
+        # 실제 수량은 콘솔 출력과 decide.py가 보여 준다.
+        size_txt = (f"계좌의 {r.get('pos_pct', 0):.1f}% (R {risk_pct:.1f}%)" if r.get("shares") else "산출 불가")
         distress = r.get("_distress", "통과")
         from urllib.parse import quote
 
@@ -359,6 +380,12 @@ def _checklist_md(finalists: list[dict], dropped_all: list[tuple[dict, str]],
                      f"[EDGAR S-1·424B](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={t}&type=424&count=10) · "
                      f"[구글뉴스](https://news.google.com/search?q={quote(t + ' stock')})")
         extra = []
+        if mk == "US":
+            ev = r.get("_us_events", None)
+            extra.append("- 미국 공시(최근 1년): " + ("⚪ 미수행(조회 실패 — 아래 링크로 확인)" if ev is None
+                                              else " · ".join(ev) if ev else "위험 공시 없음"))
+        if r.get("_deal"):
+            extra.append(f"- ⚠️ 딜 의심: {r['_deal']}")
         if r.get("_liquidity"):
             extra.append(f"- ⚠️ 유동성: {r['_liquidity']}")
         if r.get("_sector_dup"):
@@ -368,7 +395,7 @@ def _checklist_md(finalists: list[dict], dropped_all: list[tuple[dict, str]],
                 + (" ⚠️" if distress != "통과" else ""),
                 *extra,
                 f"- 조사 링크: {links}",
-                f"- 진입초안 {_fmt(mk, r.get('close'))} · 손절초안 {stop_txt} · 수량초안 {size_txt}",
+                f"- 진입초안 {_fmt(mk, r.get('close'))} · 손절초안 {stop_txt} · 비중초안 {size_txt}",
                 "- [ ] 낙폭 사유 한 문장 (구조적 소멸형=핵심사업 상실·규제 퇴출·존속위협 소송이면 탈락): ",
                 "- [ ] 진행 중 대규모 증자·CB 없음 (KR DART / US EDGAR S-1·424B)",
                 "- [ ] 현금+영업CF 18개월 생존 (점수 분해 + 최근 분기보고서)",
@@ -468,6 +495,11 @@ def main() -> int:
                     r["_distress"] = "통과"
                     still.append(r)
             kept = still
+        if mk == "US" and not args.no_fresh_distress:   # 표시만 — 백테스트하지 않은 플래그라 자동 탈락시키지 않는다
+            from screener import us_events
+
+            for r in kept:
+                r["_us_events"] = us_events.flags_for(r["ticker"])
         for i, r in enumerate(kept):
             r["_priority"] = i < args.priority
         finalists += kept
@@ -488,6 +520,9 @@ def main() -> int:
                  f"R {args.risk:.1f}% ({cfg.get('_source', 'data/portfolio.json')}) — "
                  "실계좌와 다르면 수량·비중은 예시일 뿐")
     acct_line += _account_block_note()
+    # 공개 파일용: 계좌 금액과 히트 수치 없이 차단 여부만
+    acct_public = (f"사이징 기준: R {args.risk:.1f}% · 계좌 금액과 주문 수량은 적지 않음(공개 저장소)"
+                   + (" · ⛔ 실계좌 신규 진입 차단 중" if "⛔" in acct_line else ""))
     print(f"\n시세 기준일: {asof} 종가{stale_note} — 진입·손절·수량 초안의 기준, "
           "주문 전 현재가로 재계산" if asof else "\n⚠️ 시세 기준일 산출 불가")
     if fund_line:
@@ -516,6 +551,12 @@ def main() -> int:
                   f"{r.get('atr_pct', 0):>6.1f}{_fmt(mk, r.get('close')):>12}"
                   f"{_fmt(mk, r.get('stop')):>12}{r.get('shares', 0):>8,}"
                   f"{r.get('pos_pct', 0):>5.1f}%")
+    for r in finalists:
+        if r.get("_deal"):
+            print(f"⚠️ {r['ticker']} 딜 의심: {r['_deal']}")
+        red = [x for x in (r.get("_us_events") or []) if x.startswith("🔴")]
+        if red:
+            print(f"⚠️ {r['ticker']} 공시: {' · '.join(red)}")
     dups = [r for r in finalists if r.get("_sector_dup")]
     if dups:
         print("섹터 중복(픽은 섹터당 1 — 점수 상위 우선): "
@@ -532,7 +573,7 @@ def main() -> int:
                      "주문 전 현재가로 재계산" if asof else "⚠️ 시세 기준일 산출 불가")
         out_path.write_text(_checklist_md(finalists, dropped_all, regime,
                                           args.risk, today,
-                                          asof_line=asof_line, acct_line=acct_line,
+                                          asof_line=asof_line, acct_line=acct_public,
                                           fund_line=fund_line,
                                           priority_n=args.priority), encoding="utf-8")
         print(f"\n✅ 체크리스트 저장: {out_path}")

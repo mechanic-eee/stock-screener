@@ -18,8 +18,10 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 import time
 import zipfile
+import zlib
 from datetime import date, datetime, timezone, timedelta
 from typing import Optional
 
@@ -44,6 +46,10 @@ def _redact(e: object) -> str:
 
 
 REFRESH_DAYS = 80          # financials change at most quarterly
+# A >=35% fall in the share count within a year is a reverse split or a data error in this
+# universe (0.33% of observations, docs/signal-candidates-2026-12-22.md §4) — treating it as
+# a buyback gave it the top share_issuance score.
+SHARE_DROP_SUSPECT = -0.35
 _YOY_TOLERANCE_DAYS = 60   # how far from "exactly 1 year ago" a YoY match may be
 # Rows cached before this date predate the extended-fundamentals columns
 # (op_cash_flow / total_assets / Altman / Piotroski inputs / audit signals), so
@@ -57,6 +63,13 @@ _SCHEMA_CUTOFF = "2026-09-05T11:00:00"  # UTC ISO, compared as string against fe
 # calendar says must exist by now is re-fetched once this many days after the
 # last fetch (cheap retry cadence for late filers / off-cycle fiscal years).
 PERIOD_STALE_RECHECK_DAYS = 7
+
+# Rows fetched before the 2026-12 lines (interest, cash, borrowings, currency) carry no
+# `lines_at` stamp. Each such ticker is re-asked once, a third of the tickers per day, so the
+# first nightly run after the deploy is not a full refetch. A line the company does not report
+# stays NULL on a stamped row and is never asked for again; a failed attempt keeps the cached
+# rows and comes up again on the ticker's next day.
+LINES_SPREAD_DAYS = 3
 
 # Filing deadlines: KR quarterly/half-year reports are due 45 days after period
 # end, the annual report 90 days; US 10-Q ~40-45 days, 10-K 60-90 days. One
@@ -165,22 +178,73 @@ def _yoy_row(rows: list[dict], cur_d: Optional[date]) -> Optional[dict]:
     return best if best_gap <= _YOY_TOLERANCE_DAYS else None
 
 
-def _annualized_flow(rows: list[dict], cur: dict, field: str, market: str) -> Optional[float]:
-    """Annualize a flow line so GP/assets and accruals/assets match their annual
-    thresholds (Novy-Marx / Sloan). US rows are single quarters -> trailing-12-month
-    sum; KR DART rows are YTD-cumulative -> scaled to a full year by months covered.
-    """
-    if market == "KR":
-        v = cur.get(field)
-        if v is None:
-            return None
-        d = _to_date(cur.get("period"))
-        months = d.month if d else 12  # YTD cumulative: 03-31->3mo, 06-30->6, 09-30->9, 12-31->12
-        return v * 12.0 / months if months else None
-    vals = [r.get(field) for r in rows[:4] if r.get(field) is not None]  # US: TTM
-    if not vals:
+_KR_YTD = ("revenue", "gross_profit", "op_income", "net_income")
+
+
+def _annual(rows: list[dict], field: str, market: str, least: int = 1) -> Optional[float]:
+    """Annual figure of a flow line (rows newest first). Both backtests scored annual reports, so
+    every ratio with an annual threshold (Altman, gross profit / assets, accruals) goes through here.
+
+    KR: year to date x 12 / months. In quarterly and half-year reports DART puts the 3-MONTH
+    figure of an income line in `thstrm_amount` and the year to date in its own column (*_ytd
+    here); cash flow lines are year to date. Rows cached before 2026-12 hold only the 3-month
+    figure: x4, or x1 for an annual report. (Until 2026-12-23 that figure was scaled as if it were
+    year to date, and KR gross profit / assets read a third of the truth from a Q3 report.)
+    US: the quarters of the last 12 months, scaled up when some are missing. None when fewer than
+    `least` quarters are there, or when the company reports half-years."""
+    cur_d = _to_date(rows[0].get("period"))
+    if cur_d is None:
         return None
-    return sum(vals) * (4.0 / len(vals)) if len(vals) < 4 else sum(vals)
+    if market == "KR":
+        v = rows[0].get(f"{field}_ytd" if field in _KR_YTD else field)
+        if v is not None:
+            return v * 12.0 / cur_d.month
+        v = rows[0].get(field)
+        return v if v is None or cur_d.month == 12 else v * 4.0
+    dated = [(d, r) for r in rows if (d := _to_date(r.get("period")))]
+    last = [(d, r) for d, r in dated if (cur_d - d).days < 350]
+    if len(last) > 1 and min((a[0] - b[0]).days for a, b in zip(dated, dated[1:])) > 130:
+        return None
+    vals = [r[field] for _, r in last if r.get(field) is not None]
+    return sum(vals) * 4.0 / len(vals) if len(vals) >= least else None
+
+
+def _option_signals(rows: list[dict], prev: Optional[dict], market: str) -> dict:
+    """Ratios behind the optional indicators (never part of the default score).
+
+    One quarter alone is too little for them. Banks and insurers do not split assets into current
+    and non-current; return on capital and interest cover mean something else for them, so those
+    stay None."""
+    cur = rows[0]
+    out: dict = {}
+    ebit, cfo = _annual(rows, "op_income", market, 2), _annual(rows, "op_cash_flow", market, 2)
+    interest, ta = _annual(rows, "interest_expense", market, 2), cur.get("total_assets")
+    equity, debt = cur.get("total_equity"), _borrowings(cur, market)
+    if cur.get("current_assets") is not None and ebit is not None:
+        if interest and interest > 0:
+            out["interest_cover"] = ebit / interest
+        if equity is not None and debt is not None and equity + debt > 0:
+            out["roic"] = ebit / (equity + debt)
+    if cfo is not None and ta and ta > 0:
+        out["cfo_assets"] = cfo / ta
+        if cfo < 0 and cur.get("cash") is not None:
+            out["runway_months"] = cur["cash"] / (-cfo / 12.0)
+
+    def margin(r):
+        if r is None or r.get("op_income") is None or not r.get("revenue") or r["revenue"] <= 0:
+            return None
+        return r["op_income"] / r["revenue"]
+    now, before = margin(cur), margin(prev)      # same quarter a year apart, both markets
+    if now is not None and before is not None:
+        out["op_margin_chg"] = now - before
+    return out
+
+
+def _borrowings(row: dict, market: str) -> Optional[float]:
+    """Interest-bearing debt. KR `total_debt` is total liabilities, so it is no substitute."""
+    if row.get("borrowings") is not None:
+        return row["borrowings"]
+    return row.get("total_debt") if market == "US" else None
 
 
 def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBundle:
@@ -217,8 +281,9 @@ def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBund
             revenue_yoy = (revenue - prev_rev) / abs(prev_rev)
 
     # 4 consecutive quarters of losses — US-only by design. US (yfinance) gives
-    # discrete quarterly rows so this fires; KR (DART) rows are cumulative/annual,
-    # so it stays inert for KR ON PURPOSE. Rationale (score-validation-2026-06-27):
+    # consecutive quarters so this fires; KR (DART) rows are the latest report and
+    # its year-ago twin, so it stays inert for KR ON PURPOSE. Rationale
+    # (score-validation-2026-06-27; the backtests ran without this gate in both markets):
     # KR distress is already covered by *solvency* signals that ARE validated/
     # factual — altman_z (bankruptcy distance, per-date IC t5.1), capital_impairment
     # (equity<=0), and DART audit_qualified / risk_event. Adding KR 4-quarter fetch
@@ -227,7 +292,8 @@ def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBund
     # candidates this screen targets (a fallen name with loss quarters that is
     # solvent and turning around). So it is intentionally not implemented for KR.
     # Enforced in code (not just by row count): once the cache holds several KR
-    # periods (1Q/FY/1Q/FY...) the length check alone would fire on cumulative rows.
+    # periods (1Q/FY/1Q/FY...) the length check alone would fire on rows that are
+    # not consecutive quarters.
     if market == "US":
         ni_hist = [r.get("net_income") for r in rows[:4] if r.get("net_income") is not None]
         four_q_all_loss = len(ni_hist) >= 4 and all(x < 0 for x in ni_hist)
@@ -245,11 +311,9 @@ def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBund
     shares = cur.get("shares")
     prev = _yoy_row(rows, cur_d)
 
-    # GP/assets and accruals/assets use ANNUAL thresholds, so annualize the flow
-    # numerators (quarterly US / YTD KR) before dividing by point-in-time assets.
-    ni_ann = _annualized_flow(rows, cur, "net_income", market)
-    cfo_ann = _annualized_flow(rows, cur, "op_cash_flow", market)
-    gp_ann = _annualized_flow(rows, cur, "gross_profit", market)
+    # annual flows over point-in-time assets, as in the backtests
+    ni_ann, cfo_ann, gp_ann, ebit_ann = (
+        _annual(rows, f, market) for f in ("net_income", "op_cash_flow", "gross_profit", "op_income"))
     accrual_ratio = ((ni_ann - cfo_ann) / ta) if (ni_ann is not None and cfo_ann is not None and ta and ta > 0) else None
     gross_profitability = (gp_ann / ta) if (gp_ann is not None and ta and ta > 0) else None
 
@@ -258,20 +322,23 @@ def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBund
     # Guard the denominators; EBIT/RE may legitimately be negative (that lowers Z).
     altman_z = None
     if (ta and ta > 0 and ca is not None and cl is not None and re is not None
-            and op_income is not None and equity is not None):
+            and ebit_ann is not None and equity is not None):
         tl = ta - equity
         if tl and tl > 0:
             wc = ca - cl
             altman_z = (3.25 + 6.56 * (wc / ta) + 3.26 * (re / ta)
-                        + 6.72 * (op_income / ta) + 1.05 * (equity / tl))
+                        + 6.72 * (ebit_ann / ta) + 1.05 * (equity / tl))
 
     share_change_yoy = None
     if shares is not None and prev is not None:
         ps = prev.get("shares")
         if ps and ps > 0:
             share_change_yoy = (shares - ps) / ps
+            if share_change_yoy <= SHARE_DROP_SUSPECT:
+                share_change_yoy = None     # reverse split or bad filing data, not a buyback
 
-    f_score = _piotroski(cur, prev)
+    # KR: the cash flow line is year to date, the income line 3 months; US: both the same quarter
+    f_score = _piotroski(cur, prev, cash_backed=(cfo_ann, ni_ann) if market == "KR" else (cfo, ni))
 
     return FundamentalsBundle(
         available=True,
@@ -289,11 +356,13 @@ def _signals_from_rows(rows: list[dict], market: str = "US") -> FundamentalsBund
         audit_qualified=bool(cur.get("audit_qualified")),
         risk_event=(cur.get("risk_event") or None),
         period=str(cur.get("period")) if cur.get("period") else None,
+        **_option_signals(rows, prev, market),
     )
 
 
-def _piotroski(cur: dict, prev: Optional[dict]) -> Optional[int]:
-    """Piotroski F-score from current + year-ago rows.
+def _piotroski(cur: dict, prev: Optional[dict], cash_backed: tuple) -> Optional[int]:
+    """Piotroski F-score from current + year-ago rows. `cash_backed` = (operating cash flow, net
+    income) over one and the same period, for signal 4.
 
     Counts the 9 binary signals where inputs exist; if at least 5 are evaluable,
     normalizes earned/evaluable to a 0-9 scale so partial data (e.g. financials
@@ -305,7 +374,7 @@ def _piotroski(cur: dict, prev: Optional[dict]) -> Optional[int]:
         a, b = row.get(num), row.get(den)
         return (a / b) if (a is not None and b and b > 0) else None
 
-    ni, cfo = cur.get("net_income"), cur.get("op_cash_flow")
+    cfo, (cfo4, ni4) = cur.get("op_cash_flow"), cash_backed
     roa_c = _ratio(cur, "net_income", "total_assets")
     roa_p = _ratio(prev, "net_income", "total_assets")
     lev_c = _ratio(cur, "total_debt", "total_assets")
@@ -323,7 +392,7 @@ def _piotroski(cur: dict, prev: Optional[dict]) -> Optional[int]:
     if roa_c is not None:                         signals.append(roa_c > 0)          # 1 profitability
     if cfo is not None:                           signals.append(cfo > 0)            # 2 cash flow
     if roa_c is not None and roa_p is not None:   signals.append(roa_c > roa_p)      # 3 ΔROA
-    if cfo is not None and ni is not None:         signals.append(cfo > ni)           # 4 accrual quality
+    if cfo4 is not None and ni4 is not None:      signals.append(cfo4 > ni4)         # 4 accrual quality
     if lev_c is not None and lev_p is not None:   signals.append(lev_c < lev_p)      # 5 Δleverage
     if cur_c is not None and cur_p is not None:   signals.append(cur_c > cur_p)      # 6 Δliquidity
     if sh_c is not None and sh_p is not None:     signals.append(sh_c <= sh_p)       # 7 no dilution
@@ -349,6 +418,32 @@ def _series_row(df: Optional[pd.DataFrame], *names: str):
     return None
 
 
+def _us_statement_currency(tk) -> Optional[str]:
+    """Reporting currency of the balance sheet just fetched, or None.
+
+    yfinance drops the `currencyCode` Yahoo sends with every figure. Asking its own response
+    cache for the same URL costs no request. Any surprise in yfinance internals -> None."""
+    import json
+
+    from yfinance import const
+    try:
+        sym = tk.ticker
+        keys = ",".join("quarterly" + k for k in const.fundamentals_keys["balance-sheet"])
+        end = pd.Timestamp.now("UTC").ceil("D")
+        url = (f"https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
+               f"{sym}?symbol={sym}&type={keys}"
+               f"&period1={int(datetime(2016, 12, 31).timestamp())}&period2={int(end.timestamp())}")
+        for block in json.loads(tk._data.cache_get(url=url).text)["timeseries"]["result"]:
+            for name, points in block.items():
+                if name.startswith("quarterly"):
+                    for p in points:
+                        if p and p.get("currencyCode"):
+                            return str(p["currencyCode"])
+    except Exception:  # noqa: BLE001 — optional metadata
+        pass
+    return None
+
+
 def _fetch_us(ticker: str) -> list[dict]:
     import yfinance as yf
 
@@ -370,11 +465,15 @@ def _fetch_us(ticker: str) -> list[dict]:
     ta = _series_row(bs, "Total Assets")
     ca = _series_row(bs, "Current Assets", "Total Current Assets")
     cl = _series_row(bs, "Current Liabilities", "Total Current Liabilities")
-    re = _series_row(bs, "Retained Earnings")
+    ret = _series_row(bs, "Retained Earnings")
     ocf = _series_row(cf, "Operating Cash Flow", "Cash Flow From Continuing Operating Activities")
     # shares outstanding -> price-based market cap (yfinance .info/.fast_info are
     # blocked on datacenter IPs, but the balance sheet endpoint works there)
     shr = _series_row(bs, "Ordinary Shares Number", "Share Issued")
+    intr = _series_row(inc, "Interest Expense", "Interest Expense Non Operating")
+    cash = _series_row(bs, "Cash Cash Equivalents And Short Term Investments",
+                       "Cash And Cash Equivalents")
+    currency, asked = _us_statement_currency(tk), db_mod.now_iso()
 
     def val(s, col):
         if s is None or col not in s.index:
@@ -397,7 +496,12 @@ def _fetch_us(ticker: str) -> list[dict]:
             "current_assets": val(ca, col),
             "current_liabilities": val(cl, col),
             "total_assets": val(ta, col),
-            "retained_earnings": val(re, col),
+            "retained_earnings": val(ret, col),
+            "interest_expense": val(intr, col),
+            "cash": val(cash, col),
+            "borrowings": val(debt, col),
+            "currency": currency,
+            "lines_at": asked,
         })
     return [r for r in rows
             if any(r[k] is not None for k in ("revenue", "op_income", "net_income", "total_equity"))]
@@ -528,6 +632,8 @@ def _dart_report(key: str, corp: str, year: int, reprt: str) -> list[dict]:
             "sj": item.get("sj_div"),
             "thstrm": _parse_won(item.get("thstrm_amount")),
             "frmtrm": _parse_won(item.get("frmtrm_amount")),
+            "add": _parse_won(item.get("thstrm_add_amount")),   # income statement, year to date
+            "currency": (item.get("currency") or "").strip() or None,
         } for item in data.get("list", [])]
 
     return fetch("CFS") or fetch("OFS")
@@ -559,6 +665,81 @@ def _pick(report: list[dict], field: str):
     return None
 
 
+_KR_DEBT = re.compile("차입금|차입부채|사채|리스부채")
+_KR_NOT_DEBT = re.compile("자산|이자|할인|할증|조정|충당|대여|평가|파생|전환권|보증|미지급|선급|예수")
+_KR_FIN_LIAB = re.compile("금융부채")
+_KR_NOT_FIN = re.compile("자산|파생|보증|공정가치|당기손익|충당|합계|총계|이연|차입|사채|리스")
+_KR_MONTHS = {"11013": 3, "11012": 6, "11014": 9, "11011": 12}
+_KR_MAX_RATE = 0.15         # interest above 15% of the borrowings found = borrowings were missed
+_KR_CASH_IDS = re.compile("CashAndCashEquivalents$|ShortTermDepositsNotClassifiedAsCashEquivalents$|"
+                          "_CurrentFinancialAssets?(AtFairValueThroughProfitOrLoss|AtAmortisedCost|Designation)", re.I)
+_KR_CASH_NAMES = re.compile("^(단기투자자산|단기금융상품|단기금융자산|단기예금)")
+# interest expense where a company reports it, else the cash flow add-back, else interest paid
+_KR_INTEREST = ((("IS", "CIS"), re.compile("이자비용"), re.compile("수익|순이자")),
+                (("CF",), re.compile("이자비용"), re.compile("지급|수익|리스|법인세")),
+                (("CF",), re.compile("이자(의|비용의|비용)?(지급|납부)|지급이자"), re.compile("수취|수익|신종|배당")))
+
+
+def _kr_ytd(it: Optional[dict], reprt: str) -> Optional[float]:
+    """Year-to-date amount of a flow line. Quarterly income statements carry it in
+    `thstrm_add_amount`; annual reports and every cash flow statement in `thstrm_amount`."""
+    if it is None:
+        return None
+    if reprt == "11011" or it.get("sj") == "CF":
+        return it.get("thstrm")
+    return it.get("add")
+
+
+def _kr_extra_lines(report: list[dict], reprt: str) -> dict:
+    """Interest, borrowings and cash of one DART report.
+
+    Some groups file their loans and bonds under '기타 금융부채' (한국전력, HD현대). Interest far
+    above what the borrowings found could cost gives them away: those lines are then added, and if
+    the rate still makes no sense borrowings stay unknown. Checked on 4,218 annual reports: 8%
+    trip the test, half of them are repaired (median rate 3.3%), 4% end up unknown
+    (docs/월가-지표-옵션-2026-12-23.md §4.2)."""
+    def name(it):
+        return re.sub(r"\s", "", it.get("account") or "")
+
+    interest = None
+    for sj, want, skip in _KR_INTEREST:
+        for it in report:
+            if it.get("sj") in sj and want.search(name(it)) and not skip.search(name(it)):
+                v = _kr_ytd(it, reprt)
+                if v:
+                    interest = abs(v)
+                    break
+        if interest is not None:
+            break
+
+    bs = [it for it in report if it.get("sj") == "BS" and it.get("thstrm")]
+    lines = [it["thstrm"] for it in bs if it["thstrm"] > 0
+             and _KR_DEBT.search(name(it)) and not _KR_NOT_DEBT.search(name(it))]
+    debt = 0.0
+    for i, v in enumerate(lines):       # skip a subtotal whose parts follow it
+        run, header = 0.0, False
+        for part in lines[i + 1:i + 7]:
+            run += part
+            if abs(run - v) <= 1 + 1e-6 * v:
+                header = True
+                break
+        debt += 0.0 if header else v
+    known: Optional[float] = debt if bs else None
+    yearly = (interest or 0.0) * 12.0 / _KR_MONTHS.get(reprt, 12)
+    assets = (_pick(report, "total_assets") or {}).get("thstrm") or 0.0
+    if known is not None and yearly > 0.001 * assets and yearly > _KR_MAX_RATE * known:
+        known += sum(it["thstrm"] for it in bs if it["thstrm"] > 0
+                     and _KR_FIN_LIAB.search(name(it)) and not _KR_NOT_FIN.search(name(it)))
+        limit = (_pick(report, "total_debt") or {}).get("thstrm") or float("inf")
+        if yearly > _KR_MAX_RATE * known or known > 1.001 * limit:
+            known = None
+    cash = [it["thstrm"] for it in bs
+            if _KR_CASH_IDS.search(it.get("account_id") or "") or _KR_CASH_NAMES.search(name(it))]
+    return {"interest_expense": interest, "borrowings": known,
+            "cash": sum(cash) if cash else None,
+            "currency": next((it["currency"] for it in report if it.get("currency")), None)}
+
+
 # DART report code -> the quarter-end (MM-DD) the cumulative figures cover.
 _REPRT_MONTH_DAY = {"11013": "03-31", "11012": "06-30", "11014": "09-30", "11011": "12-31"}
 
@@ -574,7 +755,13 @@ def _row_from_report(report: list[dict], year: int, reprt: str) -> dict:
         cogs = amt("cogs")
         if revenue is not None and cogs is not None:
             gross_profit = revenue - cogs
+    ytd = {f: _kr_ytd(_pick(report, f), reprt) for f in (*_KR_YTD, "cogs")}
+    if ytd["gross_profit"] is None and ytd["revenue"] is not None and ytd["cogs"] is not None:
+        ytd["gross_profit"] = ytd["revenue"] - ytd["cogs"]
     return {
+        **_kr_extra_lines(report, reprt),
+        **{f"{f}_ytd": ytd[f] for f in _KR_YTD},
+        "lines_at": db_mod.now_iso(),
         "period": f"{year}-{_REPRT_MONTH_DAY.get(reprt, '12-31')}",
         "revenue": revenue,
         "op_income": amt("op_income"),
@@ -713,48 +900,86 @@ def _load_cached(conn, ticker: str, market: str = "US") -> Optional[list[dict]]:
     # still holds the older period -> re-check on a short cadence.
     if (age is None or age >= PERIOD_STALE_RECHECK_DAYS) and _period_stale(row[1], market):
         return None
-    cur = conn.execute(
-        "SELECT period, revenue, op_income, net_income, total_debt, total_equity, shares, "
-        "op_cash_flow, gross_profit, current_assets, current_liabilities, "
-        "total_assets, retained_earnings, audit_qualified, risk_event "
-        "FROM fundamentals WHERE ticker=? ORDER BY period DESC", (ticker,)
-    )
-    cols = ("period", "revenue", "op_income", "net_income", "total_debt", "total_equity",
-            "shares", "op_cash_flow", "gross_profit", "current_assets",
-            "current_liabilities", "total_assets", "retained_earnings",
-            "audit_qualified", "risk_event")
-    return [dict(zip(cols, r)) for r in cur.fetchall()]
+    return cached_rows(conn, ticker)
+
+
+_ROW_COLS = ("period", "revenue", "op_income", "net_income", "total_debt", "total_equity",
+             "shares", "op_cash_flow", "gross_profit", "current_assets", "current_liabilities",
+             "total_assets", "retained_earnings", "audit_qualified", "risk_event",
+             "interest_expense", "cash", "borrowings", "revenue_ytd", "gross_profit_ytd",
+             "op_income_ytd", "net_income_ytd", "currency", "lines_at")
+
+
+def cached_rows(conn, ticker: str) -> list[dict]:
+    """Every cached period row of a ticker, newest first, whatever its age."""
+    cur = conn.execute(f"SELECT {', '.join(_ROW_COLS)} FROM fundamentals "
+                       "WHERE ticker=? ORDER BY period DESC", (ticker,))
+    return [dict(zip(_ROW_COLS, r)) for r in cur.fetchall()]
+
+
+def _lines_due(rows: list[dict], ticker: str, today: Optional[date] = None) -> bool:
+    """True when rows from before the 2026-12 lines should be re-asked today (see LINES_SPREAD_DAYS)."""
+    if not rows or any(r.get("lines_at") for r in rows):
+        return False
+    today = today or date.today()
+    return zlib.crc32(ticker.encode()) % LINES_SPREAD_DAYS == today.toordinal() % LINES_SPREAD_DAYS
 
 
 def _save(conn, ticker: str, rows: list[dict]) -> None:
     now = db_mod.now_iso()
+    def cell(r: dict, col: str):
+        v = r.get(col)
+        return (1 if v else 0) if col == "audit_qualified" and v is not None else v
+
     conn.executemany(
-        "INSERT OR REPLACE INTO fundamentals"
-        "(ticker, period, revenue, op_income, net_income, total_debt, total_equity, shares,"
-        " op_cash_flow, gross_profit, current_assets, current_liabilities,"
-        " total_assets, retained_earnings, audit_qualified, risk_event, fetched_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        [(ticker, r["period"], r.get("revenue"), r.get("op_income"), r.get("net_income"),
-          r.get("total_debt"), r.get("total_equity"), r.get("shares"),
-          r.get("op_cash_flow"), r.get("gross_profit"), r.get("current_assets"),
-          r.get("current_liabilities"), r.get("total_assets"), r.get("retained_earnings"),
-          (1 if r.get("audit_qualified") else 0) if r.get("audit_qualified") is not None else None,
-          r.get("risk_event"), now) for r in rows],
+        f"INSERT OR REPLACE INTO fundamentals(ticker, {', '.join(_ROW_COLS)}, fetched_at)"
+        f" VALUES ({','.join('?' * (len(_ROW_COLS) + 2))})",
+        [(ticker, *(cell(r, c) for c in _ROW_COLS), now) for r in rows],
     )
     conn.commit()
 
 
 def latest_raw(ticker: str) -> Optional[dict]:
-    """Latest cached period's raw figures (for valuation). None if not cached."""
+    """Latest cached period's raw figures (for valuation). None if not cached.
+
+    Yahoo often publishes the share count a few weeks after the income statement, so a missing
+    latest count falls back to the one of the two quarters before."""
     conn = db_mod.get_connection()
     try:
-        r = conn.execute(
-            "SELECT period, net_income, total_equity, shares FROM fundamentals "
-            "WHERE ticker=? ORDER BY period DESC LIMIT 1", (ticker,)
-        ).fetchone()
-        return {"period": r[0], "net_income": r[1], "total_equity": r[2], "shares": r[3]} if r else None
+        rows = cached_rows(conn, ticker)[:3]
     finally:
         conn.close()
+    if not rows:
+        return None
+    counts = [(r["period"], r["shares"]) for r in rows if r["shares"]] + [(None, None)] * 2
+    return {**rows[0], "shares_period": counts[0][0], "shares": counts[0][1], "shares_before": counts[1][1]}
+
+
+def annual_figures(ticker: str, market: str) -> dict:
+    """Annual EBIT / revenue / operating cash flow and borrowings from the cached rows, for the
+    price-based ratios. {} when nothing is cached."""
+    conn = db_mod.get_connection()
+    try:
+        rows = cached_rows(conn, ticker)
+    finally:
+        conn.close()
+    if not rows:
+        return {}
+    return {"ebit": _annual(rows, "op_income", market, 2), "revenue": _annual(rows, "revenue", market, 2),
+            "cfo": _annual(rows, "op_cash_flow", market, 2), "borrowings": _borrowings(rows[0], market),
+            "currency": rows[0].get("currency"), "banklike": rows[0].get("current_assets") is None}
+
+
+def annual_net_income(ticker: str, market: str) -> Optional[float]:
+    """Annual net income from the cached rows, for valuation (PER / ROE). None when nothing usable
+    is cached. Valuation used to scale a US single quarter as if it were year to date, which
+    overstated PER 2x to 4x (PODD 49.2 vs a true ~26.7, 2026-09)."""
+    conn = db_mod.get_connection()
+    try:
+        rows = cached_rows(conn, ticker)
+    finally:
+        conn.close()
+    return _annual(rows, "net_income", market) if rows else None
 
 
 def primed_bundle(ticker: str) -> Optional[FundamentalsBundle]:
@@ -776,10 +1001,11 @@ def get_fundamentals(market: str, ticker: str, use_cache: bool = True,
             return primed
 
     conn = db_mod.get_connection()
+    cached: Optional[list[dict]] = None
     try:
         if use_cache:
             cached = _load_cached(conn, ticker, market)
-            if cached is not None:
+            if cached is not None and (OFFLINE or not _lines_due(cached, ticker)):
                 return _signals_from_rows(cached, market)
 
         if OFFLINE:
@@ -794,8 +1020,8 @@ def get_fundamentals(market: str, ticker: str, use_cache: bool = True,
                     time.sleep(2 ** attempt)
                 else:
                     log.warning("fundamentals fetch failed %s/%s: %s", market, ticker, _redact(e))
-        if not rows:
-            return FundamentalsBundle(available=False)
+        if not rows:    # a failed top-up of old rows must not lose what is cached
+            return _signals_from_rows(cached, market) if cached else FundamentalsBundle(available=False)
         try:
             _save(conn, ticker, rows)
         except Exception as e:  # noqa: BLE001
