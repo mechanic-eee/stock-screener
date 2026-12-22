@@ -23,7 +23,28 @@ data/realized_ledger.json
 data/account_state.json
 data/brief/
 
+# trading subsystem state (fallback location when the private repo is absent)
+data/trading/
+holdings.mock.json
+trading_state.*.json
+orders.*.jsonl
+paper_broker.json
+kis_token*.json
+toss_token*
+data/**/*.lock
+
 # os / editor / transient
 .DS_Store
 *.log
 top20.txt
+
+# research bulk (regenerable; the scripts, result tables and docs ARE committed)
+exports/wopt_edgar_cache/
+exports/wopt_dart_cache/
+exports/wopt_px_ext_*.parquet
+exports/sigcand_edgar_facts.parquet
+exports/sigcand_yahoo_*.json
+exports/sigcand_feat_*.parquet
+exports/sigcand_panel_*.parquet
+exports/sigcand_us_fund_scores_fixed.parquet
+exports/options_panel_*.parquet
