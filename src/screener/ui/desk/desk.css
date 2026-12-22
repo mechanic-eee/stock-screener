@@ -1,0 +1,136 @@
+/* 트레이딩 화면 공통 스타일. 색은 currentColor에 섞어 밝은/어두운 테마를 함께 따른다.
+   상승·익절 = 빨강, 하락·손절 = 파랑(국내 관행, bracket_chart와 같다). 실전의 빨강은 띠와 확인 창에만. */
+.stApp {
+  --dk-line: color-mix(in srgb, currentColor 15%, transparent);
+  --dk-soft: color-mix(in srgb, currentColor 5%, transparent);
+  --dk-soft2: color-mix(in srgb, currentColor 9%, transparent);
+  --dk-up: light-dark(#c92a2a, #ff8787);
+  --dk-down: light-dark(#1d5fe0, #82aaff);
+  --dk-ok: light-dark(#0b7a53, #4fd1a1);
+  --dk-warn: light-dark(#8a5200, #f7c469);
+  --dk-err: light-dark(#b42318, #ff9d94);
+  --dk-info: light-dark(#1857b8, #93c0ff);
+}
+.dk-row, .dk-tiles, .dk-now, .dk-plan, .dk-orders { font-variant-numeric: tabular-nums; }
+.dk-up { color: var(--dk-up); } .dk-down { color: var(--dk-down); } .dk-warn { color: var(--dk-warn); }
+.dk-err { color: var(--dk-err); } .dk-mute { opacity: .68; }
+.dk-h { font-size: 1.35rem; font-weight: 700; line-height: 1.3; margin: 0; }
+.dk-h small { font-size: .86rem; font-weight: 400; opacity: .7; margin-left: .35rem; white-space: nowrap; }
+
+/* ---------- 상단 띠 ---------- */
+.st-key-desk_band { border-radius: .6rem; padding: .4rem .5rem .4rem .85rem; background: var(--dk-soft2); gap: .6rem; }
+.dk-band { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .9rem; font-size: .9rem; line-height: 1.45; }
+.dk-band b { font-size: 1rem; }
+.dk-facts { display: inline-flex; flex-wrap: wrap; gap: .1rem .9rem; }
+.st-key-desk_band:has(.dk-mock) { background: light-dark(#fff1c9, #4a3a0c); }
+.st-key-desk_band:has(.dk-live) { background: #b3130f; color: #fff; }
+.st-key-desk_band:has(.dk-cfg) { background: #7a1e12; color: #fff; }
+.st-key-desk_band:has(.dk-live) .dk-warn, .st-key-desk_band:has(.dk-cfg) .dk-warn { color: #ffe08a; }
+.st-key-desk_stop button { border-color: #c92a2a; color: var(--dk-err); font-weight: 600; white-space: nowrap; }
+.st-key-desk_band:has(.dk-live) button, .st-key-desk_band:has(.dk-cfg) button { background: #fff; color: #9b1510; border-color: #fff; }
+/* 실전은 스크롤해도 남는다. 화면 세로 묶음의 바로 아래 틀에 걸어야 붙는다(안쪽 틀은 띠와 높이가 같아 움직일 자리가 없다) */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-desk_band :is(.dk-live, .dk-cfg)) {
+  position: sticky; top: 3.75rem; z-index: 90; }
+.st-key-desk_kill { border-radius: .6rem; padding: .6rem .85rem; background: #26282f; color: #fff; }
+.st-key-desk_kill .dk-kill { font-size: .95rem; line-height: 1.5; }
+.st-key-desk_kill [data-testid="stWidgetLabel"] * { color: #fff; }
+.st-key-desk_kill button { background: #fff; color: #26282f; border-color: #fff; }
+.st-key-desk_kill [data-testid="stTextInput"] { max-width: 26rem; }
+
+/* ---------- 요약: 차트가 첫 화면에 들어오도록 낮게 ---------- */
+.dk-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+.dk-tiles > div { background: var(--dk-soft); border-radius: .6rem; padding: .3rem .85rem .35rem; line-height: 1.35; }
+.dk-tiles span { display: block; font-size: .78rem; opacity: .75; } .dk-tiles b { font-size: 1.14rem; margin-right: .45rem; }
+.dk-tiles small { font-size: .78rem; opacity: .7; }
+[data-testid="stMainBlockContainer"] { padding-left: 2.5rem; padding-right: 2.5rem; }
+
+/* ---------- 보유 목록 ---------- */
+.st-key-desk_list { border: 1px solid var(--dk-line); border-radius: .7rem; overflow: hidden; }
+[class*="st-key-desk_row_"] { position: relative; }
+.dk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .05rem .75rem; padding: .5rem .85rem .55rem; font-size: .9rem; line-height: 1.45; }
+[class*="st-key-desk_row_"] + [class*="st-key-desk_row_"], [data-testid="stLayoutWrapper"] + [data-testid="stLayoutWrapper"] > [class*="st-key-desk_row_"] { border-top: 1px solid var(--dk-line); }
+.dk-row small { font-size: .78rem; opacity: .7; } .dk-row small.dk-warn { opacity: 1; }
+.dk-row b { font-weight: 650; } .dk-row .c-name b, .dk-row .c-pnl b { font-size: 1rem; }
+.dk-row .c-pnl { text-align: right; } .dk-row .c-lv, .dk-row .c-state { grid-column: 1 / -1; font-size: .84rem; }
+.dk-sel { background: color-mix(in srgb, #10b981 12%, transparent); box-shadow: inset 3px 0 0 #10b981; }
+[class*="st-key-desk_row_"]:hover .dk-row:not(.dk-sel) { background: var(--dk-soft); }
+/* 행 전체가 누르는 자리: 진짜 버튼을 투명하게 덮는다 */
+[class*="st-key-desk_row_"] [data-testid="stElementContainer"]:has(button) { position: absolute; inset: 0; width: 100% !important; }
+[class*="st-key-desk_row_"] .stButton, [class*="st-key-desk_row_"] .stButton > div { width: 100%; height: 100%; }
+[class*="st-key-desk_row_"] button { width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+[class*="st-key-desk_row_"]:has(button:focus-visible) .dk-row { outline: 2px solid #10b981; outline-offset: -2px; }
+
+/* 칩 */
+.dk-chip { display: inline-block; border-radius: 999px; padding: .06rem .55rem; margin: .1rem .25rem .1rem 0; font-size: .77rem; line-height: 1.5;
+  white-space: nowrap; border: 1px solid transparent; font-weight: 600; }
+.dk-row .dk-chip { white-space: normal; border-radius: .8rem; }
+.dk-c-gray { background: var(--dk-soft2); }
+.dk-c-green { background: light-dark(#d9f5e8, #123f2f); color: var(--dk-ok); }
+.dk-c-amber { background: light-dark(#ffefcc, #48370f); color: var(--dk-warn); }
+.dk-c-blue { background: light-dark(#dfeaff, #1b3157); color: var(--dk-info); }
+.dk-c-red { background: light-dark(#ffe1de, #521f1a); color: var(--dk-err); }
+.dk-c-line { border-color: currentColor; opacity: .85; }
+
+/* ---------- 샀다 · 지금 / 팔 계획 ---------- */
+.dk-now { display: grid; grid-template-columns: 1.5fr 1fr 1.15fr; gap: .2rem 1.2rem; line-height: 1.35; }
+.dk-now span { font-size: .84rem; opacity: .7; } .dk-now b { font-size: 1.2rem; margin-left: .15rem; } .dk-now small { display: block; font-size: .8rem; opacity: .75; }
+.dk-now small.dk-warn { opacity: 1; }
+[class*="st-key-desk_passed_"] [data-testid="stAlertContainer"] { padding: .5rem .8rem; }
+.dk-plan { border: 1px solid var(--dk-line); border-radius: .7rem; padding: .6rem .95rem .7rem; }
+.dk-plan h4 { margin: 0 0 .3rem; padding: 0; font-size: .8rem; font-weight: 600; opacity: .7; }
+.dk-plan p { margin: 0; font-size: .86rem; line-height: 1.5; }
+.dk-rule { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0 .5rem; }
+.dk-rule + .dk-rule { margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--dk-line); }
+.dk-rule > b { font-size: .95rem; line-height: 1.7; }
+
+/* ---------- 변경 비교 ---------- */
+.st-key-desk_change { border-radius: .6rem; background: var(--dk-soft); padding: .55rem .85rem; }
+.st-key-desk_change:has(.dk-dirty) { background: light-dark(#fff6e0, #3a2f12); }
+.dk-change { font-size: .92rem; line-height: 1.55; } .dk-change span { display: inline-block; margin-right: 1rem; }
+.dk-change s { text-decoration: none; opacity: .65; }
+.dk-need { font-size: .82rem; line-height: 1.5; opacity: .78; margin-top: -.35rem; }
+
+.dk-guard { font-size: .9rem; line-height: 1.8; }
+.dk-steps { margin: .5rem 0 0; padding-left: 1.3rem; font-size: .9rem; } .dk-steps li { margin: .15rem 0; }
+
+/* ---------- 주문 ---------- */
+.dk-inst { font-size: .95rem; line-height: 1.5; padding-top: .15rem; } .dk-inst b { font-size: 1.15rem; }
+.dk-size { background: var(--dk-soft); border-radius: .6rem; padding: .55rem .85rem; font-size: .92rem; line-height: 1.5; }
+.dk-orders { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.dk-orders th { text-align: left; font-size: .78rem; font-weight: 600; opacity: .7; padding: .3rem .6rem; border-bottom: 1px solid var(--dk-line); }
+.dk-orders td { padding: .45rem .6rem; border-bottom: 1px solid var(--dk-line); vertical-align: top; line-height: 1.45; }
+.dk-orders td:first-child { white-space: nowrap; }
+.dk-orders small { display: block; font-size: .8rem; opacity: .72; }
+[class*="st-key-desk_open_"] { border: 1px solid var(--dk-line); border-radius: .6rem; padding: .45rem .5rem .45rem .85rem; }
+.dk-order { font-size: .93rem; line-height: 1.5; } .dk-order small { display: block; font-size: .8rem; opacity: .72; }
+
+/* 실전 확인 창: 띠와 같은 빨강을 머리에 두른다 */
+.dk-real { background: #b3130f; color: #fff; border-radius: .5rem; padding: .5rem .8rem; font-weight: 700; }
+[data-testid="stDialog"]:has(.dk-real) button[kind="primary"]:not(:disabled) { background: #b3130f; border-color: #b3130f; }
+.dk-sheet { font-size: 1rem; line-height: 1.65; } .dk-sheet b.big { font-size: 1.25rem; }
+/* 누른 버튼은 처리 중(=stale) 다시 눌리지 않는다 */
+[data-testid="stDialog"] [data-stale="true"] button { pointer-events: none; opacity: .45; }
+
+@media (min-width: 641px) {      /* 경고와 버튼을 한 줄에: 차트를 밀어내지 않는다 */
+  [class*="st-key-desk_passed_"] { flex-wrap: nowrap; }
+  [class*="st-key-desk_passed_"] > [data-testid="stElementContainer"]:has([data-testid="stAlert"]) { flex: 1 1 0; min-width: 0; }
+  [class*="st-key-desk_passed_"] button { white-space: nowrap; }
+}
+/* 종목을 누르면 이 자리로 옮겨 온다(bracket_chart reveal). 붙어 있는 띠에 가리지 않게 */
+.st-key-desk_main [data-testid="stColumn"] { scroll-margin-top: 8.2rem; }
+/* 좁은 창: 목록 위, 차트 아래로 쌓는다(기본 640px보다 일찍. 반쪽짜리 차트는 끌기 어렵다) */
+@media (max-width: 1000px) {
+  :is(.st-key-desk_main, .st-key-desk_ticket) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]:has(iframe) { flex-wrap: wrap; }
+  :is(.st-key-desk_main, .st-key-desk_ticket) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]:has(iframe) > [data-testid="stColumn"] { min-width: 100%; flex: 1 1 100%; }
+}
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
+  .dk-band .dk-sub, .dk-facts { display: none; }
+  .dk-band:has(.dk-warn) .dk-facts { display: inline; font-size: .78rem; } .dk-facts > span:not(.dk-warn) { display: none; }
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-desk_band) { position: sticky; top: 3.6rem; z-index: 90; }
+  .st-key-desk_band:not(:has(.dk-live, .dk-cfg, .dk-mock)) { background: light-dark(#eceef1, #2b2e36); }
+  .dk-tiles { grid-template-columns: 1fr 1fr; gap: .4rem; } .dk-tiles > div { padding: .3rem .65rem; } .dk-tiles b { font-size: 1.05rem; } .dk-tiles small { display: block; }
+  .dk-now { grid-template-columns: 1fr 1fr; } .dk-now > div:first-child { grid-column: 1 / -1; }
+  .dk-orders thead { display: none; } .dk-orders tr { display: block; border-bottom: 1px solid var(--dk-line); padding: .4rem 0; }
+  .dk-orders td { display: block; border: 0; padding: .05rem .3rem; }
+}
