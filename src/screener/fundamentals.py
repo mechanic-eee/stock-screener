@@ -456,7 +456,6 @@ def _fetch_us(ticker: str) -> list[dict]:
         cf = None
     if inc is None or inc.empty:
         return []
-    rev = _series_row(inc, "Total Revenue", "Operating Revenue")
     opi = _series_row(inc, "Operating Income", "Total Operating Income As Reported")
     ni = _series_row(inc, "Net Income", "Net Income Common Stockholders")
     gp = _series_row(inc, "Gross Profit")
@@ -481,8 +480,15 @@ def _fetch_us(ticker: str) -> list[dict]:
         v = s.get(col)
         return None if pd.isna(v) else float(v)
 
+    # From yfinance 1.9 on (2026-12) the newest column can be a quarter that is announced but not
+    # filed: revenue and EPS only. It is not a report (see _REPORTED), and it pushes the year-ago
+    # quarter out of Total Revenue. Operating Revenue still has it; the two are never mixed.
+    filed = [c for c in inc.columns if any(val(s, c) is not None for s in (opi, ni, eq))]
+    rev = max((_series_row(inc, n) for n in ("Total Revenue", "Operating Revenue")),
+              key=lambda s: sum(val(s, c) is not None for c in filed))
+
     rows: list[dict] = []
-    for col in inc.columns:
+    for col in filed:
         rows.append({
             "period": pd.Timestamp(col).strftime("%Y-%m-%d"),
             "revenue": val(rev, col),
@@ -503,8 +509,7 @@ def _fetch_us(ticker: str) -> list[dict]:
             "currency": currency,
             "lines_at": asked,
         })
-    return [r for r in rows
-            if any(r[k] is not None for k in ("revenue", "op_income", "net_income", "total_equity"))]
+    return rows
 
 
 # --------------------------------------------------------------------------- #
@@ -884,9 +889,17 @@ def _fetch_kr(ticker: str) -> list[dict]:
 # --------------------------------------------------------------------------- #
 # Cache + public entry point
 # --------------------------------------------------------------------------- #
+# A row with revenue only is a quarter that is announced but not filed (see _fetch_us). Read as the
+# latest report it emptied every other figure of 100 US companies within a week, for up to 80 days
+# each. The scan's cache still holds such rows, so they are skipped here: the last complete quarter
+# counts, and the company is asked again every week. A KR row with an audit flag or a risk event
+# counts even without figures.
+_REPORTED = "COALESCE(op_income, net_income, total_equity, audit_qualified, risk_event) IS NOT NULL"
+
+
 def _load_cached(conn, ticker: str, market: str = "US") -> Optional[list[dict]]:
     row = conn.execute(
-        "SELECT MAX(fetched_at), MAX(period) FROM fundamentals WHERE ticker=?", (ticker,)
+        f"SELECT MAX(fetched_at), MAX(period) FROM fundamentals WHERE ticker=? AND {_REPORTED}", (ticker,)
     ).fetchone()
     if not row or not row[0]:
         return None
@@ -911,9 +924,9 @@ _ROW_COLS = ("period", "revenue", "op_income", "net_income", "total_debt", "tota
 
 
 def cached_rows(conn, ticker: str) -> list[dict]:
-    """Every cached period row of a ticker, newest first, whatever its age."""
+    """Every cached report of a ticker, newest first, whatever its age."""
     cur = conn.execute(f"SELECT {', '.join(_ROW_COLS)} FROM fundamentals "
-                       "WHERE ticker=? ORDER BY period DESC", (ticker,))
+                       f"WHERE ticker=? AND {_REPORTED} ORDER BY period DESC", (ticker,))
     return [dict(zip(_ROW_COLS, r)) for r in cur.fetchall()]
 
 
