@@ -217,7 +217,7 @@ def _crm(filed: bool):
     """2026-12-23에 yfinance 1.9가 준 세일즈포스(백만 달러). 10월 분기는 매출만 있고 나머지 표에는 열이 없다. 총매출은 분기 다섯
     개까지만 와서 1년 전(2025-07) 값이 빠졌다. filed=True: 재무제표가 나온 뒤(10월 값은 지어냈다)."""
     x, cols = (2500.0 if filed else np.nan), pd.to_datetime(QUARTERS)
-    table = lambda rows, k=0: pd.DataFrame.from_dict(rows, orient="index", columns=cols).iloc[:, k:]        # noqa: E731
+    table = lambda rows, k=0: pd.DataFrame.from_dict(rows, orient="index", columns=cols, dtype=float).iloc[:, k:]     # noqa: E731
     k = 0 if filed else 1
     return types.SimpleNamespace(
         quarterly_income_stmt=table({
