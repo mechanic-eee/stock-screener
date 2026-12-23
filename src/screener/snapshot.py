@@ -459,6 +459,20 @@ def _fill_ratios(path: Path, cols: list[str]) -> dict:
     return out
 
 
+def price_dates(candidates: list[TickerData], markets: list[str]) -> dict:
+    """{market: the day at least half of its names have reached}.
+
+    The newest single date hides a stale list: on 2026-12-23 six US names had the 22nd, the other
+    1,247 stopped at the 21st, and the scan reported the 22nd."""
+    out = {}
+    for m in markets:
+        days = sorted(pd.Timestamp(c.prices.index.max()).date() for c in candidates
+                      if c.market == m and c.prices is not None and not c.prices.empty)
+        if days:
+            out[m] = days[(len(days) - 1) // 2]
+    return out
+
+
 def export_health(candidates: list[TickerData], markets: list[str],
                   path: str | Path = HEALTH_PATH) -> Path:
     """Write a small health.json next to the snapshot.
@@ -504,6 +518,7 @@ def export_health(candidates: list[TickerData], markets: list[str],
         "market_survivors": per_market,
         "ohlc_inconsistent": ohlc_bad,
         "last_price_date": last_price,
+        "last_price_by_market": {m: d.isoformat() for m, d in price_dates(candidates, markets).items()},
         "fundamentals_available": _avail_ratio(FUND_PATH),
         "valuations_available": _avail_ratio(VAL_PATH),
         # per-signal fill rate: catches a 'present but mostly empty' column that

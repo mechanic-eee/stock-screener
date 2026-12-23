@@ -1,0 +1,266 @@
+"""일일 스캔이 낡은 가격을 새것이라고 하지 않는지, 거절당한 종목을 다시 받는지. 네트워크 없음.
+
+2026-12-23 스캔: Yahoo가 22일 봉을 종가만 비워 보냈다. 그 줄이 버려져 미국 1,253종목 중 1,247종목이 21일
+종가로 순위가 매겨졌는데, 6종목이 22일이라 점검은 "미국 22일, 지연 0일"로 통과했다. 비교 기준인 지수도 전날
+캐시였다. 같은 날 ZM 등 4종목은 Yahoo의 요청 거절로 목록에서 빠졌다.
+
+  python tests/test_scan_freshness.py
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "tests")]
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+import daily_scan  # noqa: E402
+from screener import benchmark, engine, snapshot  # noqa: E402
+from screener.data import cache, prices  # noqa: E402
+from screener.models import TickerData  # noqa: E402
+
+NY = "America/New_York"
+# 2026-12-22 밤에 실제로 받은 답 (SPSC): 고가·저가·거래량은 있고 종가만 없다. 머리말에는 16:00 마감가가 있다
+SPSC = {"Open": [76.99, 76.06], "High": [77.31, 76.97], "Low": [75.21, 75.52], "Close": [75.69, np.nan],
+        "Adj Close": [75.69, np.nan], "Volume": [401325, 294059], "Dividends": [0.0, 0.0], "Stock Splits": [0.0, 0.0]}
+HEADER = {"regularMarketPrice": 76.15, "regularMarketTime": 1797973200}          # 2026-12-22 16:00 뉴욕
+
+
+@contextlib.contextmanager
+def swap(*changes):
+    """(객체, 이름, 값)들을 잠시 바꾼다."""
+    old = [(o, n, getattr(o, n)) for o, n, _ in changes]
+    for o, n, v in changes:
+        setattr(o, n, v)
+    try:
+        yield
+    finally:
+        for o, n, v in reversed(old):
+            setattr(o, n, v)
+
+
+@contextlib.contextmanager
+def swap_env(**env):
+    old = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+def _answer(**over):
+    return pd.DataFrame({**SPSC, **over}, index=pd.DatetimeIndex(["2026-12-21", "2026-12-22"], tz=NY))
+
+
+# ------------------------------------------------------------------ 빈 종가
+def test_missing_close_comes_from_the_same_answer():
+    got = prices.fill_last_close(_answer(), HEADER)
+    assert got["Close"].tolist() == [75.69, 76.15] and got["Adj Close"].tolist() == [75.69, 76.15]
+    assert got[["Open", "High", "Low", "Volume"]].equals(_answer()[["Open", "High", "Low", "Volume"]])
+    stamp = {**HEADER, "regularMarketTime": pd.Timestamp("2026-12-22 16:00", tz=NY)}        # yfinance 1.9가 주는 꼴
+    assert prices.fill_last_close(_answer(), stamp)["Close"].iloc[-1] == 76.15
+
+
+def test_close_is_left_alone_when_the_header_is_not_that_close():
+    same = lambda raw, header: prices.fill_last_close(raw, header).equals(raw)              # noqa: E731
+    assert same(_answer(Close=[75.69, 76.40]), HEADER)                                      # 종가가 왔으면 그 값이 맞다
+    assert same(_answer(), {**HEADER, "regularMarketTime": 1797973200 - 86400})             # 머리말이 전날 것
+    assert same(_answer(), {**HEADER, "regularMarketTime": 1797973200 + 86400})             # 머리말이 다음 날 장중
+    assert same(_answer(), {**HEADER, "regularMarketPrice": 81.0})                          # 그날 범위(75.52~76.97) 밖
+    assert same(_answer(High=[77.31, np.nan]), HEADER)                                      # 범위를 모른다
+    for empty in ({}, {"regularMarketPrice": 76.15}, {"regularMarketTime": 1797973200}, {**HEADER, "regularMarketPrice": None}):
+        assert same(_answer(), empty), empty
+    assert prices.fill_last_close(_answer().iloc[:0], HEADER).empty
+
+
+def _yahoo(header):
+    ticker = types.SimpleNamespace(history=lambda **k: _answer())
+    if header is not None:
+        ticker._price_history = types.SimpleNamespace(_history_metadata=header)
+    return types.SimpleNamespace(Ticker=lambda t: ticker)
+
+
+def test_download_keeps_the_newest_day():
+    """수집 경로 전체: 채운 날이 마지막 봉으로 남는다. 머리말이 없거나 이상하면 예전처럼 그 줄만 버린다."""
+    kept = sys.modules.get("yfinance")
+    with swap((cache, "save_prices", lambda *a: None), (cache, "save_splits", lambda *a: None)):
+        try:
+            for header, day, close in ((HEADER, "2026-12-22", 76.15), (None, "2026-12-21", 75.69), ({}, "2026-12-21", 75.69),
+                                       ({**HEADER, "regularMarketTime": "??"}, "2026-12-21", 75.69)):
+                sys.modules["yfinance"] = _yahoo(header)
+                got = prices.get_prices("US", "SPSC", use_cache=False)
+                assert str(got.index[-1].date()) == day and got["close"].iloc[-1] == close, header
+        finally:
+            sys.modules.pop("yfinance")
+            if kept is not None:
+                sys.modules["yfinance"] = kept
+
+
+# ------------------------------------------------------------------ 거절당한 종목
+def _bars(last_day: str, close: float = 20.0) -> pd.DataFrame:
+    idx = pd.bdate_range(end=last_day, periods=60)
+    c = pd.Series(np.r_[100.0, np.full(59, close)], index=idx)                              # 5년 고점의 −80%
+    return pd.DataFrame({"open": c, "high": c, "low": c, "close": c, "adj_close": c, "volume": 1e6})
+
+
+def _scan(refusals: dict, **kw):
+    """refusals: 종목 → 앞으로 거절할 횟수. (후보, 쉰 초 목록, 종목별 요청 수)를 돌려준다."""
+    left, asked, slept, clock = dict(refusals), {}, [], [1000.0]
+
+    def fetch(ticker, years):
+        asked[ticker] = asked.get(ticker, 0) + 1
+        if left.get(ticker, 0) > 0:
+            left[ticker] -= 1
+            raise RuntimeError("Too Many Requests. Rate limited. Try after a while.")
+        return _bars("2026-12-22")
+
+    def sleep(s):
+        slept.append(s)
+        clock[0] += s
+
+    names = [f"T{i}" for i in range(kw.pop("n", 6))]
+    fake_time = types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0])
+    with swap((prices, "_fetch_us", fetch), (prices, "time", fake_time), (engine, "time", fake_time),
+              (cache, "load_prices", lambda *a: None), (cache, "save_prices", lambda *a: None),
+              (engine.universe_mod, "build_universe", lambda m, include_types: [
+                  {"ticker": t, "market": "US", "name": t, "security_type": "common"} for t in names])):
+        got = engine.build_candidates(["US"], base_params={"years": 5, "min_drop_pct": 50}, **kw)
+    return [c.ticker for c in got], [s for s in slept if s > 2], asked
+
+
+def test_refused_names_are_asked_again():
+    got, waits, asked = _scan({"T2": 3, "T4": 3}, ask_again=True)                           # 한 번의 시도 = 요청 3회
+    assert sorted(got) == ["T0", "T1", "T2", "T3", "T4", "T5"] and len(waits) == 1
+    assert waits[0] <= engine.REFUSAL_SECONDS and asked["T2"] == 4 and asked["T0"] == 1     # 받은 종목은 다시 안 묻는다
+    assert _scan({}, ask_again=True)[1] == []                                               # 거절이 없으면 기다리지 않는다
+    assert _scan({"T2": 3})[0] == ["T0", "T1", "T3", "T4", "T5"]                            # 앱의 라이브 스캔은 멈추지 않는다
+
+
+def test_asking_again_ends():
+    got, waits, asked = _scan({"T1": 999}, ask_again=True)                                  # 끝까지 거절: 두 번 더 묻고 만다
+    assert got == ["T0", "T2", "T3", "T4", "T5"] and len(waits) == 2 and asked["T1"] == 9
+    with swap((engine, "MAX_ASK_AGAIN", 3)):                                                # 장애면(전부 실패) 다시 묻지 않는다
+        got, waits, asked = _scan({f"T{i}": 999 for i in range(4)}, ask_again=True)
+    assert got == ["T4", "T5"] and waits == [] and asked["T0"] == 3
+
+
+# ------------------------------------------------------------------ 신선도 점검과 알림
+def _names(market: str, n: int, day: str) -> list[TickerData]:
+    px = cache.screen_frame(_bars(day))
+    return [TickerData(ticker=f"{market}{day[-2:]}{i}", market=market, name=f"N{i}", prices=px) for i in range(n)]
+
+
+def test_price_date_is_the_one_most_names_have():
+    mixed = _names("US", 6, "2026-12-22") + _names("US", 1247, "2026-12-21") + _names("KR", 459, "2026-12-23")
+    assert snapshot.price_dates(mixed, ["KR", "US"]) == {"KR": date(2026, 12, 23), "US": date(2026, 12, 21)}
+    late = _names("US", 30, "2026-11-02") + _names("US", 70, "2026-12-22")                  # 거래정지 몇 종목은 끌어내리지 못한다
+    assert snapshot.price_dates(late, ["US", "KR"]) == {"US": date(2026, 12, 22)}
+    assert snapshot.price_dates([], ["US"]) == {}
+
+
+def _run_scan(cands, session: dict, *flags):
+    """daily_scan.main()을 가짜 시세로 끝까지. (종료 코드, 화면 출력, 보낸 알림, health.json, 쿨다운 기록 수)"""
+    sent, recorded, ages = [], [], []
+    with tempfile.TemporaryDirectory() as d:
+        health = Path(d) / "health.json"
+        real = snapshot.export_health
+
+        def index(market, years=2, max_age_days=1.0):
+            ages.append(max_age_days)
+            return pd.Series(1.0, index=pd.bdate_range(end=session[market], periods=10))
+
+        out = io.StringIO()
+        with swap((engine, "build_candidates", lambda *a, **k: cands), (benchmark, "get_benchmark", index),
+                  (snapshot, "export_candidates", lambda c, p: p), (snapshot, "export_benchmarks", lambda m: None),
+                  (snapshot, "export_health", lambda c, m: real(c, m, health)),
+                  (snapshot, "load_health", lambda s: json.loads(health.read_text(encoding="utf-8"))),
+                  (engine, "apply_filters", lambda *a, **k: [{"ticker": "KR0", "market": "KR", "name": "N", "close": 20.0, "점수": 80.0,
+                                                             "하락률": 80.0, "_security_type": "common", "_parts": []}]),
+                  (engine, "drop_fund4_missing", lambda rows, keys: (rows, 0)),
+                  (daily_scan.cooldown, "filter_alerts", lambda conn, rows, **k: (rows, [])),
+                  (daily_scan.cooldown, "record_alerts", lambda conn, rows: recorded.append(len(rows))),
+                  (daily_scan.db_mod, "get_connection", lambda: types.SimpleNamespace(close=lambda: None)),
+                  (daily_scan, "send_message", lambda m: sent.append(m) or True),
+                  (sys, "argv", ["daily_scan.py", "--no-enrich", *flags])), contextlib.redirect_stdout(out):
+            code = daily_scan.main()
+        h = json.loads(health.read_text(encoding="utf-8")) if health.exists() else {}
+    assert set(ages[:2]) == {0.5}, ages                                                     # 지수도 스캔과 같은 12시간 기준으로 새로 받는다
+    return code, out.getvalue(), sent, h, len(recorded)
+
+
+def test_one_day_old_us_list_is_reported():
+    """12-23에 실제로 있었던 구성. 예전 점검은 '0 biz day(s)'로 통과했다."""
+    cands = _names("KR", 459, "2026-12-23") + _names("US", 6, "2026-12-22") + _names("US", 1247, "2026-12-21")
+    code, out, sent, h, n = _run_scan(cands, {"KR": "2026-12-23", "US": "2026-12-22"})
+    assert code == 0 and "freshness US: last 2026-12-21" in out and "1 biz day(s)" in out
+    assert "US 시세 2026-12-21 (1영업일 낡음" in sent[0] and "시세 KR 12-23/US 12-21" in sent[0]
+    assert h["last_price_by_market"] == {"KR": "2026-12-23", "US": "2026-12-21"} and n == 1
+
+
+def test_fresh_list_passes_and_older_list_stops():
+    fresh = _names("KR", 100, "2026-12-23") + _names("US", 100, "2026-12-22")
+    code, out, sent, _, _ = _run_scan(fresh, {"KR": "2026-12-22", "US": "2026-12-22"})
+    assert code == 0 and "낡음" not in sent[0] and out.count("-> 0 biz day(s)") == 2
+    old = _names("KR", 100, "2026-12-23") + _names("US", 5, "2026-12-22") + _names("US", 95, "2026-12-18")
+    code, out, sent, h, _ = _run_scan(old, {"KR": "2026-12-23", "US": "2026-12-22"})
+    assert code == 1 and "ABORT: US" in out and not sent and not h                          # 좋은 스냅샷을 덮지 않는다
+
+
+def test_second_run_of_a_day_is_quiet():
+    cands = _names("KR", 100, "2026-12-23") + _names("US", 100, "2026-12-22")
+    code, out, sent, h, n = _run_scan(cands, {"KR": "2026-12-23", "US": "2026-12-22"}, "--no-alert")
+    assert code == 0 and not sent and n == 0 and "alert not sent" in out and h["snapshot_tickers"] == 200
+
+
+def test_app_shows_one_date_per_market():
+    """앱 머리말: 한국 장중에 도는 스캔이라 가장 새 날짜 하나로는 미국 가격이 며칠 것인지 알 수 없다."""
+    from streamlit.testing.v1 import AppTest
+
+    from test_app_selection import _make_snapshot
+    today, base = pd.Timestamp.today().normalize(), {"last_run_utc": "2026-12-23T02:57:23+00:00", "snapshot_tickers": 12}
+    d = lambda n: str((today - pd.Timedelta(days=n)).date())                                # noqa: E731
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        snap = Path(tmp) / "candidates.parquet"
+        _make_snapshot(snap)
+        with swap_env(SNAPSHOT_URL=str(snap)):
+            for health, words, stale in (
+                    ({"last_price_by_market": {"KR": d(0), "US": d(1)}, "last_price_date": d(0)}, f"시세 한국 {d(0)[5:]}, 미국 {d(1)[5:]}", False),
+                    ({"last_price_by_market": {"KR": d(0), "US": d(9)}, "last_price_date": d(0)}, "9일 전", True),     # 한 시장만 멈춰도 알린다
+                    ({"last_price_date": d(1)}, f"시세 {d(1)}", False)):                                              # 예전 스캔의 파일
+                (Path(tmp) / "health.json").write_text(json.dumps({**base, **health}), encoding="utf-8")
+                import streamlit as st
+                st.cache_data.clear()
+                at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+                assert not at.exception, at.exception
+                shown = [str(x.value) for x in (*at.main.caption, *at.main.error)]
+                assert any(words in s for s in shown), (words, shown[:4])
+                assert stale == any("오래됐습니다" in str(x.value) for x in at.main.error), health
+
+
+def _run() -> int:
+    tests = [v for k, v in globals().items() if k.startswith("test_")]
+    for t in tests:
+        t()
+        print(f"  {t.__name__} OK")
+    print(f"✅ 스캔 신선도 테스트 통과 ({len(tests)})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_run())

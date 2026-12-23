@@ -13,6 +13,8 @@ Two stages, deliberately split:
 """
 from __future__ import annotations
 
+import logging
+import time
 from typing import Callable, Optional
 
 from . import catalysts as catalysts_mod
@@ -26,7 +28,13 @@ from .data import universe as universe_mod
 from .filters.base import base_filters, get
 from .models import TickerData
 
+log = logging.getLogger(__name__)
+
 ProgressCb = Optional[Callable[[int, int, str], None]]
+
+# Second look at names whose download failed: how long a refusal lasts (75-88 s measured), and
+# above how many failures it is an outage that asking again would only prolong.
+REFUSAL_SECONDS, MAX_ASK_AGAIN = 95.0, 500
 
 # Per-market liquidity floor: (min median daily trading value, min price). A deep
 # drawdown universe is full of names too illiquid / penny-priced to actually
@@ -50,7 +58,10 @@ def build_candidates(
     apply_liquidity: bool = True,
     liq_days: int = 20,
     liquidity_floors: dict[str, tuple[float, float]] | None = None,
+    ask_again: bool = False,
 ) -> list[TickerData]:
+    """`ask_again`: at the end, wait out the source's refusals and fetch the failed names once
+    more (the nightly scan; the app's live scan must not stall)."""
     rows = universe_mod.build_universe(markets, include_types=include_types)
     if limit:
         rows = rows[:limit]
@@ -58,12 +69,12 @@ def build_candidates(
     floors = liquidity_floors if liquidity_floors is not None else LIQUIDITY_FLOORS
     total = len(rows)
     candidates: list[TickerData] = []
-    for i, row in enumerate(rows):
-        if progress_cb:
-            progress_cb(i + 1, total, row["ticker"])
+    prices_mod.failed.clear()
+
+    def look(row: dict) -> None:
         df = prices_mod.get_prices(row["market"], row["ticker"], years=years, max_age_days=max_age_days)
         if df is None or df.empty:
-            continue
+            return
         # liquidity floor (uses already-fetched prices, no extra fetch): drop names
         # too thin/penny to trade before the drawdown screen even looks at them.
         if apply_liquidity:
@@ -71,11 +82,24 @@ def build_candidates(
             last_close = float(df["close"].iloc[-1])
             turn = indicators_mod.median_turnover(df["close"], df["volume"], days=liq_days)
             if last_close < floor_price or not (turn >= floor_turn):
-                continue
+                return
         data = TickerData(ticker=row["ticker"], market=row["market"], name=row["name"],
                           prices=df, security_type=row.get("security_type", "common"))
         if base.apply(data, base_params).passed:
             candidates.append(data)
+
+    for i, row in enumerate(rows):
+        if progress_cb:
+            progress_cb(i + 1, total, row["ticker"])
+        look(row)
+    for _ in range(2 if ask_again else 0):
+        again = [r for r in rows if (r["market"], r["ticker"]) in prices_mod.failed]
+        if not again or len(again) > MAX_ASK_AGAIN:
+            break
+        time.sleep(max(0.0, REFUSAL_SECONDS - (time.monotonic() - max(prices_mod.failed.values()))))
+        for row in again:
+            look(row)
+        log.warning("asked again for %d names: %d still missing", len(again), len(prices_mod.failed))
     return candidates
 
 

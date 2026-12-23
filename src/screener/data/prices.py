@@ -19,6 +19,11 @@ from . import cache
 
 log = logging.getLogger(__name__)
 
+# Downloads that failed for good in this process: (market, ticker) -> time.monotonic(). Yahoo turns
+# everything away for about 90 seconds every few minutes, which cost 24 to 139 US names a night
+# (2026-12); engine.build_candidates asks for these again.
+failed: dict[tuple[str, str], float] = {}
+
 
 def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:
     # FinanceDataReader returns adjusted prices; no KRX login needed.
@@ -92,6 +97,29 @@ def repair_splits(df: pd.DataFrame, splits: pd.Series,
     return df, notes
 
 
+def fill_last_close(raw: pd.DataFrame, header: dict) -> pd.DataFrame:
+    """Give the newest day its close when Yahoo sent the day without one.
+
+    For hours after the US close the daily row can hold open, high, low and volume but an empty
+    close, while the header of the same answer already has the official price. On 2026-12-22 that
+    was 1,247 of 1,253 US names; the row was dropped and the list was ranked on the day before.
+    Only the newest row is filled, only when the header's last trade is from that very day, and only
+    with a price inside the day's range."""
+    if raw.empty or pd.notna(raw["Close"].iloc[-1]):
+        return raw
+    price, when, day = header.get("regularMarketPrice"), header.get("regularMarketTime"), raw.index[-1]
+    if not price or when is None:
+        return raw
+    # a number up to yfinance 1.3, a Timestamp in 1.9
+    when = pd.Timestamp(when, unit="s", tz="UTC") if isinstance(when, (int, float)) else pd.Timestamp(when)
+    in_range = raw["Low"].iloc[-1] - 0.01 <= price <= raw["High"].iloc[-1] + 0.01
+    if when.tz_convert(day.tz).date() != day.date() or not in_range:
+        return raw
+    raw = raw.copy()
+    raw.loc[day, [c for c in ("Close", "Adj Close") if c in raw.columns]] = float(price)
+    return raw
+
+
 def _fetch_us(ticker: str, years: int) -> Optional[pd.DataFrame]:
     import yfinance as yf
 
@@ -101,6 +129,10 @@ def _fetch_us(ticker: str, years: int) -> Optional[pd.DataFrame]:
     raw = yt.history(start=start, end=end, auto_adjust=False, raise_errors=False)
     if raw is None or raw.empty:
         return None
+    try:    # the header is read where yfinance keeps it: its public accessor sends another request
+        raw = fill_last_close(raw, getattr(getattr(yt, "_price_history", None), "_history_metadata", None) or {})
+    except Exception as e:  # noqa: BLE001 — without it the empty row is dropped below, as before
+        log.warning("last close fill failed US/%s: %s", ticker, e)
     raw = raw.rename(columns={"Open": "open", "High": "high", "Low": "low",
                               "Close": "close", "Adj Close": "adj_close", "Volume": "volume"})
     if "adj_close" not in raw.columns:
@@ -126,6 +158,7 @@ def _fetch(market: str, ticker: str, years: int, max_retries: int = 3) -> Option
     for attempt in range(max_retries):
         try:
             df = _fetch_kr(ticker, years) if market == "KR" else _fetch_us(ticker, years)
+            failed.pop((market, ticker), None)
             if df is None or df.empty:
                 return None
             return df.sort_index()[~df.sort_index().index.duplicated(keep="last")]
@@ -134,6 +167,7 @@ def _fetch(market: str, ticker: str, years: int, max_retries: int = 3) -> Option
             if attempt < max_retries - 1:
                 time.sleep(2 ** attempt)
     log.warning("fetch failed %s/%s: %s", market, ticker, last_err)
+    failed[(market, ticker)] = time.monotonic()
     return None
 
 

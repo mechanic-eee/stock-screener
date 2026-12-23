@@ -69,6 +69,7 @@ jobs:
           python tests/test_reference_indicators.py
           python tests/test_style_options.py
           python tests/test_annual_basis.py
+          python tests/test_scan_freshness.py
 
       - name: Bracket chart component tests
         env:
