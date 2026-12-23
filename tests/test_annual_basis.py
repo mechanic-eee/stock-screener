@@ -5,13 +5,16 @@
   ② 알트만 Z의 영업이익은 1년치 (두 시장 모두 최신 분기 하나만 썼다)
   ③ 피오트로스키 4번(영업현금 > 순이익)은 같은 기간끼리
   ④ Yahoo가 분할을 옛 시세에 반영하지 않은 종목은 맞춘 뒤 하락률을 잰다 (EMBJ가 −76% 폭락주로 나왔다)
+  ⑤ 발표만 되고 재무제표가 없는 분기는 최신 보고서가 아니다 (2026-12, 미국 약 100곳의 지표가 비었다)
 
   python tests/test_annual_basis.py
 """
 from __future__ import annotations
 
 import sys
+import tempfile
 import types
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +28,7 @@ except Exception:
     pass
 
 from screener import fundamentals as F  # noqa: E402
-from screener.data import cache, prices  # noqa: E402
+from screener.data import cache, db, prices  # noqa: E402
 from screener.filters import base as fbase  # noqa: E402
 from screener.models import TickerData  # noqa: E402
 
@@ -204,6 +207,96 @@ def test_split_name_is_no_longer_a_crash_candidate():
     raw = cache.screen_frame(f.iloc[5:].rename(columns=lambda c: c.lower().replace(" ", "_")).dropna(subset=["close"]).tz_localize(None))
     assert screen(raw).passed and not screen(got).passed
     assert got["close"].max() < 21 and saved["EMBJ"]["close"].max() < 21                                                # 캐시에도 고친 값이 들어간다
+
+
+# ------------------------------------------------------------------ ⑤ 발표만 된 분기
+QUARTERS = ["2026-10-31", "2026-07-31", "2026-04-30", "2026-01-31", "2025-10-31", "2025-07-31"]
+
+
+def _crm(filed: bool):
+    """2026-12-23에 yfinance 1.9가 준 세일즈포스(백만 달러). 10월 분기는 매출만 있고 나머지 표에는 열이 없다. 총매출은 분기 다섯
+    개까지만 와서 1년 전(2025-07) 값이 빠졌다. filed=True: 재무제표가 나온 뒤(10월 값은 지어냈다)."""
+    x, cols = (2500.0 if filed else np.nan), pd.to_datetime(QUARTERS)
+    table = lambda rows, k=0: pd.DataFrame.from_dict(rows, orient="index", columns=cols, dtype=float).iloc[:, k:]     # noqa: E731
+    k = 0 if filed else 1
+    return types.SimpleNamespace(
+        quarterly_income_stmt=table({
+            "Total Revenue": [11630, 11345, 11133, 11201, 10259, np.nan],
+            "Operating Revenue": [11630 if filed else np.nan, 11345, 11133, 11201, 10259, 10236],
+            "Gross Profit": [x, 8696, 8563, 8693, 8004, 7994],
+            "Operating Income": [x, 2425, 2427, 2155, 2448, 2336],
+            "Net Income": [x, 3526, 2107, 1943, 2086, 1887]}),
+        quarterly_balance_sheet=table({
+            "Total Assets": [x, 109620, 106680, 112305, 95144, 97573],
+            "Stockholders Equity": [x, 38378, 34235, 59142, 60021, 61328],
+            "Current Assets": [x, 22083, 21613, 28222, 21063, 25331],
+            "Current Liabilities": [x, 26336, 27502, 37118, 21410, 22532],
+            "Retained Earnings": [x, 27107, 23954, 22221, 20673, 18987],
+            "Total Debt": [x, 41743, 41884, 17176, 11139, 11237],
+            "Ordinary Shares Number": [x, 823, 819, 929, 942, 955]}, k),
+        quarterly_cashflow=table({"Operating Cash Flow": [x, 1269, 6701, 5464, 2316, 740]}, k))
+
+
+def test_announced_quarter_is_not_the_latest_report():
+    kept = (sys.modules.get("yfinance"), F._us_statement_currency, F.expected_latest_period, db.get_connection)
+    folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    path = Path(folder.name) / "t.db"
+    F._us_statement_currency, F.expected_latest_period = lambda tk: "USD", lambda market, today=None: date(2026, 9, 30)
+    db.get_connection = lambda *a, **k: kept[3](path)
+    asked = []
+
+    def yahoo(filed):
+        sys.modules["yfinance"] = types.SimpleNamespace(Ticker=lambda t: asked.append(t) or _crm(filed))
+
+    def store(rows, days_ago):
+        conn = db.get_connection()
+        F._save(conn, "CRM", rows)
+        conn.execute("UPDATE fundamentals SET fetched_at=?", ((datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat(timespec="seconds"),))
+        conn.commit(), conn.close()
+
+    try:
+        yahoo(filed=False)
+        rows = F._fetch_us("CRM")
+        assert [r["period"] for r in rows] == QUARTERS[1:]
+        july = F._signals_from_rows(rows, "US")
+        assert (july.period, july.periods, july.f_score) == ("2026-07-31", 5, 4)      # F: 1·2·3·7번만 충족
+        near(july.revenue_yoy, 11345 / 10236 - 1), near(july.op_margin, 2425 / 11345), near(july.gross_profitability, 33956 / 109620)
+        near(july.altman_z, 3.25 + 6.56 * -4253 / 109620 + 3.26 * 27107 / 109620 + 6.72 * 9455 / 109620 + 1.05 * 38378 / 71242)
+
+        # 고치기 전에 저장된 줄: 새로 받지 않아도 7월 분기로 되돌아간다
+        store([{"period": "2026-10-31", "revenue": 11630.0, "currency": "USD", "lines_at": "2026-12-15"}, *rows], days_ago=3)
+        asked.clear()
+        assert F.get_fundamentals("US", "CRM") == july and not asked
+        raw = F.latest_raw("CRM")
+        assert (raw["period"], raw["total_equity"], raw["shares"], raw["shares_before"]) == ("2026-07-31", 38378, 823, 819)
+        near(F.annual_net_income("CRM", "US"), 3526 + 2107 + 1943 + 2086)
+
+        # 일주일이 지나면 재무제표가 나왔는지 다시 본다 (예전에는 10월 분기가 있다고 보고 80일을 기다렸다)
+        store(rows, days_ago=8)
+        yahoo(filed=True)
+        assert F.get_fundamentals("US", "CRM").period == "2026-10-31" and asked == ["CRM"]
+        near(F.annual_net_income("CRM", "US"), 2500 + 3526 + 2107 + 1943)
+
+        # 총매출과 영업매출이 다른 회사(콜스)는 총매출이 그대로 쓰이고, 둘을 섞지 않는다
+        kss = _crm(filed=True)
+        kss.quarterly_income_stmt.loc["Operating Revenue"] *= 0.95
+        kss.quarterly_income_stmt.loc["Total Revenue", pd.Timestamp("2025-07-31")] = 10236.0
+        sys.modules["yfinance"] = types.SimpleNamespace(Ticker=lambda t: kss)
+        assert [r["revenue"] for r in F._fetch_us("KSS")] == [11630, 11345, 11133, 11201, 10259, 10236]
+
+        # 한국: 숫자가 없어도 감사의견·위험 공시가 걸린 줄은 살아 있어야 한다
+        conn = db.get_connection()
+        F._save(conn, "001570", [{"period": "2026-09-30", "audit_qualified": True}])
+        F._save(conn, "005930", [{"period": "2026-09-30", "risk_event": "영업정지"}])
+        assert F._signals_from_rows(F.cached_rows(conn, "001570"), "KR").audit_qualified
+        assert F._signals_from_rows(F.cached_rows(conn, "005930"), "KR").risk_event == "영업정지"
+        conn.close()
+    finally:
+        F._us_statement_currency, F.expected_latest_period, db.get_connection = kept[1:]
+        sys.modules.pop("yfinance", None)
+        if kept[0] is not None:
+            sys.modules["yfinance"] = kept[0]
+        folder.cleanup()
 
 
 def _run() -> int:

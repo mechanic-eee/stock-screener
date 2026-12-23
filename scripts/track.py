@@ -221,18 +221,15 @@ def _market_last_date(market: str) -> "date | None":
     out = None
     try:
         from screener import benchmark
-        from screener.data import prices as prices_mod
-        sym = getattr(benchmark, "_BENCH", {}).get(market)
-        if sym:
-            df = prices_mod.get_prices(market, sym, years=1, max_age_days=PRICE_MAX_AGE_DAYS)
-            out = _bar_date(df.index.max()) if (df is not None and not df.empty) else None
-            # 캐시가 12시간까지 유효해서 '장 마감 후 첫 실행'이 어제(또는 그제) 봉을 그대로
-            # 돌려주던 갭(2026-09-09: NVO 9/8 종가 $45.16이 있는데 9/4 $46.60으로 판정될 뻔).
-            # 기준 시계열이 달력상 1영업일 넘게 뒤지면 한 번만 강제 재조회한다.
-            if out is not None and biz_days_behind(out, date.today()) > 1:
-                fresh = prices_mod.get_prices(market, sym, years=1, max_age_days=0.0, use_cache=False)
-                if fresh is not None and not fresh.empty:
-                    out = max(out, _bar_date(fresh.index.max()) or out)
+        df = benchmark.index_prices(market, years=1, max_age_days=PRICE_MAX_AGE_DAYS)
+        out = _bar_date(df.index.max()) if df is not None else None
+        # 캐시가 12시간까지 유효해서 '장 마감 후 첫 실행'이 어제(또는 그제) 봉을 그대로
+        # 돌려주던 갭(2026-09-09: NVO 9/8 종가 $45.16이 있는데 9/4 $46.60으로 판정될 뻔).
+        # 기준 시계열이 달력상 1영업일 넘게 뒤지면 한 번만 강제 재조회한다.
+        if out is not None and biz_days_behind(out, date.today()) > 1:
+            fresh = benchmark.index_prices(market, years=1, max_age_days=0.0, use_cache=False)
+            if fresh is not None:
+                out = max(out, _bar_date(fresh.index.max()) or out)
     except Exception:  # noqa: BLE001
         out = None
     _market_last[market] = out

@@ -2,7 +2,8 @@
 
 2026-12-23 스캔: Yahoo가 22일 봉을 종가만 비워 보냈다. 그 줄이 버려져 미국 1,253종목 중 1,247종목이 21일
 종가로 순위가 매겨졌는데, 6종목이 22일이라 점검은 "미국 22일, 지연 0일"로 통과했다. 비교 기준인 지수도 전날
-캐시였다. 같은 날 ZM 등 4종목은 Yahoo의 요청 거절로 목록에서 빠졌다.
+캐시였다. 같은 날 ZM 등 4종목은 Yahoo의 요청 거절로 목록에서 빠졌다. 고친 뒤의 스캔에서는 지수 자체가 하루
+늦게 왔고(^GSPC만), 거절이 기업가치를 받는 몇 초와 겹쳐 미국 100종목의 PER·PBR이 비었다.
 
   python tests/test_scan_freshness.py
 """
@@ -29,7 +30,8 @@ except Exception:
     pass
 
 import daily_scan  # noqa: E402
-from screener import benchmark, engine, snapshot  # noqa: E402
+import track  # noqa: E402
+from screener import benchmark, engine, snapshot, valuation  # noqa: E402
 from screener.data import cache, prices  # noqa: E402
 from screener.models import TickerData  # noqa: E402
 
@@ -119,24 +121,33 @@ def _bars(last_day: str, close: float = 20.0) -> pd.DataFrame:
     return pd.DataFrame({"open": c, "high": c, "low": c, "close": c, "adj_close": c, "volume": 1e6})
 
 
-def _scan(refusals: dict, **kw):
-    """refusals: 종목 → 앞으로 거절할 횟수. (후보, 쉰 초 목록, 종목별 요청 수)를 돌려준다."""
+def _yahoo_that_refuses(refusals: dict):
+    """refusals: 종목 → 앞으로 거절할 횟수. (요청 함수, 종목별 요청 수, 가짜 시계, 쉰 초 목록)."""
     left, asked, slept, clock = dict(refusals), {}, [], [1000.0]
 
-    def fetch(ticker, years):
+    def ask(ticker):
         asked[ticker] = asked.get(ticker, 0) + 1
         if left.get(ticker, 0) > 0:
             left[ticker] -= 1
             raise RuntimeError("Too Many Requests. Rate limited. Try after a while.")
-        return _bars("2026-12-22")
 
     def sleep(s):
         slept.append(s)
         clock[0] += s
 
+    return ask, asked, types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0]), slept
+
+
+def _scan(refusals: dict, **kw):
+    """(후보, 쉰 초 목록, 종목별 요청 수)를 돌려준다."""
+    ask, asked, fake_time, slept = _yahoo_that_refuses(refusals)
+
+    def fetch(ticker, years):
+        ask(ticker)
+        return _bars("2026-12-22")
+
     names = [f"T{i}" for i in range(kw.pop("n", 6))]
-    fake_time = types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0])
-    with swap((prices, "_fetch_us", fetch), (prices, "time", fake_time), (engine, "time", fake_time),
+    with swap((prices, "_fetch_us", fetch), (prices, "time", fake_time),
               (cache, "load_prices", lambda *a: None), (cache, "save_prices", lambda *a: None),
               (engine.universe_mod, "build_universe", lambda m, include_types: [
                   {"ticker": t, "market": "US", "name": t, "security_type": "common"} for t in names])):
@@ -147,7 +158,7 @@ def _scan(refusals: dict, **kw):
 def test_refused_names_are_asked_again():
     got, waits, asked = _scan({"T2": 3, "T4": 3}, ask_again=True)                           # 한 번의 시도 = 요청 3회
     assert sorted(got) == ["T0", "T1", "T2", "T3", "T4", "T5"] and len(waits) == 1
-    assert waits[0] <= engine.REFUSAL_SECONDS and asked["T2"] == 4 and asked["T0"] == 1     # 받은 종목은 다시 안 묻는다
+    assert waits[0] <= prices.REFUSAL_SECONDS and asked["T2"] == 4 and asked["T0"] == 1     # 받은 종목은 다시 안 묻는다
     assert _scan({}, ask_again=True)[1] == []                                               # 거절이 없으면 기다리지 않는다
     assert _scan({"T2": 3})[0] == ["T0", "T1", "T3", "T4", "T5"]                            # 앱의 라이브 스캔은 멈추지 않는다
 
@@ -160,7 +171,72 @@ def test_asking_again_ends():
     assert got == ["T4", "T5"] and waits == [] and asked["T0"] == 3
 
 
+def _valuations(refusals: dict, **kw):
+    """기업가치 수집을 끝까지. ({종목: 받았나}, 쉰 초 목록, 종목별 요청 수, 저장 뒤 순위 단계가 더 보낸 요청 수)."""
+    ask, asked, fake_time, slept = _yahoo_that_refuses(refusals)
+
+    class Ticker:
+        def __init__(self, t):
+            self.t = t
+
+        @property
+        def fast_info(self):
+            ask(self.t)
+            return types.SimpleNamespace(market_cap=1e9)
+
+        @property
+        def info(self):
+            ask(self.t)
+            return {"trailingPE": 12.0, "priceToBook": 1.5}
+
+    kept = sys.modules.get("yfinance")
+    sys.modules["yfinance"] = types.SimpleNamespace(Ticker=Ticker)
+    names = [TickerData(ticker=f"T{i}", market="US", name="N", prices=cache.screen_frame(_bars("2026-12-22"))) for i in range(4)]
+    try:
+        with tempfile.TemporaryDirectory() as d, swap(
+                (prices, "time", fake_time), (valuation, "time", fake_time), (valuation, "_primed", {}),
+                (valuation, "_raw", lambda m, t: None), (valuation.fundamentals_mod, "annual_net_income", lambda *a: None)):
+            path = snapshot.export_valuations(names, Path(d) / "valuations.parquet", max_workers=1, **kw)
+            out = pd.read_parquet(path).set_index("ticker")
+            before = sum(asked.values())
+            for c in names:
+                assert valuation.get_valuation("US", c.ticker).pbr == (1.5 if out.at[c.ticker, "available"] else None)
+            return out["available"].to_dict(), slept, asked, sum(asked.values()) - before
+    finally:
+        sys.modules.pop("yfinance")
+        if kept is not None:
+            sys.modules["yfinance"] = kept
+
+
+def test_refused_valuations_are_asked_again():
+    everyone = {f"T{i}": True for i in range(4)}
+    got, waits, asked, extra = _valuations({"T1": 2, "T3": 2}, ask_again=True)              # 한 종목 = 요청 2회
+    assert got == everyone and len(waits) == 1 and waits[0] <= prices.REFUSAL_SECONDS
+    assert asked == {"T0": 2, "T1": 4, "T2": 2, "T3": 4} and extra == 0                     # 알림 순위는 저장한 값을 그대로 쓴다
+    assert _valuations({}, ask_again=True)[:2] == (everyone, [])                            # 거절이 없으면 기다리지 않는다
+    got, waits, asked, extra = _valuations({"T1": 999}, ask_again=True)                     # 계속 거절해도 한 번만 더 묻는다
+    assert got == {**everyone, "T1": False} and len(waits) == 1 and asked["T1"] == 4 and extra == 0
+    assert _valuations({"T1": 2})[:2] == ({**everyone, "T1": False}, [])
+
+
 # ------------------------------------------------------------------ 신선도 점검과 알림
+def test_index_comes_from_the_symbol_that_has_the_day():
+    """12-23 13:33 스캔: ^GSPC는 21일까지, 같은 지수인 ^SPX는 22일까지 왔다. 한 시간 전에는 둘 다 22일이었다."""
+    def last(days: dict, market="US"):
+        def get(m, sym, **kw):
+            return cache.screen_frame(_bars(days[sym], close=20.0 + len(sym))) if days.get(sym) else None
+        with swap((prices, "get_prices", get), (benchmark, "_cache", {}), (track, "_market_last", {})):
+            s, day = benchmark.get_benchmark(market), track._market_last_date(market)
+        assert (s is None and day is None) or s.index[-1].date() == day                     # 성적 추적의 기준일도 같은 지수를 본다
+        return None if s is None else (str(day), float(s.iloc[-1]))
+
+    assert last({"^GSPC": "2026-12-21", "^SPX": "2026-12-22"}) == ("2026-12-22", 24.0)
+    assert last({"^GSPC": "2026-12-22", "^SPX": "2026-12-21"}) == ("2026-12-22", 25.0)
+    assert last({"^GSPC": "2026-12-22", "^SPX": "2026-12-22"}) == ("2026-12-22", 25.0)      # 같으면 원래 쓰던 기호
+    assert last({"^SPX": "2026-12-22"}) == ("2026-12-22", 24.0) and last({}) is None
+    assert last({"KS11": "2026-12-22"}, "KR") == ("2026-12-22", 24.0)
+
+
 def _names(market: str, n: int, day: str) -> list[TickerData]:
     px = cache.screen_frame(_bars(day))
     return [TickerData(ticker=f"{market}{day[-2:]}{i}", market=market, name=f"N{i}", prices=px) for i in range(n)]
@@ -174,8 +250,9 @@ def test_price_date_is_the_one_most_names_have():
     assert snapshot.price_dates([], ["US"]) == {}
 
 
-def _run_scan(cands, session: dict, *flags):
-    """daily_scan.main()을 가짜 시세로 끝까지. (종료 코드, 화면 출력, 보낸 알림, health.json, 쿨다운 기록 수)"""
+def _run_scan(cands, session: dict, *flags, now="2026-12-23 03:00"):
+    """daily_scan.main()을 가짜 시세로 끝까지. now는 UTC, session은 지수의 마지막 날(없으면 조회 실패).
+    (종료 코드, 화면 출력, 보낸 알림, health.json, 쿨다운 기록 수)를 돌려준다."""
     sent, recorded, ages = [], [], []
     with tempfile.TemporaryDirectory() as d:
         health = Path(d) / "health.json"
@@ -183,7 +260,7 @@ def _run_scan(cands, session: dict, *flags):
 
         def index(market, years=2, max_age_days=1.0):
             ages.append(max_age_days)
-            return pd.Series(1.0, index=pd.bdate_range(end=session[market], periods=10))
+            return pd.Series(1.0, index=pd.bdate_range(end=session[market], periods=10)) if session[market] else None
 
         out = io.StringIO()
         with swap((engine, "build_candidates", lambda *a, **k: cands), (benchmark, "get_benchmark", index),
@@ -197,6 +274,7 @@ def _run_scan(cands, session: dict, *flags):
                   (daily_scan.cooldown, "record_alerts", lambda conn, rows: recorded.append(len(rows))),
                   (daily_scan.db_mod, "get_connection", lambda: types.SimpleNamespace(close=lambda: None)),
                   (daily_scan, "send_message", lambda m: sent.append(m) or True),
+                  (daily_scan, "_now", lambda: pd.Timestamp(now, tz="UTC").to_pydatetime()),
                   (sys, "argv", ["daily_scan.py", "--no-enrich", *flags])), contextlib.redirect_stdout(out):
             code = daily_scan.main()
         h = json.loads(health.read_text(encoding="utf-8")) if health.exists() else {}
@@ -220,6 +298,27 @@ def test_fresh_list_passes_and_older_list_stops():
     old = _names("KR", 100, "2026-12-23") + _names("US", 5, "2026-12-22") + _names("US", 95, "2026-12-18")
     code, out, sent, h, _ = _run_scan(old, {"KR": "2026-12-23", "US": "2026-12-22"})
     assert code == 1 and "ABORT: US" in out and not sent and not h                          # 좋은 스냅샷을 덮지 않는다
+
+
+def test_list_and_index_late_together_is_reported():
+    """지수도 Yahoo에서 오므로 목록과 같은 날에 멈출 수 있다. 거래소 달력은 22일 장이 끝난 것을 안다."""
+    cands = _names("KR", 100, "2026-12-23") + _names("US", 100, "2026-12-21")
+    for index in ({"KR": "2026-12-22", "US": "2026-12-21"}, {"KR": None, "US": None}):
+        code, out, sent, _, _ = _run_scan(cands, index)
+        assert code == 0 and "US 시세 2026-12-21 (1영업일 낡음" in sent[0] and "KR 시세" not in sent[0], index
+    older = _names("KR", 100, "2026-12-23") + _names("US", 100, "2026-12-18")               # 지수가 같이 멈췄으면 알리기만 한다
+    code, out, sent, _, _ = _run_scan(older, {"KR": "2026-12-22", "US": "2026-12-18"})
+    assert code == 0 and "US 시세 2026-12-18 (2영업일 낡음" in sent[0]
+    assert _run_scan(older, {"KR": None, "US": None})[0] == 1                               # 지수가 없으면 달력이 멈춤도 정한다
+
+
+def test_holidays_are_not_delays():
+    eve = _names("KR", 100, "2026-12-24") + _names("US", 100, "2026-12-24")                 # 성탄절은 두 시장 모두 쉰다
+    code, out, sent, _, _ = _run_scan(eve, {"KR": "2026-12-24", "US": "2026-12-24"}, now="2026-12-26 01:00")
+    assert code == 0 and "낡음" not in sent[0] and out.count("-> 0 biz day(s)") == 2
+    late = _names("KR", 100, "2026-12-29") + _names("US", 100, "2026-12-24")                # 연휴 뒤 하루 늦음: 예전에는 쉬는 날도 세어 멈췄다
+    code, out, sent, _, _ = _run_scan(late, {"KR": "2026-12-28", "US": "2026-12-28"}, now="2026-12-29 01:00")
+    assert code == 0 and "US 시세 2026-12-24 (1영업일 낡음" in sent[0]
 
 
 def test_second_run_of_a_day_is_quiet():

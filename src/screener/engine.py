@@ -14,7 +14,6 @@ Two stages, deliberately split:
 from __future__ import annotations
 
 import logging
-import time
 from typing import Callable, Optional
 
 from . import catalysts as catalysts_mod
@@ -32,9 +31,8 @@ log = logging.getLogger(__name__)
 
 ProgressCb = Optional[Callable[[int, int, str], None]]
 
-# Second look at names whose download failed: how long a refusal lasts (75-88 s measured), and
-# above how many failures it is an outage that asking again would only prolong.
-REFUSAL_SECONDS, MAX_ASK_AGAIN = 95.0, 500
+# More failed downloads than this are an outage: asking for the names again would only prolong it.
+MAX_ASK_AGAIN = 500
 
 # Per-market liquidity floor: (min median daily trading value, min price). A deep
 # drawdown universe is full of names too illiquid / penny-priced to actually
@@ -96,7 +94,7 @@ def build_candidates(
         again = [r for r in rows if (r["market"], r["ticker"]) in prices_mod.failed]
         if not again or len(again) > MAX_ASK_AGAIN:
             break
-        time.sleep(max(0.0, REFUSAL_SECONDS - (time.monotonic() - max(prices_mod.failed.values()))))
+        prices_mod.wait_out_refusals(max(prices_mod.failed.values()))
         for row in again:
             look(row)
         log.warning("asked again for %d names: %d still missing", len(again), len(prices_mod.failed))
