@@ -33,12 +33,12 @@ $selfLog = Join-Path $PSScriptRoot "..\..\stock-investing\watchdog-log.txt"
 
 function Write-SelfLog([string]$state) {
     # the watcher leaves its own trace (audit F6) - bounded to ~50KB
-    try {
+    try {   # parentheses: finish reading before writing (see daily.ps1)
         if ((Test-Path $selfLog) -and ((Get-Item $selfLog).Length -gt 50KB)) {
-            Get-Content $selfLog -Tail 200 | Set-Content $selfLog
+            (Get-Content $selfLog -Tail 200) | Set-Content $selfLog
         }
-        "$(Get-Date -Format s) watchdog: $state" | Add-Content $selfLog
     } catch {}
+    try { "$(Get-Date -Format s) watchdog: $state" | Add-Content $selfLog } catch {}
 }
 
 # Which day's run must exist? Evening run (>=12:00) verifies today; a pre-noon

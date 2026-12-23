@@ -32,7 +32,7 @@ except Exception:
 import daily_scan  # noqa: E402
 import track  # noqa: E402
 from screener import benchmark, engine, snapshot, valuation  # noqa: E402
-from screener.data import cache, prices  # noqa: E402
+from screener.data import cache, db, prices  # noqa: E402
 from screener.models import TickerData  # noqa: E402
 
 NY = "America/New_York"
@@ -112,6 +112,31 @@ def test_download_keeps_the_newest_day():
             sys.modules.pop("yfinance")
             if kept is not None:
                 sys.modules["yfinance"] = kept
+
+
+def test_saved_prices_cover_the_same_period_as_a_download():
+    """저장소에는 몇 달 전에 받은 더 오래된 봉이 남아 있다. 같은 날 다시 돌린 스캔이 그 봉까지 '5년 고가'에 넣어
+    한국 37종목의 점수가 바뀌었고, 새로 받으면 −48%라 걸러질 종목이 목록에 들어왔다(2026-12-23)."""
+    idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=1400)                   # 약 5년 4개월
+    c = pd.Series(np.r_[np.full(60, 300.0), np.full(1339, 100.0), 52.0], index=idx)
+    full = pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1000})
+    kept, connect, init = sys.modules.get("FinanceDataReader"), db.get_connection, db.init_db
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        path = Path(d) / "t.db"
+        with swap((db, "get_connection", lambda *a, **k: connect(path)), (db, "init_db", lambda *a, **k: init(path))):
+            try:
+                sys.modules["FinanceDataReader"] = types.SimpleNamespace(DataReader=lambda t, start: full.copy())
+                prices.get_prices("KR", "AAA", use_cache=False)                               # 예전에 받아 둔 긴 기간
+                sys.modules["FinanceDataReader"] = types.SimpleNamespace(DataReader=lambda t, start: full[full.index >= start])
+                fresh = prices.get_prices("KR", "AAA", use_cache=False)
+                saved = prices.get_prices("KR", "AAA")
+                assert len(prices.cache.load_prices("KR", "AAA")) == 1400                     # 저장소에는 그대로 남는다
+                assert fresh["close"].max() == 100.0 and len(fresh) < 1340
+                assert list(saved.index) == list(fresh.index) and list(saved["close"]) == list(fresh["close"]), (len(saved), len(fresh))
+            finally:
+                sys.modules.pop("FinanceDataReader")
+                if kept is not None:
+                    sys.modules["FinanceDataReader"] = kept
 
 
 # ------------------------------------------------------------------ 거절당한 종목

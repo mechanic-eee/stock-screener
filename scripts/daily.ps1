@@ -15,14 +15,16 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $env:PYTHONIOENCODING = "utf-8"
 
 # Append a transcript so a scheduled (hidden-window) run is diagnosable; keep
-# the log bounded (~200KB) so it never grows unattended.
+# the log bounded (~200KB) so it never grows unattended. The parentheses finish the
+# read before the write: without them Set-Content fails ("used by another process"),
+# and that error also skipped Start-Transcript (no log from 2026-09-18 to 2026-12-23).
 $logPath = Join-Path $PSScriptRoot "..\..\stock-investing\monitor-log.txt"
 try {
     if ((Test-Path $logPath) -and ((Get-Item $logPath).Length -gt 200KB)) {
-        Get-Content $logPath -Tail 500 | Set-Content $logPath -Encoding utf8
+        (Get-Content $logPath -Tail 500 -Encoding utf8) | Set-Content $logPath -Encoding utf8
     }
-    Start-Transcript -Path $logPath -Append | Out-Null
 } catch {}
+try { Start-Transcript -Path $logPath -Append | Out-Null } catch {}
 
 $py = Join-Path $PSScriptRoot "..\.venv\Scripts\python.exe"
 if (-not (Test-Path $py)) { $py = "python" }

@@ -12,12 +12,12 @@ $env:PYTHONIOENCODING = "utf-8"
 $env:PATH = "$env:USERPROFILE\.local\bin;$env:APPDATA\npm;$env:PATH"
 
 $logPath = Join-Path $PSScriptRoot "..\..\stock-investing\brief-log.txt"
-try {
+try {   # parentheses: finish reading before writing (see daily.ps1)
     if ((Test-Path $logPath) -and ((Get-Item $logPath).Length -gt 200KB)) {
-        Get-Content $logPath -Tail 500 | Set-Content $logPath -Encoding utf8
+        (Get-Content $logPath -Tail 500 -Encoding utf8) | Set-Content $logPath -Encoding utf8
     }
-    Start-Transcript -Path $logPath -Append | Out-Null
 } catch {}
+try { Start-Transcript -Path $logPath -Append | Out-Null } catch {}
 
 $py = Join-Path $PSScriptRoot "..\.venv\Scripts\python.exe"
 if (-not (Test-Path $py)) { $py = "python" }
