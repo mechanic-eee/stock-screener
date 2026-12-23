@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import math
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 
 import pandas as pd
@@ -31,12 +31,15 @@ def wait_out_refusals(last: float) -> None:
     time.sleep(max(0.0, REFUSAL_SECONDS - (time.monotonic() - last)))
 
 
+def _first_day(years: int) -> pd.Timestamp:
+    return pd.Timestamp.now().normalize() - pd.Timedelta(days=years * 365 + 30)
+
+
 def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:
     # FinanceDataReader returns adjusted prices; no KRX login needed.
     import FinanceDataReader as fdr
 
-    start = (datetime.now() - timedelta(days=years * 365 + 30)).strftime("%Y-%m-%d")
-    raw = fdr.DataReader(ticker, start)
+    raw = fdr.DataReader(ticker, _first_day(years).strftime("%Y-%m-%d"))
     if raw is None or raw.empty:
         return None
     raw = raw.rename(columns={"Open": "open", "High": "high", "Low": "low",
@@ -129,10 +132,8 @@ def fill_last_close(raw: pd.DataFrame, header: dict) -> pd.DataFrame:
 def _fetch_us(ticker: str, years: int) -> Optional[pd.DataFrame]:
     import yfinance as yf
 
-    end = datetime.now()
-    start = end - timedelta(days=years * 365 + 30)
     yt = yf.Ticker(ticker)
-    raw = yt.history(start=start, end=end, auto_adjust=False, raise_errors=False)
+    raw = yt.history(start=_first_day(years), end=datetime.now(), auto_adjust=False, raise_errors=False)
     if raw is None or raw.empty:
         return None
     try:    # the header is read where yfinance keeps it: its public accessor sends another request
@@ -189,7 +190,9 @@ def get_prices(
     if use_cache:
         cached = cache.load_prices(market, ticker, max_age_days)
         if cached is not None:
-            return cached
+            # the table keeps bars older than a download has; with them the "5-year high" of a rerun
+            # reached further back (2026-12-23: 37 KR scores moved, one name passed at -54% instead of -48%)
+            return cached[cached.index >= _first_day(years)]
     df = _fetch(market, ticker, years)
     if sleep_between:
         time.sleep(sleep_between)
