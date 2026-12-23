@@ -84,6 +84,9 @@ def main() -> int:
                          "prices from cache; the 2026-07-16 stale-snapshot incident)")
     ap.add_argument("--no-fresh-guard", action="store_true",
                     help="skip the price-freshness abort/warn (backfills, offline runs)")
+    ap.add_argument("--no-alert", action="store_true",
+                    help="print the alert but neither send it nor start its cooldowns "
+                         "(second run of a day: it would push the next 15 names)")
     ap.add_argument("--no-enrich", action="store_true",
                     help="skip valuation/fundamentals precompute sidecars")
     ap.add_argument("--enrich-types", nargs="+", default=["common", "preferred"], choices=SECURITY_TYPES,
@@ -105,6 +108,7 @@ def main() -> int:
         include_types=args.types, progress_cb=cb,
         apply_liquidity=not args.no_liquidity,
         max_age_days=args.max_price_age_hours / 24.0,
+        ask_again=True,
     )
     print(f"base survivors: {len(cands)} (liquidity floor "
           f"{'off' if args.no_liquidity else 'on'})", flush=True)
@@ -148,19 +152,14 @@ def main() -> int:
             None이면 판정 불가 → 달력 기준으로 폴백."""
             try:
                 from screener import benchmark
-                s = benchmark.get_benchmark(market)
+                s = benchmark.get_benchmark(market, max_age_days=args.max_price_age_hours / 24.0)
                 if s is not None and len(s):
                     return s.index.max().date()
             except Exception:  # noqa: BLE001
                 pass
             return None
 
-        for m in args.markets:
-            dates = [c.prices.index.max() for c in cands
-                     if c.market == m and c.prices is not None and not c.prices.empty]
-            if not dates:
-                continue
-            last = max(dates).date()
+        for m, last in snapshot.price_dates(cands, args.markets).items():
             session = _market_session(m)
             if session is not None:
                 behind = _biz_days_behind(last, session)   # 최종 거래일 기준(휴일 강건)
@@ -283,7 +282,8 @@ def main() -> int:
         warn = "⚠️ " if ((fa is not None and fa < 0.8)
                          or (fill is not None and fill < 0.5)
                          or (oh is not None and oh > 0.15)) else ""
-        hp = [f"시세 {health.get('last_price_date', '?')}"]
+        by_market = health.get("last_price_by_market") or {}
+        hp = ["시세 " + ("/".join(f"{mk} {d[5:]}" for mk, d in by_market.items()) or str(health.get("last_price_date", "?")))]
         if fa is not None:
             hp.append(f"펀더 {fa:.0%}")
         # fundamentals as-of (P0-1): show the median period per market and warn
@@ -356,6 +356,9 @@ def main() -> int:
     # (the dashboard address shouldn't be world-readable even though it is
     # password-gated); only the telegram message carries the tap-through link.
     print(msg, flush=True)
+    if args.no_alert:
+        print("alert not sent (--no-alert)", flush=True)
+        return 0
     app_url = os.environ.get("APP_URL", "").strip()
     if app_url:
         msg += f"\n🔗 {app_url}"

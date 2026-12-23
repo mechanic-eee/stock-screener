@@ -44,15 +44,18 @@ def peek(market: str) -> Optional[pd.Series]:
     return _cache.get(market)
 
 
-def get_benchmark(market: str, years: int = 2) -> Optional[pd.Series]:
-    """Benchmark close series for a market (date-indexed), or None if unavailable."""
+def get_benchmark(market: str, years: int = 2, max_age_days: float = 1.0) -> Optional[pd.Series]:
+    """Benchmark close series for a market (date-indexed), or None if unavailable.
+
+    The nightly scan passes its own, shorter `max_age_days`: a run that starts a little earlier than
+    the day before would otherwise reuse yesterday's index and measure freshness against it."""
     if market in _cache:
         return _cache[market]
     series: Optional[pd.Series] = None
     sym = _BENCH.get(market)
     if sym:
         try:
-            df = prices_mod.get_prices(market, sym, years=years)
+            df = prices_mod.get_prices(market, sym, years=years, max_age_days=max_age_days)
             if df is not None and not df.empty:
                 s = df["close"].dropna()
                 s.index = pd.to_datetime(s.index)

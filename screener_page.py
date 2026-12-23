@@ -122,7 +122,10 @@ def _freshness_banner(source) -> None:
 
     h = _health_cached(source)
     last_run = h.get("last_run_utc")
-    last_price = h.get("last_price_date") or _meta_cached(source).get("last_date")
+    # one date per market: the scan runs during the Korean session, so the newest date alone
+    # says nothing about how old the US prices are
+    by_market = h.get("last_price_by_market") or {}
+    last_price = min(by_market.values(), default=None) or h.get("last_price_date") or _meta_cached(source).get("last_date")
 
     stale_days = None
     if last_price:
@@ -134,7 +137,9 @@ def _freshness_banner(source) -> None:
     parts = []
     if last_run:
         parts.append(f"마지막 스캔 {str(last_run)[:16]}Z")
-    if last_price:
+    if by_market:
+        parts.append("시세 " + ", ".join(f"{'한국' if m == 'KR' else '미국'} {d[5:]}" for m, d in by_market.items()))
+    elif last_price:
         parts.append(f"시세 {last_price}")
     if h.get("snapshot_tickers") is not None:
         parts.append(f"{h['snapshot_tickers']}종목")

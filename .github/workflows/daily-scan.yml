@@ -16,6 +16,9 @@ on:
       min_drop:
         description: "Min %% drop from 5y high"
         default: "50"
+      alert:
+        description: "Send the Telegram alert (false for a second run on the same day)"
+        default: "true"
 
 permissions:
   contents: write
@@ -79,11 +82,14 @@ jobs:
           IN_MARKETS: ${{ github.event.inputs.markets || 'KR US' }}
           IN_TYPES: ${{ github.event.inputs.types || 'common etf etn spac preferred warrant_unit fund' }}
           IN_MIN_DROP: ${{ github.event.inputs.min_drop || '50' }}
+          IN_ALERT: ${{ github.event.inputs.alert || 'true' }}
         run: |
+          quiet=""
+          if [ "$IN_ALERT" = "false" ]; then quiet="--no-alert"; fi
           python scripts/daily_scan.py \
             --markets $IN_MARKETS \
             --types $IN_TYPES \
-            --min-drop "$IN_MIN_DROP"
+            --min-drop "$IN_MIN_DROP" $quiet
 
       # Save even on failure/timeout: partial fetch progress + cooldown state
       # from a broken run still shortens the next run.
