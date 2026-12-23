@@ -15,6 +15,7 @@ import argparse
 import os
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -31,11 +32,12 @@ try:  # local runs: pick up TELEGRAM_*/DART_API_KEY from the project .env
 except Exception:
     pass
 
-from screener import cooldown, engine, snapshot  # noqa: E402
+from screener import benchmark, cooldown, engine, snapshot  # noqa: E402
 from screener.data import db as db_mod  # noqa: E402
 from screener.data.universe import SECURITY_TYPES  # noqa: E402
 from screener.filters.base import display_groups, label_tiers  # noqa: E402
 from screener.notify.telegram import send_message  # noqa: E402
+from screener.trading import market_hours  # noqa: E402
 
 _NAME_NOISE = re.compile(
     r"\s*[-–—]?\s*(Class [A-Z] )?(Common Stock|Common Shares|Ordinary Shares?|"
@@ -47,6 +49,10 @@ def _shorten(name: str, cap: int = 32) -> str:
     s = str(name).split(" - ")[0]
     s = _NAME_NOISE.sub("", s).strip(" ,")
     return (s[: cap - 1] + "…") if len(s) > cap else s
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def main() -> int:
@@ -131,49 +137,24 @@ def main() -> int:
     # = loud warning that also rides the Telegram alert.
     stale_warn: list[str] = []
     if not args.no_fresh_guard:
-        import datetime as _dt
-
-        def _biz_days_behind(last: _dt.date, today: _dt.date) -> int:
-            n, cur = 0, last
-            while cur < today:
-                cur += _dt.timedelta(days=1)
-                if cur.weekday() < 5:
-                    n += 1
-            return n
-
-        today_utc = _dt.datetime.now(_dt.timezone.utc).date()
-
-        def _market_session(market: str):
-            """그 시장 벤치마크(^GSPC/KS11)의 마지막 봉 = '최종 거래일'.
-
-            달력만 보는 _biz_days_behind는 휴장일을 모른다: 2026-09-07 미국 노동절에
-            마지막 시세가 9/4(금)인 것이 정상인데 '2영업일 낡음'으로 판정해 스캔이
-            중단됐다(2026-09-08 인시던트). 벤치마크도 같은 피드라 휴일이 자동 상쇄된다.
-            None이면 판정 불가 → 달력 기준으로 폴백."""
-            try:
-                from screener import benchmark
-                s = benchmark.get_benchmark(market, max_age_days=args.max_price_age_hours / 24.0)
-                if s is not None and len(s):
-                    return s.index.max().date()
-            except Exception:  # noqa: BLE001
-                pass
-            return None
-
+        now = _now()
         for m, last in snapshot.price_dates(cands, args.markets).items():
-            session = _market_session(m)
-            if session is not None:
-                behind = _biz_days_behind(last, session)   # 최종 거래일 기준(휴일 강건)
-                ref = f"최종 거래일 {session}"
-            else:
-                behind = _biz_days_behind(last, today_utc)
-                ref = f"달력 {today_utc} (벤치마크 조회 실패 — 휴장 판정 불가)"
+            # Two references. The index knows a closing announced at short notice, but it has the same
+            # source as the list and can stop at the same day (2026-12-23). The exchange calendar has
+            # not. So the index decides whether to stop, and the calendar can add a warning.
+            finished = market_hours.last_completed_session(m, now).date
+            idx = benchmark.get_benchmark(m, max_age_days=args.max_price_age_hours / 24.0)
+            index_day = idx.index.max().date() if idx is not None and len(idx) else None
+            by_index = market_hours.sessions_behind(m, last, index_day or finished)
+            behind = max(by_index, market_hours.sessions_behind(m, last, finished))
+            ref = f"지수 {index_day or '조회 실패'}, 달력 {finished}"
             print(f"freshness {m}: last {last} vs {ref} -> {behind} biz day(s)", flush=True)
-            if behind > 1:
-                print(f"ABORT: {m} last price {last} is {behind} business days behind "
+            if by_index > 1:
+                print(f"ABORT: {m} last price {last} is {by_index} business days behind "
                       f"({ref}) — stale cache; refusing to publish (see --no-fresh-guard)", flush=True)
                 return 1
-            if behind == 1:
-                msg = f"{m} 시세 {last} (1영업일 낡음 — 휴장 또는 캐시 확인)"
+            if behind:
+                msg = f"{m} 시세 {last} ({behind}영업일 낡음 — 휴장 또는 캐시 확인)"
                 stale_warn.append(msg)
                 print(f"WARN: {msg}", flush=True)
 
@@ -197,7 +178,7 @@ def main() -> int:
             cands, types=args.enrich_types, max_workers=args.enrich_workers, progress_cb=ecb)
         print(f"fundamentals snapshot: {fund_path}", flush=True)
         val_path = snapshot.export_valuations(
-            cands, types=args.enrich_types, max_workers=args.enrich_workers, progress_cb=ecb)
+            cands, types=args.enrich_types, max_workers=args.enrich_workers, progress_cb=ecb, ask_again=True)
         print(f"valuation snapshot: {val_path}", flush=True)
 
     # health sidecar (dead-man-switch): lets the app/human tell a succeeded-but-

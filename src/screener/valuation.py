@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Optional
 
 from . import fundamentals as fundamentals_mod
@@ -30,12 +31,22 @@ log = logging.getLogger(__name__)
 # get_valuation() returns the cached bundle with no network call.
 _primed: dict[str, ValuationBundle] = {}
 
+# US names Yahoo turned away in this process: ticker -> time.monotonic(). In four of five nights a burst
+# of refusals met the few seconds in which the scan asks for these, and some 100 names lost PER and PBR.
+refused: dict[str, float] = {}
+
 
 def prime(mapping: dict[str, ValuationBundle]) -> None:
     """Seed the per-process valuation cache from a precomputed source (snapshot)."""
     for ticker, vb in mapping.items():
         if vb is not None:
             _primed[str(ticker)] = vb
+
+
+def _failed(what: str, ticker: str, e: Exception) -> None:
+    log.warning("%s failed US/%s: %s", what, ticker, e)
+    if "Too Many Requests" in str(e):
+        refused[ticker] = time.monotonic()
 
 
 def _us_valuation_info(ticker: str) -> ValuationBundle:
@@ -46,7 +57,7 @@ def _us_valuation_info(ticker: str) -> ValuationBundle:
     try:
         info = yf.Ticker(ticker).info
     except Exception as e:  # noqa: BLE001 — fail-soft
-        log.warning("valuation .info failed US/%s: %s", ticker, e)
+        _failed("valuation .info", ticker, e)
         return ValuationBundle(available=False)
     per = info.get("trailingPE")
     pbr = info.get("priceToBook")
@@ -138,7 +149,7 @@ def _fast_info_market_cap(ticker: str) -> Optional[float]:
         mc = getattr(fi, "market_cap", None)
         return float(mc) if mc else None
     except Exception as e:  # noqa: BLE001 — fail-soft
-        log.warning("fast_info market cap failed US/%s: %s", ticker, e)
+        _failed("fast_info market cap", ticker, e)
         return None
 
 

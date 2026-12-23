@@ -23,6 +23,12 @@ log = logging.getLogger(__name__)
 # everything away for about 90 seconds every few minutes, which cost 24 to 139 US names a night
 # (2026-12); engine.build_candidates asks for these again.
 failed: dict[tuple[str, str], float] = {}
+REFUSAL_SECONDS = 95.0      # a burst of refusals lasted 75-88 s
+
+
+def wait_out_refusals(last: float) -> None:
+    """Sleep until a burst of refusals, last seen at `last` (time.monotonic()), is over."""
+    time.sleep(max(0.0, REFUSAL_SECONDS - (time.monotonic() - last)))
 
 
 def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:

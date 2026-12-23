@@ -12,12 +12,15 @@ ticker->(market, name) is encoded in pandas attrs via a small meta frame.
 from __future__ import annotations
 
 import io
+import logging
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 
 from .models import TickerData
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = ROOT / "data" / "candidates.parquet"
@@ -266,17 +269,31 @@ def export_valuations(
     types=("common", "preferred"),
     max_workers: int = 8,
     progress_cb=None,
+    ask_again: bool = False,
 ) -> Optional[Path]:
-    """Fetch each candidate's valuation bundle and write a per-ticker parquet."""
+    """Fetch each candidate's valuation bundle and write a per-ticker parquet.
+
+    `ask_again`: wait out the source's refusals and ask for those names once more (the nightly
+    scan). The bundles stay primed, so the alert is ranked on the figures written here."""
     from . import valuation as valuation_mod
+    from .data import prices as prices_mod
 
     targets = _enrich_targets(candidates, types)
+    valuation_mod.refused.clear()
 
     def _val(c):
         last = float(c.prices["close"].iloc[-1]) if not c.prices.empty else None
         return valuation_mod.get_valuation(c.market, c.ticker, last_price=last)
 
     pairs = _threaded_map(targets, _val, max_workers, progress_cb)
+    again = [c for c in targets if c.ticker in valuation_mod.refused] if ask_again else []
+    if again:
+        prices_mod.wait_out_refusals(max(valuation_mod.refused.values()))
+        valuation_mod.refused.clear()
+        second = {c.ticker: vb for c, vb in _threaded_map(again, _val, 1, None)}      # one at a time: not to set off the next burst
+        pairs = [(c, second.get(c.ticker, vb)) for c, vb in pairs]
+        log.warning("asked again for %d valuations: %d still refused", len(again), len(valuation_mod.refused))
+    valuation_mod.prime({c.ticker: vb for c, vb in pairs})
     rows = [{
         "ticker": c.ticker, "available": bool(vb.available),
         "per": vb.per, "pbr": vb.pbr, "roe": vb.roe, "dividend_yield": vb.dividend_yield,
