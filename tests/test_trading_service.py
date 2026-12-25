@@ -192,6 +192,26 @@ def test_portfolio_totals_and_rule_flags_for_screen():
         assert r["status"] == "alert" and r["breached"] is True
 
 
+def test_live_cash_comes_from_the_broker():
+    old = '{"cash_krw": 9000, "cash_usd": 3000}'
+    with world("live") as w:
+        w.cfg.portfolio_path.write_text(old, encoding="utf-8")
+        w.broker.cash = {"KRW": 21000.0, "USD": 23.5}
+        p = S.portfolio()
+        assert (p["totals"]["cash_krw"], p["totals"]["cash_usd"]) == (21000.0, 23.5)
+        assert not any("현금" in x for x in p["warnings"])
+
+        def down():
+            raise B.BrokerError("연결 실패")
+        w.broker.get_cash = down
+        p = S.portfolio()                       # 못 읽으면 기록값 + 경고(조용히 옛 값을 보이지 않는다)
+        assert p["ok"] and p["totals"]["cash_usd"] == 3000 and any("현금" in x for x in p["warnings"])
+    with world("paper") as w:
+        w.cfg.portfolio_path.write_text(old, encoding="utf-8")
+        p = S.portfolio()
+        assert p["totals"]["cash_usd"] == 3000 and not any("현금" in x for x in p["warnings"])
+
+
 def test_portfolio_price_timeout_returns_partial():
     import time
     with world() as w:

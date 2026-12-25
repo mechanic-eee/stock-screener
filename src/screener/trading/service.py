@@ -36,6 +36,7 @@ DEFAULT_FX = 1460.0
 DEFAULT_HEAT_CAP_PCT = 6.0      # scripts/review.py HEAT_CAP_PCT와 같은 값(account_state.json이 있으면 그 값을 쓴다)
 PRICE_TIMEOUT_SEC = 25.0
 FX_TIMEOUT_SEC = 4.0
+CASH_TIMEOUT_SEC = 4.0
 KINDS = (R.KIND_STOP, R.KIND_TP)
 
 
@@ -239,6 +240,28 @@ def _fx(book_data: dict) -> float:
         ex.shutdown(wait=False, cancel_futures=True)
 
 
+def _cash(eng: Engine, warnings: list[str]) -> dict:
+    """실계좌 모드의 현금은 증권사 값이다. 조회가 안 될 때와 페이퍼 모드에서만 portfolio.json의 기록을 쓴다."""
+    if eng.cfg.applies_fills_to_book and eng.broker is not None and not eng.config_errors:
+        ex = ThreadPoolExecutor(max_workers=1)
+        try:
+            got = ex.submit(eng.broker.get_cash).result(timeout=CASH_TIMEOUT_SEC)
+            krw, usd = _finite(got.get("KRW")), _finite(got.get("USD"))
+            if krw is not None and usd is not None:
+                return {"KRW": krw, "USD": usd}
+        except Exception as e:  # noqa: BLE001 — 늦거나 실패하면 기록값
+            log.warning("cash lookup failed: %s", e.__class__.__name__)
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        warnings.append("현금을 증권사에서 읽지 못해 예전에 적어 둔 값을 보여 줍니다 — 실제 잔고와 다를 수 있습니다")
+    try:
+        pf = read_json(eng.cfg.portfolio_path, {}) or {}
+        return {"KRW": _finite(pf.get("cash_krw")) or 0.0, "USD": _finite(pf.get("cash_usd")) or 0.0}
+    except StoreError as e:
+        warnings.append(str(e))
+        return {"KRW": 0.0, "USD": 0.0}
+
+
 def _finite(v) -> Optional[float]:
     try:
         f = float(v)
@@ -311,12 +334,7 @@ def portfolio(price_timeout: Optional[float] = None) -> dict:
     live = eng.journal.open_orders()
     pos = [_position(eng, h, series[holding_key(h)], st, now, live) for h in good]
     fx = _fx(book.data)
-    cash = {"KRW": 0.0, "USD": 0.0}
-    try:
-        pf = read_json(eng.cfg.portfolio_path, {}) or {}
-        cash = {"KRW": _finite(pf.get("cash_krw")) or 0.0, "USD": _finite(pf.get("cash_usd")) or 0.0}
-    except StoreError as e:
-        warnings.append(str(e))
+    cash = _cash(eng, warnings)
     try:
         cap = _finite((read_json(eng.cfg.account_state_path, {}) or {}).get("cap_pct")) or DEFAULT_HEAT_CAP_PCT
     except (StoreError, AttributeError):
