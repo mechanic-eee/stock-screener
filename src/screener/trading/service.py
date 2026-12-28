@@ -25,7 +25,7 @@ from . import rules as R
 from . import ticks
 from .bars import BarSeries, PriceInfraBars, near_split_ratio
 from .config import load_config
-from .engine import UNFIRED_WHY, Engine, _err
+from .engine import UNFIRED_WHY, Engine, _err, live_bar_price
 from .journal import redact
 from .store import (StoreError, canon_key, holding_key, iso, norm_qty, parse_key, read_json, same_symbol, shares_of,
                     to_number)
@@ -301,7 +301,8 @@ def _position(eng: Engine, h: dict, s: BarSeries, st: dict, now: datetime, order
             warns.append(f"⚠️ {'손절' if kind == R.KIND_STOP else '익절'} 자동 매도가 꺼져 있습니다: {why}")
     guard = eng.protection_view(key, h, st, orders)
     waiting = [x["stop"] for x in guard["orders"] if x.get("stop") and not x.get("leg")]
-    if guard["status"] == "watching" and price and waiting and price <= max(waiting):
+    current = s.last_completed or live_bar_price(s, now) is not None       # 지난 세션의 장중 봉에 머문 가격으로는 경고하지 않는다
+    if guard["status"] == "watching" and price and current and waiting and price <= max(waiting):
         # 서버는 증권사 시세로 판다. 화면의 가격(다른 시세)이 먼저 지나갔으면 그 사이를 알려 준다 — 일일 점검은 다음 날에야 넘겨받는다
         warns.append(f"⛔ 가격 {ticks.fmt_price(r.market, price)}이 손절가 {ticks.fmt_price(r.market, max(waiting))} 아래인데 {UNFIRED}입니다 — "
                      f"{UNFIRED_WHY[r.market]}. 증권사 앱에서 확인하세요")

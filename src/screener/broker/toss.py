@@ -133,6 +133,12 @@ def _dt(v) -> Optional[datetime]:
     return (t if t.tzinfo else t.replace(tzinfo=mh.TZ["KR"])).astimezone(timezone.utc)
 
 
+def _places(v) -> int:
+    """숫자 문자열의 소수 자리 수(끝의 0은 세지 않는다)."""
+    whole, _, frac = str(v).partition(".")
+    return len(frac.rstrip("0"))
+
+
 def _day(v) -> Optional[date]:
     try:
         return date.fromisoformat(str(v)[:10])
@@ -614,13 +620,15 @@ class TossBroker(B.Broker):
                 return o
             ex2 = _dict(next((x.get("execution") for x in rows if x.get("orderId") == oid), None))
             fine = _num(ex2.get("averageFilledPrice"))
-            # 같은 체결을 더 자세히 적은 값일 때만 쓴다: 수량이 같고, 단건 값과의 차이가 버림 한 단위(달러 1센트·원화 1원) 안
-            if fine is None or _num(ex2.get("filledQuantity")) != qty or \
-                    (coarse is not None and abs(fine - coarse) > (1.0 if _market(o) == "KR" else 0.01) + 1e-9):
-                return o
+            if fine is None or _num(ex2.get("filledQuantity")) != qty:
+                return o                            # 목록에 아직 없거나 다른 순간의 체결이다 — 다음에 다시 찾는다
+            # 같은 체결을 **더 자세히** 적은 값일 때만 쓴다: 소수 자리가 더 많고, 단건 값과의 차이가 버림 한 단위(달러 1센트·원화 1원) 안.
+            # 원화 주문은 어느 쪽이 자세한지 확인하지 못했다 — 자리 수로 가리므로 덜 자세한 값으로 바뀌는 일은 없다
+            finer = coarse is None or (_places(ex2.get("averageFilledPrice")) > _places(ex.get("averageFilledPrice"))
+                                       and abs(fine - coarse) <= (1.0 if _market(o) == "KR" else 0.01) + 1e-9)
             while len(self._fine) >= FINE_PRICE_MEMO:
                 self._fine.pop(next(iter(self._fine)), None)
-            self._fine[key] = {k: ex2.get(k) for k in ("averageFilledPrice", "filledAmount") if ex2.get(k) is not None}
+            self._fine[key] = {k: ex2.get(k) for k in ("averageFilledPrice", "filledAmount") if ex2.get(k) is not None} if finer else {}
         return {**o, "execution": {**ex, **self._fine[key]}}
 
     def _could_be_over(self, o: dict) -> bool:

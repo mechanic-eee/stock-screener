@@ -867,6 +867,13 @@ def test_fill_price_is_read_where_toss_keeps_the_sub_cents():
         r.srv.script("GET", "/api/v1/orders", lambda s: (200, {"result": {"orders": [
             {**r.srv.orders[odd], "execution": {**r.srv.orders[odd]["execution"], "averageFilledPrice": "180.5"}}], "nextCursor": None, "hasNext": False}}))
         assert r.b.get_order("o:" + odd).avg_fill_price == 180.05
+        n = len(r.srv.of("GET", "/api/v1/orders"))
+        assert r.b.get_order("o:" + odd).avg_fill_price == 180.05 and len(r.srv.of("GET", "/api/v1/orders")) == n      # 쓰지 않기로 한 것도 다시 묻지 않는다
+        won = r.srv.new_order("005930", "SELL", 10, "72000", at=KR_OPEN)        # 원화: 단건 값이 더 자세하면 목록 값으로 바꾸지 않는다
+        r.srv.fill(won, 10, "72100.5", at=KR_OPEN)
+        r.srv.script("GET", "/api/v1/orders", lambda s: (200, {"result": {"orders": [
+            {**r.srv.orders[won], "execution": {**r.srv.orders[won]["execution"], "averageFilledPrice": "72100"}}], "nextCursor": None, "hasNext": False}}))
+        assert r.b.get_order("o:" + won).avg_fill_price == 72100.5
         none = r.srv.new_order("AAPL", "SELL", 5, "171")                       # 체결이 없으면 찾을 것도, 비용도 없다
         n = len(r.srv.of("GET", "/api/v1/orders"))
         s = r.b.get_order("o:" + none)

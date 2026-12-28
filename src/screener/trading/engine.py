@@ -57,6 +57,15 @@ def _same_price(a, b) -> bool:
 
 UNFIRED_WHY = {"US": "서버는 증권사 시세가 손절가에 닿아야 팝니다",
                "KR": "국내 조건주문은 정규장의 증권사 시세가 손절가에 닿아야 발동합니다"}
+UNFIRED_SETTLE_SEC = 3.0        # '손절가 아래인데 감시 중'을 알리기 전에 서버가 주문을 만들 시간을 주는 대기
+
+
+def live_bar_price(s: Optional[BarSeries], now: datetime) -> Optional[float]:
+    """지금 열려 있는 세션의 진행 중인 봉이 있으면 그 마지막 가격. 시세를 새로 받지 못하면 지난 세션의 장중 봉이 '진행 중'으로
+    남아 있을 수 있다(bars.build_series의 fetched_at) — 그 가격은 지금 가격이 아니므로 쓰지 않는다."""
+    if s is None or s.error or s.partial is None or not mh.is_open(s.market, now) or s.partial.date != mh.local_date(s.market, now):
+        return None
+    return s.partial.close
 
 
 def _paid(o: OrderRecord) -> dict:
@@ -2260,23 +2269,25 @@ class Engine:
         mine = [o for o in self._protects(key) if R.KIND_STOP in o.kinds and quiet(o)]
         if not mine:
             return
-        market, s = parse_key(key)[0], self.series.get(key)
+        market, s, now = parse_key(key)[0], self.series.get(key), self.clock()
         q, bad = self._quote(key)
-        here = q.price if q is not None and not bad else None
-        there = s.partial.close if s is not None and not s.error and s.partial is not None else None       # 진행 중인 봉의 마지막 가격
+        here, live = q.price if q is not None and not bad else None, mh.is_open(market, now)
+        there = live_bar_price(s, now)              # 지금 열려 있는 세션의 봉만 — 지난 세션의 장중 봉은 지금 가격이 아니다
         for o in mine:
             level = to_number((o.server or {}).get("stop")) or to_number(o.request.get("stop_trigger"))
             if not level or not any(p is not None and p <= level for p in (here, there)):
                 continue
+            self.sleep(UNFIRED_SETTLE_SEC)          # 시세가 막 닿았다면 서버가 주문을 만들 틈을 준 뒤 다시 묻는다
             o = self._refresh(o)                    # 그 사이 발동했으면 여기서 체결까지 반영된다 — 알릴 일이 아니다
-            if not (o.is_open and quiet(o)):
+            if not (o.is_open and quiet(o)) or key in self.unsure:      # 증권사도 상태를 모른다면 그 알림이 이미 나갔다
                 continue
-            seen = " · ".join(x for x in (f"증권사 현재가 {ticks.fmt_price(market, here)}" if here is not None else "증권사 현재가는 확인하지 못함",
-                                          f"다른 시세 {ticks.fmt_price(market, there)}" if there is not None else "") if x)
+            seen = ", ".join(x for x in (f"증권사 현재가 {ticks.fmt_price(market, here)}" if here is not None else "증권사 현재가는 확인하지 못함",
+                                         f"다른 시세 {ticks.fmt_price(market, there)}(지연될 수 있음)" if there is not None else "") if x)
+            # 하루에 두 번까지: 정규장 밖(밤 점검)에서 한 번, 정규장 안(실시간 감시)에서 한 번
             self._emit(f"⚠️ {self._name(key, self._holding(key))} 가격이 손절가 {ticks.fmt_price(market, level)} 아래인데 서버 손절 주문 {o.qty}주는 "
-                       f"아직 '감시 중'입니다({seen}). {UNFIRED_WHY[market]}. 두 번 팔리지 않게 여기서는 팔지 않았습니다 — "
+                       f"아직 '감시 중'입니다 — {seen}. {UNFIRED_WHY[market]}. 두 번 팔리지 않게 여기서는 팔지 않았습니다 — "
                        "증권사 앱에서 확인하고, 급하면 직접 파세요", key,
-                       dedup=f"unfired:{o.key}:{mh.local_date(market, self.clock())}", level="error")
+                       dedup=f"unfired:{o.key}:{mh.local_date(market, now)}:{'regular' if live else 'off'}", level="error")
 
     def _prune(self) -> None:
         """장부에서 사라졌고 진행 중 주문도 없는 종목의 규칙 상태를 지운다."""
