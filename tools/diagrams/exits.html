@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>손절·익절이 실행되는 길</title><link rel="stylesheet" href="style.css">
+<style>
+  .lanes { display: grid; gap: 12px; margin-bottom: 14px; }
+  .lane { display: grid; grid-template-columns: 210px 1fr; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .lane .head { padding: 16px 16px; color: #fff; }
+  .lane .head b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .lane .head span { font-size: 12.5px; opacity: .92; }
+  .lane.g .head { background: var(--green); } .lane.b .head { background: var(--blue); } .lane.n .head { background: #5f6b7a; }
+  .flow { display: flex; align-items: stretch; gap: 0; padding: 14px 12px; }
+  .node { flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 9px 10px; font-size: 12.5px; color: var(--mute); }
+  .node b { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 2px; }
+  .to { flex: none; width: 26px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 16px; }
+  .who { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 5px; padding: 0 6px; margin-bottom: 4px; }
+  .who.srv { background: var(--red-soft); color: var(--red); } .who.pc { background: var(--green-soft); color: var(--green); }
+  .who.me { background: var(--amber-soft); color: var(--amber); }
+  .safe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .safe .chip { background: var(--card); }
+</style></head>
+<body><div class="sheet">
+  <h1>손절·익절이 실행되는 세 갈래</h1>
+  <p class="sub">보유·출구 화면에서 고른 "발동 기준"과 "방식"에 따라 누가 지켜보고 누가 파는지가 달라진다. 자동으로 나가는 것은 매도뿐이다.</p>
+
+  <div class="lanes">
+    <div class="lane g">
+      <div class="head"><b>장중 도달 + 자동 매도</b><span>PC가 꺼져 있어도 된다. 미국 주식은 프리·정규·애프터 어디서든, 국내는 정규장에서만 발동</span></div>
+      <div class="flow">
+        <div class="node"><span class="who pc">이 PC</span><b>승인하면 서버에 건다</b>토스 조건주문 등록(손절은 5% 아래 지정가를 함께)</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who srv">토스 서버</span><b>가격을 지켜본다</b>만료는 최대 1년, 가까워지면 다시 건다</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who srv">토스 서버</span><b>닿으면 매도 주문</b>실전 1주 시험에서 0.3초 만에 체결</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who pc">이 PC</span><b>다음 점검이 반영</b>장부 수량, 실현손익 원장(체결가·수수료·세금), 텔레그램</div>
+      </div>
+    </div>
+    <div class="lane b">
+      <div class="head"><b>종가 기준 + 자동 매도 · 트레일링</b><span>밤 9시 점검이 맡는다. 그 시각에 PC가 켜져 있어야 한다</span></div>
+      <div class="flow">
+        <div class="node"><span class="who pc">이 PC · 밤 9시</span><b>완료된 봉으로 판정</b>종가가 손절가 이하인가. 트레일링은 손절가를 올리기만 한다</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who pc">이 PC</span><b>주문을 낸다</b>미국: 종가 주문 또는 지정가. 국내는 밤에 낼 수 없어 보류를 알린다</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who srv">토스 서버</span><b>다음 장에서 체결</b>크게 내려 시작하면 미체결 → 다음 점검이 이어받는다</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who pc">이 PC</span><b>체결을 반영</b>장부 · 원장 · 텔레그램</div>
+      </div>
+    </div>
+    <div class="lane n">
+      <div class="head"><b>알림만</b><span>기본값. 아무것도 팔지 않는다</span></div>
+      <div class="flow">
+        <div class="node"><span class="who pc">이 PC · 밤 9시</span><b>기준을 지났는지 본다</b>종가 기준은 종가, 장중 도달은 그날 저가·고가</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who pc">이 PC</span><b>텔레그램 알림</b>"손절가 이탈 → 알림만"</div>
+        <div class="to">→</div>
+        <div class="node"><span class="who me">사람</span><b>직접 판단하고 주문</b>주문 화면 또는 토스 앱. PC가 꺼진 날에는 알림이 없다</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band" style="margin-bottom:0">
+    <h2>어느 갈래에서든 걸려 있는 안전장치</h2>
+    <div class="safe">
+      <div class="chip"><b>전체 정지</b><span>한 번 누르면 자동 주문이 모두 멈춘다</span></div>
+      <div class="chip"><b>모드별 승인</b><span>페이퍼에서 켠 규칙은 실전에서 다시 승인</span></div>
+      <div class="chip"><b>실전 동의 체크</b><span>체크 전에는 버튼이 눌리지 않는다</span></div>
+      <div class="chip"><b>한 번만 보낸다</b><span>결과를 모르면 다시 보내지 않고 알린다</span></div>
+      <div class="chip"><b>자동은 매도만</b><span>자동 매수·공매도 경로가 없다</span></div>
+      <div class="chip"><b>수량·단위 확인</b><span>잔고와 다르거나 분할이 보이면 중지</span></div>
+      <div class="chip"><b>하루 주문 한도</b><span>오작동이 반복 주문으로 번지지 않게</span></div>
+      <div class="chip"><b>서버 주문이 조용할 때</b><span>가격이 손절가 아래인데 감시 중이면 알림</span></div>
+    </div>
+  </div>
+</div></body></html>

@@ -1,0 +1,44 @@
+/* docs/img/history/*.png 그림의 공통 모양. tools/manual_shots.py diagrams 가 .sheet 요소를 찍는다. */
+:root {
+  --ink: #1b2430; --mute: #5a6575; --faint: #8c96a5; --line: #d3d9e2; --bg: #f5f7fa; --card: #ffffff;
+  --green: #0c8a6a; --green-soft: #e2f3ed; --blue: #2460a7; --blue-soft: #e4edf8;
+  --amber: #8f5b00; --amber-soft: #fcefd6; --red: #b3130f; --red-soft: #fae7e6; --gray-soft: #eceff3;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--ink);
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 14px; line-height: 1.45; }
+.sheet { width: 1240px; padding: 34px 38px 30px; background: var(--bg); }
+h1 { font-size: 25px; margin: 0 0 4px; letter-spacing: -0.3px; }
+.sub { color: var(--mute); font-size: 14px; margin: 0 0 22px; }
+h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: -0.2px; }
+.band { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+.band > h2 small, .col > h2 small { font-weight: 400; color: var(--mute); margin-left: 8px; font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.chip b { display: block; font-size: 13.5px; }
+.chip span { color: var(--mute); font-size: 12px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.col { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.col.cloud { border-top: 4px solid var(--blue); }
+.col.pc { border-top: 4px solid var(--green); }
+.step { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
+.step + .arrow { margin: 3px 0 3px 20px; }
+.arrow { color: var(--faint); font-size: 15px; line-height: 1; height: 16px; }
+.num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.cloud .num { background: var(--blue); } .pc .num { background: var(--green); }
+.step b { display: block; font-size: 14px; }
+.step span { color: var(--mute); font-size: 12.5px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mini { border: 1px dashed var(--line); border-radius: 9px; padding: 9px 11px; font-size: 12.5px; color: var(--mute); margin-top: 10px; }
+.mini b { color: var(--ink); font-size: 13.5px; display: block; margin-bottom: 2px; }
+.tag { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 700; }
+.tag.g { background: var(--green-soft); color: var(--green); } .tag.b { background: var(--blue-soft); color: var(--blue); }
+.tag.a { background: var(--amber-soft); color: var(--amber); } .tag.r { background: var(--red-soft); color: var(--red); }
+.tag.n { background: var(--gray-soft); color: var(--mute); }
+.foot { color: var(--faint); font-size: 12px; margin-top: 10px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
+.page { border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; color: var(--mute); }
+.page b { display: block; color: var(--ink); font-size: 13.5px; }
