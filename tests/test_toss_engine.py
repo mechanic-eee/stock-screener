@@ -10,6 +10,7 @@ import contextlib
 import heapq
 import io
 import json
+import math
 import sys
 from collections import Counter
 from dataclasses import replace
@@ -58,6 +59,14 @@ def mkt(sym):
 
 def num(v):
     return f"{v:.6f}".rstrip("0").rstrip(".")
+
+
+def costs(o, amount):
+    """체결 기록의 수수료·세금(문자열). 요율은 지어낸 값이고 모양만 실계좌 응답을 따른다: 누적 금액 기준, 달러는 센트·원화는 원 단위."""
+    usd, sell = o["currency"] == "USD", o["side"] == "SELL"
+    if usd:
+        return {"commission": num(math.floor(amount * 0.1 + 1e-9) / 100), "tax": num(math.ceil(amount * 0.00229 - 1e-9) / 100 if sell else 0)}
+    return {"commission": "0", "tax": num(math.floor(amount * 0.002) if sell else 0)}
 
 
 def trade_day(m, t):
@@ -229,7 +238,8 @@ class Toss(FakeToss):
         o, ex = self.orders[oid], self.orders[oid]["execution"]
         sym, sign, done = o["symbol"], -1 if o["side"] == "SELL" else 1, float(ex["filledQuantity"])
         avg = (float(ex["averageFilledPrice"] or 0) * done + px * q) / (done + q)
-        ex.update(filledQuantity=num(done + q), averageFilledPrice=num(avg), filledAmount=num(avg * (done + q)), filledAt=iso(self.t))
+        ex.update(filledQuantity=num(done + q), averageFilledPrice=num(avg), filledAmount=num(avg * (done + q)), filledAt=iso(self.t),
+                  **costs(o, avg * (done + q)))
         o["status"] = "FILLED" if self.rest(o) <= 0 else "PARTIAL_FILLED"
         have = self.pos.get(sym, 0)
         if sign > 0:
@@ -851,6 +861,132 @@ def test_stop_fires_while_the_pc_is_off():
         d.go(kst(23, 21)).daily()
         assert rows(d) == [("2026-12-23", "005930", 30, 67900.0, "손절")]
         d.settled()
+
+
+def test_fill_is_recorded_the_way_toss_settled_it():
+    """실계좌 1주 시험(2026-12-28): 토스는 센트 아래 자리에서 팔았는데 원장에는 센트까지만 적혔다 — 주문 단건 조회가 센트 아래를 버리기 때문이다.
+    같은 체결 기록에 있는 수수료·세금·결제일은 읽지도 않았다."""
+    with Desk() as d:
+        d.save(stop=170.0)
+        d.srv.tick(kst(23, 1), "AAPL", 172, 169.4248)                   # 센트 아래 자리에서 체결됐다
+        d.go(kst(23, 21)).daily()
+        assert d.ledger() == [{"date": "2026-12-22", "ticker": "AAPL", "name": "AAPL", "market": "US", "qty": 10, "buy": 155.3, "sell": 169.4248,
+                               "fee": 1.69, "tax": 0.04, "settle_date": "2026-12-25", "note": d.ledger()[0]["note"]}], d.ledger()
+        assert "✅ AAPL 손절 매도 체결 10주 @ $169.42, 손익 +9.1%, 수수료·세금 $1.73" in d.said(), d.said()
+        d.settled()
+    with Desk() as d:                                                   # 두 번에 나눠 체결: 비용도 그때그때의 몫만 적고, 합은 토스의 누적과 같다
+        d.save(stop=170.0)
+        d.srv.depth["AAPL"] = 4
+        d.srv.tick(kst(23, 1), "AAPL", 169.4248)
+        d.go(kst(23, 1, 5)).daily()
+        d.srv.depth.clear()
+        d.srv.tick(kst(23, 2), "AAPL", 165)
+        d.go(kst(23, 21)).daily()
+        assert [(t["qty"], t["sell"], t["fee"], t["tax"]) for t in d.ledger()] == [(4, 169.4248, 0.67, 0.02), (6, 161.5, 0.97, 0.02)], d.ledger()
+        ex = next(o["execution"] for o in d.srv.orders.values() if o["side"] == "SELL")
+        assert (ex["commission"], ex["tax"]) == ("1.64", "0.04")
+        d.settled()
+    with Desk(held=(("005930", 30, 65000, 72000),)) as d:               # 국내: 수수료 0원도 '0원이라고 들었다'로 적고, 거래세가 세금 칸에 온다
+        d.save("KR:005930", stop=68000)
+        d.srv.tick(kst(23, 9, 0, 5), "005930", 68500, 67900)
+        d.go(kst(23, 21)).daily()
+        t = d.ledger()[0]
+        assert (t["sell"], t["fee"], t["tax"]) == (67900.0, 0.0, 4074.0) and "수수료·세금 4,074원" in d.said(), (t, d.said())
+        d.settled()
+    with Desk() as d:                                                   # 목록 조회가 막힌 날: 체결은 그대로 반영하고 가격만 센트까지 안다
+        d.save(stop=170.0)
+        d.srv.tick(kst(23, 1), "AAPL", 172, 169.4248)
+        d.go(kst(23, 21))
+        real = d.srv.order_api
+        d.srv.order_api = lambda s: err(400, "invalid-request") if s.method == "GET" and "symbol" in s.query and s.query["status"] == "CLOSED" else real(s)
+        d.daily()
+        assert d.book() is None and [(t["qty"], t["sell"]) for t in d.ledger()] == [(10, 169.42)], (d.book(), d.ledger())
+
+
+def test_server_stop_still_watching_below_its_price_is_reported():
+    """실계좌 1주 시험(2026-12-28): 다른 시세는 손절가 아래인데 토스 현재가가 20분쯤 움직이지 않아 조건주문이 '감시 중'으로 남았다.
+    그동안 아무 말이 없었다 — 실시간 감시는 서버에 걸린 규칙을 보지 않았고, 일일 점검은 다음 날 완료된 봉으로야 넘겨받는다."""
+    day, quiet = date(2026, 12, 22), "아직 '감시 중'입니다"
+    with Desk() as d:
+        d.save(stop=170.0)
+        d.srv.tick(kst(22, 23, 31), "AAPL", 172)
+        d.srv.tick(kst(22, 23, 39, 30), "AAPL", 172)                    # 토스가 본 마지막 체결
+        d.go(kst(22, 23, 40))
+        d.srv.reg[("AAPL", day)].append((kst(22, 23, 39, 45), 169.0))  # 다른 시세(일봉 소스)에만 있는 체결
+        n = len(d.srv.log)
+        d.watch(1)
+        assert "⚠️ AAPL 가격이 손절가 $170.00 아래인데 서버 손절 주문 10주는 아직 '감시 중'입니다 — 증권사 현재가 $172.00, 다른 시세 $169.00(지연될 수 있음). " \
+               "서버는 증권사 시세가 손절가에 닿아야 팝니다. 두 번 팔리지 않게 여기서는 팔지 않았습니다" in d.said(), d.said()
+        assert d.live() == [("170.00", "10")] and acts(d, n) == [] and d.book()["shares"] == 10        # 알리기만 한다
+        pf = d.app(S.portfolio)                                         # 화면을 열어도 보인다(상세를 열지 않아도)
+        assert [w for w in pf["warnings"] if w.startswith("AAPL: ⛔ 가격 $169.00이 손절가 $170.00 아래인데 서버 손절 주문은 아직 '감시 중'입니다")], pf["warnings"]
+        d.go(kst(22, 23, 50)).watch(1)
+        assert d.said().count(quiet) == 1                               # 같은 날 같은 주문으로 되풀이하지 않는다
+        d.srv.tick(kst(23, 0, 5), "AAPL", 169.5)                        # 토스 시세가 닿으면 서버가 판다 — 우리가 판 것은 없다
+        d.go(kst(23, 0, 10)).watch(1)
+        assert d.book() is None and rows(d) == [("2026-12-22", "AAPL", 10, 169.5, "손절")] and d.said().count(quiet) == 1
+        d.settled()
+    with Desk() as d:                                                   # 시세가 막 닿아 서버가 2초 뒤에 판다 → 잠깐 기다렸다 다시 묻고, 틀린 경고를 하지 않는다
+        d.save(stop=170.0)
+        d.srv.tick(kst(22, 23, 31), "AAPL", 172)
+        d.go(kst(22, 23, 40))
+
+        def just_touched(s):
+            d.srv.px["AAPL"], d.srv.px_at["AAPL"] = 169.5, d.srv.t      # 시세에는 보이는데 조건주문은 아직 '감시 중'인 순간
+            d.srv.later(2, lambda: d.srv._tick("AAPL", 169.5))
+            return d.srv.handle(s)
+        d.srv.script("GET", "/api/v1/prices", just_touched)
+        d.watch(1)
+        assert quiet not in d.said() and d.book() is None and "✅ AAPL 손절 매도 체결 10주 @ $169.50" in d.said(), d.said()
+        d.settled()
+    with Desk() as d:                                                   # 다시 물었더니 증권사도 상태를 모른다 → 그 알림이면 충분하다. '감시 중'이라고 단정하지 않는다
+        d.save(stop=170.0)
+        d.srv.tick(kst(22, 23, 39, 30), "AAPL", 172)
+        d.go(kst(22, 23, 40))
+        d.srv.reg[("AAPL", day)].append((kst(22, 23, 39, 45), 169.0))
+        real, odd = d.srv.group_api, []
+
+        def strange(s):
+            out = real(s)
+            return (200, {"result": {**out[1]["result"], "status": "BRAND_NEW"}}) if odd and s.method == "GET" and "conditional-id" in s.path else out
+        d.srv.group_api = strange
+        d.srv.script("GET", "/api/v1/prices", lambda s: (odd.append(1), d.srv.handle(s))[1])
+        d.watch(1)
+        assert "상태를 증권사가 확인해 주지 못했습니다" in d.said() and quiet not in d.said(), d.said()
+    with Desk() as d:                                                   # 밤 점검: 프리마켓의 토스 시세가 손절가 아래인데 주문이 그대로다
+        d.save(stop=170.0)
+        d.go(kst(23, 20, 59, 30))
+        d.srv.px["AAPL"], d.srv.px_at["AAPL"] = 169.0, d.clock()        # 서버가 발동시키지 못한 가격(실제로 있던 일의 재현)
+        d.go(kst(23, 21)).daily()
+        assert "서버 손절 주문 10주는 아직 '감시 중'입니다 — 증권사 현재가 $169.00. " in d.said() and d.live() == [("170.00", "10")], d.said()
+        d.go(kst(23, 23, 39, 30))
+        d.srv.px_at["AAPL"] = d.clock()
+        d.go(kst(23, 23, 40)).watch(1)                                  # 같은 날 정규장에서도 그대로면 한 번 더 알린다(밤 알림이 정규장 알림을 막지 않는다)
+        assert d.said().count(quiet) == 2, d.said()
+        d.go(kst(23, 23, 49, 30))
+        d.srv.px_at["AAPL"] = d.clock()
+        d.go(kst(23, 23, 50)).watch(1)
+        assert d.said().count(quiet) == 2, d.said()
+    with Desk() as d:                                                   # 시세를 새로 받지 못해 남은 '어제의 장중 봉'은 지금 가격이 아니다
+        d.save(stop=170.0)
+        d.srv.tick(kst(22, 23, 31), "AAPL", 172)
+        d.go(kst(22, 23, 40))
+        d.srv.reg[("AAPL", day)].append((kst(22, 23, 39, 45), 169.0))  # 어제 장중, 다른 시세에만 있던 체결
+        d.srv.tick(kst(23, 23, 39, 30), "AAPL", 172)
+        d.go(kst(23, 23, 40))
+
+        class Stuck(MarketBars):                                        # 어제 23:40에 받아 둔 표가 그대로 온다
+            def get(self, market, ticker, now):
+                return super().get(market, ticker, kst(22, 23, 40))
+        S.deps.bars = Stuck(d.srv)
+        assert S.deps.bars.get("US", "AAPL", d.clock()).partial.close == 169.0
+        d.watch(1)
+        assert quiet not in d.said() and not [w for w in d.app(S.portfolio)["warnings"] if "감시 중" in w], d.said()
+    with Desk(held=(("005930", 30, 65000, 72000),)) as d:               # 국내 시간외 가격은 서버가 보지 않는 것이 정상 — 밤 점검이 떠들지 않는다
+        d.save("KR:005930", stop=68000)
+        d.srv.tick(kst(23, 16, 30), "005930", 67000)
+        d.go(kst(23, 21)).daily()
+        assert quiet not in d.said() and d.groups("005930", "WATCHING"), d.said()
 
 
 def test_gap_through_the_limit_is_sold_the_next_day():

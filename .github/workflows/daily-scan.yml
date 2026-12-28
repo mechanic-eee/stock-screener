@@ -148,3 +148,20 @@ jobs:
               --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
               --data-urlencode "text=⚠️ 폭락주 일일 스캔 실패 — $url" >/dev/null || true
           fi
+
+      # Outside monitor (optional: repository secret HEALTHCHECK_SCAN_URL, e.g. a
+      # healthchecks.io check of its own). The Telegram step above only speaks when a
+      # run starts and then fails; this one also covers the night the schedule never
+      # fired at all (no signal arrives, the monitor alerts). curl stays silent so the
+      # address never reaches this public log.
+      - name: Tell the outside monitor
+        if: always()
+        env:
+          HEALTHCHECK_SCAN_URL: ${{ secrets.HEALTHCHECK_SCAN_URL }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -n "$HEALTHCHECK_SCAN_URL" ]; then
+            tail=""
+            [ "$JOB_STATUS" = "success" ] || tail="/fail"
+            curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_SCAN_URL%/}${tail}" 2>/dev/null || true
+          fi

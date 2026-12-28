@@ -258,6 +258,10 @@ class OrderState:
     stop_trigger: Optional[float] = None
     tp_trigger: Optional[float] = None
     paused: bool = False               # the user paused it in the broker's app: it will NOT fire
+    # what the fills so far cost, cumulative, instrument currency. None = the broker did not say
+    fee: Optional[float] = None        # commission
+    tax: Optional[float] = None        # transaction tax / regulatory fees
+    settle_date: Optional[date] = None
 
 
 @dataclass(frozen=True)

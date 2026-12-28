@@ -19,6 +19,7 @@ import time
 from collections import namedtuple
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -186,6 +187,18 @@ class FakeToss(BaseAdapter):
         o["execution"].update(filledQuantity=str(qty), averageFilledPrice=str(price), filledAt=iso(at or self.clock()))
         o["status"] = "FILLED" if float(qty) >= float(o["quantity"]) else "PARTIAL_FILLED"
 
+    def single(self, o):
+        """주문 단건 조회의 실제 모습(2026-12-29 실계좌에서 읽은 12건, 명세에는 없다): 달러 평균 체결가·체결금액은 센트 아래를 버리고,
+        결제일은 여기에만 온다. 목록 조회는 버리지 않은 값을 주고 결제일은 비어 있다."""
+        ex = dict(o["execution"])
+        if o["currency"] == "USD":
+            for k in ("averageFilledPrice", "filledAmount"):
+                if ex.get(k) is not None:
+                    ex[k] = f"{Decimal(str(ex[k])).quantize(Decimal('0.01'), ROUND_DOWN).normalize():f}"
+        if ex.get("filledAt"):
+            ex["settlementDate"] = (datetime.fromisoformat(ex["filledAt"]).astimezone(KST).date() + timedelta(days=2)).isoformat()
+        return {**{k: v for k, v in o.items() if k != "closed"}, "execution": ex}
+
     def end(self, oid, status="CANCELED", at=None):
         self.orders[oid].update(status=status, canceledAt=iso(at or self.clock()) if status == "CANCELED" else None)
 
@@ -214,7 +227,7 @@ class FakeToss(BaseAdapter):
         if o is None:
             return official("order_get", "404 order-not-found")
         if s.method == "GET":
-            return 200, {"result": {k: v for k, v in o.items() if k != "closed"}}
+            return 200, {"result": self.single(o)}
         assert s.path.endswith("/cancel") and s.method == "POST" and s.body == {}
         ended = {"FILLED": "already-filled", "CANCELED": "already-canceled", "REPLACED": "already-modified", "REJECTED": "already-rejected"}
         if o["status"] in ended:
@@ -825,6 +838,48 @@ def test_order_status_mapping():
                                            "CANCEL_REJECTED", "REPLACE_REJECTED", "REPLACED"}      # 명세의 상태를 빠짐없이 시험했다
 
 
+def test_fill_price_is_read_where_toss_keeps_the_sub_cents():
+    """단건 조회는 달러 평균 체결가의 센트 아래를 버린다(실측) → 같은 주문의 목록 값을 쓴다. 수수료·세금·결제일도 체결 기록에서 읽는다."""
+    with Rig(US_OPEN) as r:
+        oid = r.srv.new_order("AAPL", "SELL", 7, "171")
+        r.srv.fill(oid, 7, "180.1248")
+        r.srv.orders[oid]["execution"].update(filledAmount="1260.8736", commission="1.26", tax="0.03")
+        assert r.srv.single(r.srv.orders[oid])["execution"]["averageFilledPrice"] == "180.12"       # 가짜 서버도 실제처럼 버린다
+        s = r.b.get_order("o:" + oid)
+        assert (s.status, s.avg_fill_price, s.fee, s.tax, s.settle_date) == ("filled", 180.1248, 1.26, 0.03, date(2026, 12, 25)), s
+        n = len(r.srv.of("GET", "/api/v1/orders"))
+        assert r.b.get_order("o:" + oid).avg_fill_price == 180.1248 and len(r.srv.of("GET", "/api/v1/orders")) == n      # 같은 체결은 한 번만 찾는다
+        assert r.srv.of("GET", "/api/v1/orders")[-1].query == {"status": "CLOSED", "limit": "100", "symbol": "AAPL", "from": "2026-12-22"}
+        lost = r.srv.new_order("AAPL", "SELL", 3, "171")
+        r.srv.fill(lost, 3, "180.1051")
+        r.srv.script("GET", "/api/v1/orders", err(400, "invalid-request"))      # 목록을 못 읽어도 체결 판정은 한다(가격은 센트까지)
+        s = r.b.get_order("o:" + lost)
+        assert (s.status, s.filled_qty, s.avg_fill_price) == ("filled", 3, 180.1), s
+        assert r.b.get_order("o:" + lost).avg_fill_price == 180.1051              # 다음에 물으면 다시 찾는다
+        part = r.srv.new_order("AAPL", "SELL", 10, "171")                      # 일부만 체결돼 살아 있는 주문은 미체결 목록에 있다
+        r.srv.fill(part, 4, "180.0033")
+        s = r.b.get_order("o:" + part)
+        assert (s.status, s.avg_fill_price) == ("partial", 180.0033), s
+        r.srv.fill(part, 10, "180.0077")                                          # 체결이 늘면 새 값을 찾는다
+        assert r.b.get_order("o:" + part).avg_fill_price == 180.0077
+        odd = r.srv.new_order("AAPL", "SELL", 5, "171")                        # 목록의 값이 같은 체결로 보이지 않으면 쓰지 않는다
+        r.srv.fill(odd, 5, "180.05")
+        r.srv.script("GET", "/api/v1/orders", lambda s: (200, {"result": {"orders": [
+            {**r.srv.orders[odd], "execution": {**r.srv.orders[odd]["execution"], "averageFilledPrice": "180.5"}}], "nextCursor": None, "hasNext": False}}))
+        assert r.b.get_order("o:" + odd).avg_fill_price == 180.05
+        n = len(r.srv.of("GET", "/api/v1/orders"))
+        assert r.b.get_order("o:" + odd).avg_fill_price == 180.05 and len(r.srv.of("GET", "/api/v1/orders")) == n      # 쓰지 않기로 한 것도 다시 묻지 않는다
+        won = r.srv.new_order("005930", "SELL", 10, "72000", at=KR_OPEN)        # 원화: 단건 값이 더 자세하면 목록 값으로 바꾸지 않는다
+        r.srv.fill(won, 10, "72100.5", at=KR_OPEN)
+        r.srv.script("GET", "/api/v1/orders", lambda s: (200, {"result": {"orders": [
+            {**r.srv.orders[won], "execution": {**r.srv.orders[won]["execution"], "averageFilledPrice": "72100"}}], "nextCursor": None, "hasNext": False}}))
+        assert r.b.get_order("o:" + won).avg_fill_price == 72100.5
+        none = r.srv.new_order("AAPL", "SELL", 5, "171")                       # 체결이 없으면 찾을 것도, 비용도 없다
+        n = len(r.srv.of("GET", "/api/v1/orders"))
+        s = r.b.get_order("o:" + none)
+        assert (s.fee, s.tax, s.settle_date, len(r.srv.of("GET", "/api/v1/orders"))) == (None, None, None, n), s
+
+
 def test_unfilled_day_end_is_expiry_not_user_cancel():
     """토스는 장 마감 자동취소도 CANCELED로 준다. 만료로 바꿔야 엔진이 다음 기회에 다시 낸다."""
     ny = lambda *a: datetime(2026, 12, *a, tzinfo=mh.TZ["US"])      # noqa: E731
@@ -860,7 +915,9 @@ def test_partial_fill_that_ended():
     with Rig(US_OPEN) as r:
         oid = r.srv.new_order("AAPL", "SELL", 10, "180", at=EVENING)
         r.srv.fill(oid, 4, 180)
-        assert r.b.get_order("o:" + oid).status == "partial" and not r.srv.of("GET", "/api/v1/orders")
+        assert r.b.get_order("o:" + oid).status == "partial"
+        # 장중에는 진행 중인지 목록에 묻지 않는다 — 목록을 읽는 것은 체결가를 센트 아래까지 알려고 한 번뿐이다
+        assert [(s.query["status"], s.query.get("symbol")) for s in r.srv.of("GET", "/api/v1/orders")] == [("OPEN", "AAPL")]
         r.clock.now = utc(2026, 12, 23, 12)
         assert r.b.get_order("o:" + oid).status == "partial"             # 장이 끝났어도 미체결 목록에 있으면 진행 중
         r.srv.orders[oid]["closed"] = True

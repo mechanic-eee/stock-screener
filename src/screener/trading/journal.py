@@ -72,6 +72,11 @@ class OrderRecord:
     avg_fill_price: Optional[float] = None
     applied_qty: int = 0        # 장부에 반영한 누적 체결 수량
     applied_notional: float = 0.0
+    fee: Optional[float] = None         # 증권사가 알려 준 누적 수수료·세금·결제일(알려 주지 않으면 None)
+    tax: Optional[float] = None
+    settle_date: str = ""
+    applied_fee: float = 0.0            # 그 가운데 원장에 적은 몫
+    applied_tax: float = 0.0
     pending_book: Optional[dict] = None
     cancel_by: str = ""         # "" | engine | user
     doubt: bool = False         # 취소를 요청했지만 결과를 확인하지 못했다 — 살아 있다고도 없다고도 말할 수 없다
@@ -226,6 +231,11 @@ class Journal:
                     r.filled_qty = max(r.filled_qty, int(e["filled_qty"]))
                 if e.get("avg_fill_price") is not None:
                     r.avg_fill_price = float(e["avg_fill_price"])
+                if e.get("fee") is not None:
+                    r.fee = float(e["fee"])
+                if e.get("tax") is not None:
+                    r.tax = float(e["tax"])
+                r.settle_date = e.get("settle_date") or r.settle_date
                 if "leg" in e:                      # 빈 값도 뜻이 있다: 발동했다가 다시 감시로 돌아갔다
                     r.leg, r.child_order_id = e.get("leg") or "", e.get("child_order_id") or ""
                     if r.child_order_id and r.child_order_id not in r.children:
@@ -247,10 +257,12 @@ class Journal:
                 r.pending_book = None
                 r.applied_qty = int(e.get("upto_qty") or 0)
                 r.applied_notional = float(e.get("upto_notional") or 0.0)
+                r.applied_fee, r.applied_tax = float(e.get("upto_fee") or r.applied_fee), float(e.get("upto_tax") or r.applied_tax)
                 if e.get("price_due"):
                     r.price_due = {**e["price_due"], "qty": e["price_due"]["qty"] + (r.price_due or {}).get("qty", 0)}
             elif ev == "priced":
                 r.price_due, r.applied_notional = None, float(e.get("upto_notional") or 0.0)
+                r.applied_fee, r.applied_tax = float(e.get("upto_fee") or r.applied_fee), float(e.get("upto_tax") or r.applied_tax)
             elif ev == "settled":
                 r.settled = True
             elif ev == "server":

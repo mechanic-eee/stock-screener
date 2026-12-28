@@ -60,6 +60,7 @@ jobs:
           python tests/test_trading_protect.py
           python tests/test_broker_toss.py
           python tests/test_toss_engine.py
+          python tests/test_healthcheck.py
 
       - name: Valuation + reference indicator tests
         env:

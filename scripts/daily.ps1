@@ -52,13 +52,23 @@ foreach ($o in $mine) {
 # Native exe stdout bypasses Start-Transcript unless routed through the host —
 # the log had empty TRACK/MONITOR sections until 2026-07-19 (audit finding).
 
-# REVIEW runs FIRST: it is the only daily heartbeat (writes data/last_heartbeat.json
-# after a successful send), so it must not sit behind track+monitor inside the
-# 30-minute ExecutionTimeLimit (observed 11-15 min total).
+# Outside monitor (optional: .env HEALTHCHECK_URL, e.g. healthchecks.io). "start" now,
+# "ok"/"fail" after the LAST step: review.py used to ping right after its Telegram send,
+# so a hung or crashed TRADER (the stop / take-profit check) still looked healthy from
+# outside. A start with no end = the run never finished; nothing at all = the PC was off.
+# healthcheck.py always exits 0 and prints no address.
+$hc = Join-Path $PSScriptRoot "healthcheck.py"
+$codes = [ordered]@{}
+if (Test-Path $hc) { & $py $hc start 2>&1 | Out-Host }
+
+# REVIEW runs FIRST: it is the only daily heartbeat for the LOCAL watchdog (writes
+# data/last_heartbeat.json after a successful send), so it must not sit behind
+# track+monitor inside the 30-minute ExecutionTimeLimit (observed 11-15 min total).
 Write-Host "=== REVIEW (personal holdings: discipline dashboard) ===" -ForegroundColor Cyan
 $rev = @((Join-Path $PSScriptRoot "review.py"))
 if ($Telegram) { $rev += "--telegram" }
 & $py $rev 2>&1 | Out-Host
+$codes["review"] = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
 
 # TRADER runs right after REVIEW: exit rules (stop / take-profit) -> orders. Default mode is
@@ -67,10 +77,12 @@ Write-Host "`n=== TRADER (exit rules: judge completed bars, place/refresh exit o
 $trd = @((Join-Path $PSScriptRoot "trader.py"), "daily")
 if ($Telegram) { $trd += "--telegram" }
 & $py $trd 2>&1 | Out-Host
+$codes["trader"] = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
 
 Write-Host "`n=== TRACK (seeds / positions: return, days, stop distance) ===" -ForegroundColor Cyan
 & $py (Join-Path $PSScriptRoot "track.py") 2>&1 | Out-Host
+$codes["track"] = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
 
 Write-Host "`n=== MONITOR (system positions: stop breach / distress / weekly report) ===" -ForegroundColor Cyan
@@ -78,7 +90,16 @@ $mon = @((Join-Path $PSScriptRoot "monitor.py"))
 # review.py provides the daily heartbeat; keep monitor's alerts + Monday weekly report
 if ($Telegram) { $mon += "--telegram"; $mon += "--no-heartbeat" }
 & $py $mon 2>&1 | Out-Host
+$codes["monitor"] = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
+
+# Every step has returned: tell the outside monitor how it went (step names and exit codes only).
+if (Test-Path $hc) {
+    $note = ($codes.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join " "
+    $how = "ok"
+    if ($fail -ne 0) { $how = "fail" }
+    & $py $hc $how --note $note 2>&1 | Out-Host
+}
 
 Write-Host "`n=== REMINDER ===" -ForegroundColor Yellow
 Write-Host " - Curate WATCHLIST 보류 rows (fill thesis/stop/catalyst, set 관심)."
