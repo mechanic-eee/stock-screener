@@ -55,6 +55,20 @@ def _same_price(a, b) -> bool:
     return (a is None) == (b is None) and (a is None or abs(float(a) - float(b)) < 1e-6)
 
 
+UNFIRED_WHY = {"US": "서버는 증권사 시세가 손절가에 닿아야 팝니다",
+               "KR": "국내 조건주문은 정규장의 증권사 시세가 손절가에 닿아야 발동합니다"}
+
+
+def _paid(o: OrderRecord) -> dict:
+    """증권사가 알려 준 누적 수수료·세금 가운데 아직 원장에 적지 않은 몫(fee·tax)과, 적고 나면 남길 누적값(upto_*). 모르는 값은 싣지 않는다."""
+    out: dict = {"settle_date": o.settle_date} if o.settle_date else {}
+    for k, done in (("fee", o.applied_fee), ("tax", o.applied_tax)):
+        total = getattr(o, k)
+        if total is not None:
+            out[k], out[f"upto_{k}"] = round(max(0.0, total - done), 6), total
+    return out
+
+
 def _err(e: BaseException) -> str:
     return str(redact(str(e))) or e.__class__.__name__
 
@@ -433,6 +447,8 @@ class Engine:
             msg = "증권사 목록에 없어 체결 내역으로 판정"
         else:
             status, filled, avg, msg = s.status, int(s.filled_qty or 0), s.avg_fill_price, s.message
+        paid = {} if s is None else {k: v for k, v in (("fee", s.fee), ("tax", s.tax),
+                                                         ("settle_date", s.settle_date.isoformat() if s.settle_date else None)) if v is not None}
         leg = {}
         if s is not None and o.is_protect:
             leg = {"leg": s.leg, "child_order_id": s.child_order_id}
@@ -449,9 +465,9 @@ class Engine:
         else:
             self._forget(f"unsure:{o.key}:")
         filled = max(filled, o.filled_qty)
-        if status != o.status or filled != o.filled_qty or (leg and leg["leg"] != o.leg):
+        if status != o.status or filled != o.filled_qty or (leg and leg["leg"] != o.leg) or any(getattr(o, k) != v for k, v in paid.items()):
             back = o.is_protect and o.leg and not leg.get("leg") and status in B.WORKING
-            self.journal.append("state", o.key, status=status, filled_qty=filled, avg_fill_price=avg, message=msg, **leg)
+            self.journal.append("state", o.key, status=status, filled_qty=filled, avg_fill_price=avg, message=msg, **leg, **paid)
             if back:
                 self._emit(f"ℹ️ {nm} {KIND_KO[o.leg]}이 발동했지만 주문이 처리되지 않아 서버가 다시 감시합니다", key, level="trigger")
                 self._forget(f"fired:{o.key}")
@@ -534,7 +550,7 @@ class Engine:
                         "qty": delta, "price": price, "side": o.side, "cost": to_number((h or {}).get("cost")),
                         "name": (h or {}).get("name") or o.meta.get("name") or "",
                         "upto_qty": o.filled_qty, "upto_notional": o.applied_notional + (price or 0.0) * delta,
-                        "trade_date": min(o.session or o.fill_date or today, today)}
+                        "trade_date": min(o.session or o.fill_date or today, today), **_paid(o)}
                 self.journal.append("book_begin", o.key, **pend)
                 apply = True
             if apply and h is not None:
@@ -552,16 +568,19 @@ class Engine:
                        "실현손익 원장에는 가격이 확인되면 적습니다", key, dedup=f"price:{o.key}")
         else:
             self._write_ledger(o, pend, f"{o.key}|{pend['upto_qty']}")
+            extra = {k: pend[k] for k in ("upto_fee", "upto_tax") if pend.get(k) is not None}
         self.journal.append("book_done", o.key, upto_qty=pend["upto_qty"], upto_notional=pend["upto_notional"], **extra)
 
     def _write_ledger(self, o: OrderRecord, row: dict, tag_of: str) -> None:
         if not self.cfg.writes_ledger or o.side != B.SIDE_SELL:
             return
-        tag = "#" + hashlib.sha1(tag_of.encode()).hexdigest()[:10]
+        tag, nd = "#" + hashlib.sha1(tag_of.encode()).hexdigest()[:10], 4 if o.market == "US" else 2
+        # fee·tax: 이 매도에 증권사가 뗀 수수료·세금(그 통화). sell은 떼기 전 체결가다 — 손익 합계는 아직 이 값을 빼지 않는다
+        paid = {k: round(float(row[k]), nd) for k in ("fee", "tax") if row.get(k) is not None}
         self.store.append_ledger({
             "date": row["trade_date"], "ticker": o.ticker, "name": row.get("name") or o.ticker,
             "market": o.market, "qty": int(row["qty"]), "buy": row.get("cost"),
-            "sell": round(float(row["price"]), 4 if o.market == "US" else 2),
+            "sell": round(float(row["price"]), nd), **paid, **({"settle_date": row["settle_date"]} if row.get("settle_date") else {}),
             "note": f"{KIND_KO.get(o.rule_kind or o.kind, '')} {'자동' if o.auto else '주문'} 체결 {tag}"}, tag)
 
     def _late_price(self, o: OrderRecord, avg: Optional[float] = None) -> None:
@@ -572,9 +591,9 @@ class Engine:
             avg = s.avg_fill_price if s is not None else self._fills_of(o)[1]
         if not avg or not due:
             return
-        price = (avg * o.applied_qty - o.applied_notional) / due["qty"]
-        self._write_ledger(o, {**due, "price": price}, f"{o.key}|priced|{o.applied_qty}")
-        self.journal.append("priced", o.key, upto_notional=avg * o.applied_qty)
+        price, paid = (avg * o.applied_qty - o.applied_notional) / due["qty"], _paid(o)
+        self._write_ledger(o, {**due, **paid, "price": price}, f"{o.key}|priced|{o.applied_qty}")
+        self.journal.append("priced", o.key, upto_notional=avg * o.applied_qty, **{k: v for k, v in paid.items() if k.startswith("upto_")})
 
     # ---------------------------------------------------------------- 주문 종료 → 규칙 전이
     def _finish_order(self, o: OrderRecord) -> None:
@@ -601,7 +620,9 @@ class Engine:
                 pnl = f", 손익 {(o.avg_fill_price / cost - 1) * 100:+.1f}%"
             part = "" if o.filled_qty >= o.qty else f" (주문 {o.qty}주 중 일부)"
             px = ticks.fmt_price(o.market, o.avg_fill_price) if o.avg_fill_price else "체결가 확인 중"
-            self._emit(f"✅ {nm} {ko} {side} 체결 {o.filled_qty}주 @ {px}{pnl}{part}", key, dedup=f"fin:{o.key}")
+            paid = (o.fee or 0.0) + (o.tax or 0.0)          # 손익률은 떼기 전 체결가 기준이라 따로 적는다
+            fees = f", 수수료·세금 {f'{paid:,.0f}원' if o.market == 'KR' else f'${paid:,.2f}'}" if paid > 0 else ""
+            self._emit(f"✅ {nm} {ko} {side} 체결 {o.filled_qty}주 @ {px}{pnl}{fees}{part}", key, dedup=f"fin:{o.key}")
         elif o.status == B.ST_REJECTED and not (o.is_protect and o.leg):
             if o.is_protect:
                 return                      # 등록 거절은 _maintain_protection이 사유별로 알린다
@@ -2223,7 +2244,39 @@ class Engine:
             s = self.series.get(key)                # 주문 결과를 화면 줄에 반영
             if s and s.last and any(x["key"] == key and x["text"].startswith(("손절", "익절")) for x in self.lines):
                 self._line(key, h, s, self._describe(key, R.rules_from_holding(h), s))
+        for key in keys:
+            self._guarded(key, "서버 손절 확인", self._tell_unfired, key)
         self._prune()
+
+    def _tell_unfired(self, key: str) -> None:
+        """서버 손절이 '감시 중'인데 가격은 이미 손절가 아래인가. **알리기만 한다** — 여기서 팔면 서버 주문과 겹쳐 두 번 팔릴 수 있다.
+
+        서버는 증권사 시세가 감시가에 닿아야 판다. 실계좌 1주 시험(2026-12-28)에서 다른 시세는 손절가 아래였는데 증권사 현재가가
+        20분쯤 움직이지 않아 주문이 '감시 중'으로 남았다. 완료된 봉이 손절가를 지났으면 다음 일일 점검이 넘겨받아 판다(_judge) —
+        그때까지 아무 말이 없던 틈을 메운다. 실시간 감시는 대사 주기마다, 일일 점검은 한 번 본다."""
+        if self.broker is None or self._holding(key) is None or key in self.unsure or (key, R.KIND_STOP) in self.actions:
+            return
+        quiet = lambda o: o.status in B.WORKING and not o.leg and not o.doubt and not (o.server or {}).get("paused")      # noqa: E731
+        mine = [o for o in self._protects(key) if R.KIND_STOP in o.kinds and quiet(o)]
+        if not mine:
+            return
+        market, s = parse_key(key)[0], self.series.get(key)
+        q, bad = self._quote(key)
+        here = q.price if q is not None and not bad else None
+        there = s.partial.close if s is not None and not s.error and s.partial is not None else None       # 진행 중인 봉의 마지막 가격
+        for o in mine:
+            level = to_number((o.server or {}).get("stop")) or to_number(o.request.get("stop_trigger"))
+            if not level or not any(p is not None and p <= level for p in (here, there)):
+                continue
+            o = self._refresh(o)                    # 그 사이 발동했으면 여기서 체결까지 반영된다 — 알릴 일이 아니다
+            if not (o.is_open and quiet(o)):
+                continue
+            seen = " · ".join(x for x in (f"증권사 현재가 {ticks.fmt_price(market, here)}" if here is not None else "증권사 현재가는 확인하지 못함",
+                                          f"다른 시세 {ticks.fmt_price(market, there)}" if there is not None else "") if x)
+            self._emit(f"⚠️ {self._name(key, self._holding(key))} 가격이 손절가 {ticks.fmt_price(market, level)} 아래인데 서버 손절 주문 {o.qty}주는 "
+                       f"아직 '감시 중'입니다({seen}). {UNFIRED_WHY[market]}. 두 번 팔리지 않게 여기서는 팔지 않았습니다 — "
+                       "증권사 앱에서 확인하고, 급하면 직접 파세요", key,
+                       dedup=f"unfired:{o.key}:{mh.local_date(market, self.clock())}", level="error")
 
     def _prune(self) -> None:
         """장부에서 사라졌고 진행 중 주문도 없는 종목의 규칙 상태를 지운다."""

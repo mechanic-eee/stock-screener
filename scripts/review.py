@@ -69,11 +69,12 @@ def _send(text: str) -> bool:
 
 
 def _send_heartbeat(text: str, kind: str = "review") -> bool:
-    """텔레그램 전송 + **성공 시에만** last_heartbeat.json 기록 + 외부 dead-man 핑(선택).
+    """텔레그램 전송 + **성공 시에만** last_heartbeat.json 기록.
 
     실패는 기록하지 않는다 — '보냈다'와 '보내려 했다'를 구분하는 것이 이 파일의 존재
-    이유다. HEALTHCHECK_URL(.env, 예: healthchecks.io)이 있으면 성공 후 GET 1회:
-    PC가 꺼져 로컬 워치독까지 함께 죽는 날을 바깥에서 잡는 유일한 경로."""
+    이유다. 바깥 감시(HEALTHCHECK_URL) 신호는 여기서 보내지 않는다: review 뒤에 도는
+    trader가 멈춰도 정상으로 보였기 때문이다. daily.ps1이 모든 단계가 끝난 뒤
+    scripts/healthcheck.py로 보낸다."""
     ok = _send(text)
     if not ok:
         return False
@@ -83,13 +84,6 @@ def _send_heartbeat(text: str, kind: str = "review") -> bool:
                                              "time": now.strftime("%H:%M:%S"), "kind": kind})
     except Exception:  # noqa: BLE001
         pass
-    url = os.getenv("HEALTHCHECK_URL", "").strip()
-    if url:
-        try:
-            import requests
-            requests.get(url, timeout=10)
-        except Exception:  # noqa: BLE001
-            pass
     return True
 
 

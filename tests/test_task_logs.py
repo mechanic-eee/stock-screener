@@ -18,8 +18,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _trading_helpers import ROOT, run  # noqa: E402
 
 
-def _go(script: str, log: str, limit: int, keep: int, *args: str, shell: str = "pwsh", old: str = "옛 기록", steps=()) -> tuple[int, str]:
-    """한도를 넘은 옛 기록이 있는 상태에서 script를 실행한다 → (종료 코드, 새 기록). 옛 기록은 마지막 keep줄만 남아야 한다."""
+def _go(script: str, log: str, limit: int, keep: int, *args: str, shell: str = "pwsh", old: str = "옛 기록", steps=(), bodies=None) -> tuple[int, str]:
+    """한도를 넘은 옛 기록이 있는 상태에서 script를 실행한다 → (종료 코드, 새 기록). 옛 기록은 마지막 keep줄만 남아야 한다.
+    ``bodies``: {단계: 가짜 단계의 파이썬 코드} — 없으면 한 줄만 찍는다."""
     n = limit // 10
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         scripts, path = Path(d) / "app/scripts", Path(d) / "stock-investing" / log
@@ -27,7 +28,7 @@ def _go(script: str, log: str, limit: int, keep: int, *args: str, shell: str = "
         path.parent.mkdir()
         shutil.copyfile(ROOT / "scripts" / script, scripts / script)
         for s in steps:
-            (scripts / f"{s}.py").write_text(f"print('{s} 단계 실행')", encoding="utf-8")
+            (scripts / f"{s}.py").write_text((bodies or {}).get(s) or f"print('{s} 단계 실행')", encoding="utf-8")
         path.write_text("".join(f"{old} {i}\n" for i in range(n)), encoding="utf-8", newline="")
         assert path.stat().st_size > limit
         env = {**os.environ, "PATH": f"{Path(sys.executable).parent};{os.environ['PATH']}"}
@@ -42,6 +43,21 @@ def test_daily_run_is_logged_when_the_log_is_full():
     steps = ("review", "trader", "track", "monitor")
     code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps)
     assert code == 0 and [s for s in steps if f"{s} 단계 실행" in new] == list(steps), new
+
+
+def test_daily_run_tells_the_outside_monitor_after_the_last_step():
+    """바깥 감시(HEALTHCHECK_URL)는 trader까지 끝난 결과를 받아야 한다. review 직후에 보내던 때는 trader가 죽어도 정상으로 보였다."""
+    steps = ("healthcheck", "review", "trader", "track", "monitor")
+    echo = "import sys; print('healthcheck', *sys.argv[1:])"
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps, bodies={"healthcheck": echo})
+    marks = ["healthcheck start", "review 단계 실행", "trader 단계 실행", "track 단계 실행", "monitor 단계 실행",
+             "healthcheck ok --note review=0 trader=0 track=0 monitor=0"]
+    at = [new.find(m) for m in marks]
+    assert code == 0 and -1 not in at and at == sorted(at), (code, at, new)
+    dead = "import sys; print('trader 단계 실행'); sys.exit(3)"         # trader가 실패로 끝난 날
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps, bodies={"healthcheck": echo, "trader": dead})
+    assert code == 1 and "healthcheck fail --note review=0 trader=3 track=0 monitor=0" in new and "healthcheck ok" not in new, (code, new)
+    assert new.find("monitor 단계 실행") < new.find("healthcheck fail")     # 실패해도 남은 단계는 돌고, 신호는 맨 끝에 간다
 
 
 def test_brief_is_logged_when_the_log_is_full():

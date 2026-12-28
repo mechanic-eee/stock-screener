@@ -70,6 +70,7 @@ MAX_PAGES = 50
 FREE_WAITS = (1.0, 2.0, 4.0)            # 방금 우리가 취소한 주문의 수량이 아직 안 풀려 거절됐을 때 기다렸다 다시 내는 간격
 JUST_NOW = timedelta(minutes=2)         # 등록한 지 이만큼 안 됐으면 '조회되지 않음'을 취소로 읽지 않는다(목록 반영이 늦을 수 있다)
 FILL_LOOKBACK = timedelta(days=7)       # 체결일보다 먼저 접수된 주문(앱의 예약 주문)까지 훑는 여유
+FINE_PRICE_MEMO = 200                   # 목록에서 찾아 둔 정밀 체결가를 기억하는 주문 수
 NEVER = datetime(1970, 1, 1, tzinfo=timezone.utc)      # 시각을 모르는 시세 = 언제나 오래된 시세
 
 _SYMBOL = re.compile(r"[A-Za-z0-9.\-]{1,20}")
@@ -89,6 +90,7 @@ _SELF_INFLICTED = ("insufficient-sellable-quantity", "insufficient-buying-power"
 _FOR_NOW = ("opposite-pending-order-exists", "insufficient-sellable-quantity", "stock-restricted")
 _ALREADY_ENDED = ("already-filled", "already-canceled", "already-modified", "already-rejected")
 _GROUP_LIVE = ("WATCHING", "PAUSED", "ORDERING", "ORDERED")
+_ORDER_LIVE = ("PENDING", "PENDING_CANCEL", "PENDING_REPLACE", "PARTIAL_FILLED")       # 미체결 목록에 있을 수 있는 주문 상태
 
 
 # ---------------------------------------------------------------- 값 변환
@@ -131,6 +133,13 @@ def _dt(v) -> Optional[datetime]:
     return (t if t.tzinfo else t.replace(tzinfo=mh.TZ["KR"])).astimezone(timezone.utc)
 
 
+def _day(v) -> Optional[date]:
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
 def _dict(v) -> dict:
     return v if isinstance(v, dict) else {}
 
@@ -163,6 +172,7 @@ class TossBroker(B.Broker):
         self._asked_off: set[str] = self.http.memo.setdefault("asked_off", set())       # 우리가 삭제를 요청한 조건주문(결과를 몰라도)
         self._sent: dict[str, dict] = self.http.memo.setdefault("sent", {})             # 번호 → 이 프로세스가 보낸 조건주문 요청
         self._freed: dict[str, datetime] = self.http.memo.setdefault("freed", {})       # 심볼 → 우리가 매도(조건)주문을 거둔 마지막 시각
+        self._fine: dict[tuple, dict] = self.http.memo.setdefault("fine", {})           # (주문번호, 체결수량) → 목록이 준 정밀 체결가·금액
         self._journal = Journal(cfg.journal_path, self.clock) if cfg is not None else None
         self._records: tuple[Optional[int], dict[str, OrderRecord]] = (None, {})        # (저널 크기, 번호 → 기록)
 
@@ -581,7 +591,37 @@ class TossBroker(B.Broker):
             # '일부 체결 후 진행 중'과 '일부 체결로 끝남'이 같은 상태값이다(명세) → 미체결 목록에 있는지로 가른다
             if not any(x.get("orderId") == oid for x in self._orders("OPEN", symbol=o.get("symbol"))):
                 o, over = self._order_json(oid) or o, True      # 그 사이 전량 체결됐을 수 있어 다시 읽는다
-        return self._order_state(o, over=over)
+        return self._order_state(self._fine_price(o), over=over)
+
+    def _fine_price(self, o: dict) -> dict:
+        """단건 조회는 달러 평균 체결가·체결금액의 센트 아래를 버린다(2026-12 실계좌 조회로 확인: 목록은 넷째 자리 아래까지, 단건은 둘째 자리까지) → 같은 주문의 목록 값으로 바꾼다.
+
+        체결 판정을 이 조회에 걸지 않는다: 목록을 못 읽거나 같은 체결이 아니면 단건 값 그대로 돌려주고, 다음에 물을 때 다시 찾는다."""
+        ex, oid = _dict(o.get("execution")), o.get("orderId")
+        qty, coarse = _num(ex.get("filledQuantity")), _num(ex.get("averageFilledPrice"))
+        if not qty or qty <= 0 or not oid:
+            return o
+        key = (str(oid), qty)
+        if key not in self._fine:
+            at = _dt(o.get("orderedAt"))
+            try:
+                rows = self._orders("OPEN", symbol=o.get("symbol")) if o.get("status") in _ORDER_LIVE else []
+                if not any(x.get("orderId") == oid for x in rows):
+                    since = mh.local_date("KR", at or self.clock()) - timedelta(days=1)      # 접수일은 한국 날짜다
+                    rows = self._orders("CLOSED", symbol=o.get("symbol"), **{"from": since.isoformat()})
+            except B.BrokerError as e:
+                log.warning("fine fill price unavailable: %s", e.code)
+                return o
+            ex2 = _dict(next((x.get("execution") for x in rows if x.get("orderId") == oid), None))
+            fine = _num(ex2.get("averageFilledPrice"))
+            # 같은 체결을 더 자세히 적은 값일 때만 쓴다: 수량이 같고, 단건 값과의 차이가 버림 한 단위(달러 1센트·원화 1원) 안
+            if fine is None or _num(ex2.get("filledQuantity")) != qty or \
+                    (coarse is not None and abs(fine - coarse) > (1.0 if _market(o) == "KR" else 0.01) + 1e-9):
+                return o
+            while len(self._fine) >= FINE_PRICE_MEMO:
+                self._fine.pop(next(iter(self._fine)), None)
+            self._fine[key] = {k: ex2.get(k) for k in ("averageFilledPrice", "filledAmount") if ex2.get(k) is not None}
+        return {**o, "execution": {**ex, **self._fine[key]}}
 
     def _could_be_over(self, o: dict) -> bool:
         at = _dt(o.get("orderedAt"))
@@ -613,11 +653,12 @@ class TossBroker(B.Broker):
                 status, note = self._how_ended(o, market)
         else:
             status, note = B.ST_UNKNOWN, f"모르는 주문 상태({raw[:40]}) — 토스 앱에서 확인하세요"
+        paid = {"fee": _num(ex.get("commission")), "tax": _num(ex.get("tax")), "settle_date": _day(ex.get("settlementDate"))} if filled > 0 else {}
         return B.OrderState(
             ORDER + str(o["orderId"]), market, str(o.get("symbol") or ""), B.SIDE_SELL if o.get("side") == "SELL" else B.SIDE_BUY,
             qty, filled, _num(ex.get("averageFilledPrice")), status,
             B.TYPE_MARKET if o.get("orderType") == "MARKET" else B.TYPE_LIMIT, _num(o.get("price")), _dt(o.get("orderedAt")),
-            _dt(ex.get("filledAt")) or _dt(o.get("canceledAt")), note)
+            _dt(ex.get("filledAt")) or _dt(o.get("canceledAt")), note, **paid)
 
     def _how_ended(self, o: dict, market: str) -> tuple[str, str]:
         """체결되지 않은 수량이 왜 사라졌나: 장 마감 자동취소(만료)인가, 누가 취소했나."""
@@ -939,8 +980,10 @@ class TossBroker(B.Broker):
         if raw in ("WATCHING", "PAUSED"):       # 주문 처리에 실패하면 감시로 돌아간다(공식 문서)
             if child.status in B.TERMINAL and not child.filled_qty:
                 return replace(s, leg="", child_order_id="", message="앞서 발동한 주문이 체결 없이 끝나 다시 감시 중입니다")
-            return unsure("감시 중인데 이미 만들어진 주문이 있습니다", filled_qty=child.filled_qty, avg_fill_price=child.avg_fill_price)
+            return unsure("감시 중인데 이미 만들어진 주문이 있습니다", filled_qty=child.filled_qty, avg_fill_price=child.avg_fill_price,
+                          fee=child.fee, tax=child.tax, settle_date=child.settle_date)
         return replace(s, status=child.status, filled_qty=child.filled_qty, avg_fill_price=child.avg_fill_price,
+                       fee=child.fee, tax=child.tax, settle_date=child.settle_date,
                        limit_price=child.limit_price, updated_at=child.updated_at, message=child.message)
 
     def list_protects(self) -> list[B.OrderState]:

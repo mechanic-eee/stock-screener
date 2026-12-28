@@ -25,7 +25,7 @@ from . import rules as R
 from . import ticks
 from .bars import BarSeries, PriceInfraBars, near_split_ratio
 from .config import load_config
-from .engine import Engine, _err
+from .engine import UNFIRED_WHY, Engine, _err
 from .journal import redact
 from .store import (StoreError, canon_key, holding_key, iso, norm_qty, parse_key, read_json, same_symbol, shares_of,
                     to_number)
@@ -270,6 +270,9 @@ def _finite(v) -> Optional[float]:
         return None
 
 
+UNFIRED = "서버 손절 주문은 아직 '감시 중'"
+
+
 def _position(eng: Engine, h: dict, s: BarSeries, st: dict, now: datetime, orders: Optional[list] = None) -> dict:
     r, key = R.rules_from_holding(h), holding_key(h)
     price, cost, atr = s.last_price, _finite(h.get("cost")), s.atr
@@ -296,6 +299,12 @@ def _position(eng: Engine, h: dict, s: BarSeries, st: dict, now: datetime, order
                         "breached": bool(rule.get("breached")), "reason": (rule.get("pending") or {}).get("reason", "")}
         if r.mode(kind) == R.MODE_AUTO and why:
             warns.append(f"⚠️ {'손절' if kind == R.KIND_STOP else '익절'} 자동 매도가 꺼져 있습니다: {why}")
+    guard = eng.protection_view(key, h, st, orders)
+    waiting = [x["stop"] for x in guard["orders"] if x.get("stop") and not x.get("leg")]
+    if guard["status"] == "watching" and price and waiting and price <= max(waiting):
+        # 서버는 증권사 시세로 판다. 화면의 가격(다른 시세)이 먼저 지나갔으면 그 사이를 알려 준다 — 일일 점검은 다음 날에야 넘겨받는다
+        warns.append(f"⛔ 가격 {ticks.fmt_price(r.market, price)}이 손절가 {ticks.fmt_price(r.market, max(waiting))} 아래인데 {UNFIRED}입니다 — "
+                     f"{UNFIRED_WHY[r.market]}. 증권사 앱에서 확인하세요")
     conv = lambda v: None if v is None else float(v)    # noqa: E731
     entry = cost if (cost and r.stop is not None and r.stop < cost) else price
     shares = shares_of(h)       # 소수점 보유 포함(자동 매도는 정수 부분만)
@@ -306,7 +315,7 @@ def _position(eng: Engine, h: dict, s: BarSeries, st: dict, now: datetime, order
             "cost": cost, "buy_date": h.get("buy_date"), "theme": h.get("theme"), "thesis": h.get("thesis"),
             "price": conv(price), "price_date": s.last_date.isoformat() if s.last_date else None, "price_note": note,
             "value": val, "pnl": (price - cost) * shares if price and cost else None,
-            "protection": eng.protection_view(key, h, st, orders),
+            "protection": guard,
             "pnl_pct": (price / cost - 1) * 100 if price and cost else None, "atr": conv(atr),
             "stop": r.stop, "stop_basis": r.stop_basis, "stop_mode": r.stop_mode, "take_profit": r.take_profit,
             "tp_basis": r.tp_basis, "tp_mode": r.tp_mode, "tp_shares": r.tp_shares, "trail_atr_mult": r.trail_atr_mult,
@@ -343,6 +352,7 @@ def portfolio(price_timeout: Optional[float] = None) -> dict:
     value = cost = risk = 0.0
     for p in pos:
         k = 1 / fx if p["market"] == "KR" else 1.0
+        warnings += [f"{p['name']}: {w}" for w in p["warnings"] if UNFIRED in w]      # 상세를 열지 않아도 보이게
         if p["price"] is None:
             warnings.append(f"{p['name']}: {p['price_note'] or '가격 없음'} — 합계에서 제외")
             continue
