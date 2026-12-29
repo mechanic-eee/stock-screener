@@ -97,7 +97,9 @@ jobs:
       - name: Phone access (password gate; launcher and Tailscale script are Windows-only)
         env:
           PYTHONUTF8: "1"
-        run: python tests/test_remote_access.py
+        run: |
+          python tests/test_remote_access.py
+          python tests/test_app_guard.py
 
   # Random scenarios, injected crashes and write failures against the sell engine
   # (fake broker, temp dirs). Slow on few cores, so it runs next to the main job.

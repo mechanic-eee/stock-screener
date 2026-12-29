@@ -159,7 +159,10 @@ def test_script_on_off_status():
 
 
 def test_launcher_listens_on_this_pc_only():
-    """run_app.bat을 실제로 실행한다. streamlit만 받은 인자를 적는 가짜로 바꾼다."""
+    """run_app.bat을 실제로 실행한다. streamlit만 받은 인자를 적는 가짜로 바꾼다.
+
+    scripts 폴더는 일부러 만들지 않는다. 있으면 run_app.bat이 app_guard.py로 8501번에 떠 있는 진짜 앱을 끈다
+    (그 동작은 test_app_guard.py가 빈 포트에서 따로 본다)."""
     if sys.platform != "win32":
         return print("  건너뜀: Windows 전용(run_app.bat)")
     with tempfile.TemporaryDirectory() as d:

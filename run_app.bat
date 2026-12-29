@@ -32,8 +32,22 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 
+REM One copy at a time. Windows lets a second copy listen on the same address without an error,
+REM and the browser then keeps talking to the OLD copy (old code after an update, in a window
+REM that can send orders). The guard stops a copy of this app that is already running and says
+REM so; it exits 1 only when it could not clear the address, and then nothing is started.
+if exist "scripts\app_guard.py" (
+  ".venv\Scripts\python.exe" "scripts\app_guard.py" --port 8501
+  if errorlevel 1 (
+    echo.
+    echo [STOP] The app was not started. See the message above.
+    pause
+    exit /b 1
+  )
+)
+
 REM No file watcher: an update (git pull) while the app is open must not mix old and new code
-REM in a window that can send orders. Close and reopen the app after an update.
+REM in a window that can send orders. Start the app again after an update.
 echo Starting screener dashboard... opening http://localhost:8501
 ".venv\Scripts\python.exe" -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --browser.gatherUsageStats false --client.toolbarMode viewer --server.runOnSave false --server.fileWatcherType none
 
