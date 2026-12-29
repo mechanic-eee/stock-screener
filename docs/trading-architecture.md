@@ -204,6 +204,7 @@ trader.py kill on|off [--reason "..."]
 trader.py sync   [--apply]
 trader.py order  --ticker U --market US --side sell --qty 10 [--limit 44.5 | --market-order] [--when now|next_open] [--yes]
 trader.py orders [--open] [--days 14]
+trader.py equity                                                     # 오늘 계좌 평가액을 자산 곡선 기록에 적는다(daily가 끝에 스스로 한다. 실패해도 daily의 출력·종료 코드는 그대로)
 ```
 `--telegram` 없이는 표준출력만. 종료 코드: 0 정상 / 1 실행 오류 / 2 설정 오류.
 

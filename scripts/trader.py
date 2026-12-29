@@ -12,6 +12,7 @@
   python scripts/trader.py orders [--open] [--days 14]
   python scripts/trader.py protect [--ticker U] [--cancel]   서버 보호주문 상태(--cancel: 걷어내기)
   python scripts/trader.py broker-check                      증권사 연결 확인(읽기만)
+  python scripts/trader.py equity                            오늘 계좌 평가액을 자산 곡선에 기록(daily가 끝에 스스로 한다)
 
 기본은 페이퍼(실제 주문 없음). --telegram 없이는 표준출력만. 종료 코드: 0 정상 / 1 실행 오류 / 2 설정 오류.
 """
@@ -33,6 +34,7 @@ except Exception:
     pass
 
 from screener.trading import service  # noqa: E402
+from screener.trading.config import MODE_BADGE  # noqa: E402
 from screener.trading.ticks import fmt_price  # noqa: E402
 
 
@@ -101,6 +103,13 @@ def _print_daily(r: dict) -> None:
 
 
 def cmd_daily(a) -> int:
+    code = _daily(a)
+    if not a.dry_run:
+        _record_equity_quietly()        # 자산 곡선 기록: 여기서 무슨 일이 나도 점검의 출력과 종료 코드는 그대로다
+    return code
+
+
+def _daily(a) -> int:
     r = service.run_daily(dry_run=a.dry_run, notifier=_telegram_notifier if a.telegram else _print_notifier)
     print(f"=== 트레이딩 점검 {'(점검만 — 아무것도 바꾸지 않음) ' if a.dry_run else ''}{r.get('mode', '')} {r.get('at', '')} ===")
     _print_daily(r)
@@ -119,6 +128,37 @@ def cmd_daily(a) -> int:
     if not r.get("ok"):
         return _fail(r)
     return 2 if r.get("config_errors") else 0
+
+
+def _equity_line(r: dict) -> str:
+    row = r["row"]
+    left = f" · 불완전({'; '.join(row['incomplete'])}): 수익률 계산에서 건너뜁니다" if row["incomplete"] else ""
+    if r.get("written") is False:
+        left = " · " + "; ".join(r.get("warnings") or ["앞서 적은 기록을 그대로 두었습니다"])
+    return f"자산 기록 {row['date']} {MODE_BADGE.get(row['mode'], row['mode'])} {row['total_krw']:,.0f}원 (${row['total_usd']:,.0f}){left}"
+
+
+def _record_equity_quietly() -> None:
+    """성공하면 표준출력에 한 줄, 실패하면 표준오류에 한 줄. 예외를 밖으로 내보내지 않는다."""
+    try:
+        r = service.record_equity()
+        if r.get("ok"):
+            print(_equity_line(r))
+        else:
+            print("자산 기록 실패(점검 결과와 무관): " + "; ".join(r.get("errors") or ["알 수 없는 오류"]), file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 — 기록은 덤이다. 점검을 실패로 만들지 않는다
+        try:
+            print(f"자산 기록 실패(점검 결과와 무관): {e.__class__.__name__}", file=sys.stderr)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def cmd_equity(a) -> int:
+    r = service.record_equity()
+    if not r["ok"]:
+        return _fail(r)
+    print("✅ " + _equity_line(r))
+    return 0
 
 
 def cmd_watch(a) -> int:
@@ -308,6 +348,7 @@ def main(argv=None) -> int:
     p.add_argument("--market", choices=["KR", "US"])
     p.add_argument("--cancel", action="store_true", help="서버에 걸린 보호주문을 취소(규칙은 멈춤)")
     add("broker-check", cmd_broker_check)
+    add("equity", cmd_equity)
     p = add("orders", cmd_orders)
     p.add_argument("--open", action="store_true")
     p.add_argument("--days", type=int, default=14)

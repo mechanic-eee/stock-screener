@@ -143,6 +143,14 @@ def install_from_env():
         folder, mode = Path(os.environ["DESK_TEST_DIR"]), os.environ.get("DESK_TEST_MODE", "paper")
         install_from_env.done = install(folder, mode, ack=os.environ.get("DESK_TEST_ACK", "1") == "1", ticking=True,
                                         kill=os.environ.get("DESK_TEST_KILL", "0") == "1")
+        if os.environ.get("DESK_TEST_PERF") == "1":     # 성과 화면 캡처용: 지어낸 원장·자산 기록, 지수도 지어낸 값으로(시세 서버에 가지 않는다)
+            import _perf_samples_equity as eq
+            import _perf_samples_tax as tx
+            from screener.ui.desk import perf_equity
+
+            tx.write_sample(folder)
+            eq.write_sample(folder, mode)
+            perf_equity.set_index_source(eq.index_source())
         if slow:                            # 시세 서버가 느린 날
             get = S.deps.bars.get
             S.deps.bars.get = lambda *a: (time.sleep(slow), get(*a))[1]

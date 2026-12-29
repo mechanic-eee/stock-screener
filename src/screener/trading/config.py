@@ -149,6 +149,16 @@ class TradingConfig:
         return self.data_dir / "account_state.json"
 
     @property
+    def equity_path(self) -> Path:
+        """계좌 평가액의 일별 기록(자산 곡선). 모드마다 따로 쌓는다 — 페이퍼와 실전을 한 곡선에 섞지 않는다."""
+        return self.data_dir / f"equity_history.{self.mode}.jsonl"
+
+    @property
+    def flows_path(self) -> Path:
+        """사용자가 적은 입출금(자산 곡선의 수익률 계산용). 모드마다 따로."""
+        return self.data_dir / f"equity_flows.{self.mode}.json"
+
+    @property
     def engine_lock_path(self) -> Path:
         return self.data_dir / f"trading.{self.mode}.lock"
 

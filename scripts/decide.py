@@ -11,6 +11,8 @@ position_size로 수량을 계산해 DECISIONS.md 「📌 포지션」 표에 �
   python scripts/decide.py --ticker 025560 --entry 47000 --stop 34000
   python scripts/decide.py --ticker PGNY --action 관망 --note "거래대금 얇고 촉매 불명"
   python scripts/decide.py --ticker NVO --action 청산 --exit 55.00 --note "손절 도달"  # 보유행 상태→청산+수익률
+      # 실계좌 청산이면 실현손익 원장(realized_ledger.json)에도 한 줄 적는다. 수량은 --qty 또는 보유 장부의 그 종목에서만
+      # 가져온다(모르면 적지 않고 알린다). 알면 --fee <수수료·세금> --settle-date <증권사 결제일> 도 함께. 페이퍼는 적지 않는다
   python scripts/decide.py --ticker NVO --dry-run            # 미리보기(쓰지 않음)
   python scripts/decide.py --ticker GEVO --action 판정 --verdict 관망 --src tip --px 1.40 --code 소멸 --note "..."
       # 매매 아닌 판정(베토/보류/관망/랭크컷/이연)을 구조화 트레일러와 함께 기록 — 대조군 사후추적의 입력
@@ -31,6 +33,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))     # 청산 → 실현손익 원장(screener.trading.store)
 import position_size as ps  # noqa: E402  (reuse size_position + portfolio loading + fmt)
 
 try:
@@ -208,7 +211,7 @@ def close_position(ticker: str, exit_px: float, note: str = "", date_str: str | 
         c[8] = "청산(페이퍼)" if paper else "청산"
         c[9] = f"{ecell(exit_px)} ({ret:+.1f}%)" if ret is not None else ecell(exit_px)
         lines[i] = "| " + " | ".join(c) + " |"
-        closed.append({"entry": entry, "ret": ret, "paper": paper, "date": c[0]})
+        closed.append({"entry": entry, "ret": ret, "paper": paper, "date": c[0], "shares": _parse_price(c[5])})
     if not closed:
         return None
     rets = [r["ret"] for r in closed if r["ret"] is not None]
@@ -238,7 +241,91 @@ def close_position(ticker: str, exit_px: float, note: str = "", date_str: str | 
             "bullet": bullet}
 
 
-def main() -> int:
+def _trading_cfg():
+    """실현손익 원장·보유 장부가 있는 곳(트레이딩 엔진과 같은 설정). 시험이 바꿔 끼운다."""
+    from screener.trading.config import load_config
+
+    return load_config()
+
+
+def _entry_cost(rows: list[dict]) -> float | None:
+    """포지션 표의 진입가로 본 평단. 트랜치가 여럿이면 수량 가중 — 하나라도 읽을 수 없으면 None."""
+    if not rows or not all(r.get("entry") for r in rows):
+        return None
+    if len(rows) == 1:
+        return rows[0]["entry"]
+    if not all(r.get("shares") for r in rows):
+        return None
+    return sum(r["entry"] * r["shares"] for r in rows) / sum(r["shares"] for r in rows)
+
+
+def ledger_exit(ticker: str, exit_px: float, res: dict, date_str: str, qty: float | None = None,
+                fee: float | None = None, settle_date: str | None = None, dry_run: bool = False, cfg=None) -> str:
+    """실계좌 청산을 실현손익 원장(realized_ledger.json)에 한 줄 적고, 한 일을 한 문장으로 돌려준다.
+
+    페이퍼 행만 닫았으면 아무것도 하지 않는다(""). 수량은 ``qty``(--qty) 또는 보유 장부(holdings.json)의
+    그 종목에서만 가져온다 — 둘 다 없으면 적지 않고 알린다(추측하지 않는다). 원가는 장부의 평단, 장부에 없으면
+    포지션 표의 진입가. 장부에 없는 종목인데 원장에 같은 종목의 하루 안팎 매도가 이미 있으면(엔진이 판 것을
+    다시 적는 경우) 적지 않는다. 쓰기는 엔진과 같은 Store.append_ledger다(같은 잠금, note의 꼬리표로 중복 방지 —
+    실시간 감시가 같은 파일에 동시에 쓸 수 있다). 예외를 내지 않는다: 포지션 표는 이미 고쳐진 뒤다."""
+    real = [r for r in res.get("rows", []) if not r["paper"]]
+    if not real:
+        return ""
+    import hashlib
+
+    head, mkt = "🧾 실현손익 원장", _market_of(ticker)
+    try:
+        from screener.trading.store import Store, canon_key, holding_key, norm_qty, read_json, shares_of, to_number
+
+        store = Store(cfg or _trading_cfg())
+        key = canon_key(f"{mkt}:{ticker}")
+        held = next((h for h in store.read_book().holdings if isinstance(h, dict) and canon_key(holding_key(h)) == key), None)
+        q = qty if qty is not None else shares_of(held) or None
+        if q is None or q <= 0:
+            return (f"⚠️ {head}: 수량을 알 수 없어 적지 않{'습니다' if dry_run else '았습니다'}(보유 장부에 {ticker} {'없음' if held is None else '수량 없음'}). "
+                    + ("--qty <판 수량> 을 붙이면 함께 적습니다." if dry_run else
+                       f"다음부터는 --qty <판 수량> 을 붙이세요. 이번 매도는 {store.cfg.ledger_path.name} 에 직접 넣어야 합니다."))
+        cost, cost_from = to_number((held or {}).get("cost")), "보유 장부 평단"
+        if not cost or cost <= 0:
+            cost, cost_from = _entry_cost(real), "포지션 표 진입가"
+        if not cost:
+            return f"⚠️ {head}: 매수 평단을 알 수 없어 적지 않{'습니다' if dry_run else '았습니다'}(보유 장부에도 포지션 표에도 없음)."
+        day, bought = date.fromisoformat(date_str), _iso_day((held or {}).get("buy_date"))
+        if held is None:        # 장부에서 이미 빠진 종목: 엔진이 팔고 원장까지 적었을 수 있다
+            near = [t for t in read_json(store.cfg.ledger_path, {}).get("trades", []) if isinstance(t, dict)
+                    and canon_key(f"{t.get('market')}:{t.get('ticker')}") == key
+                    and _iso_day(t.get("date")) is not None and abs((_iso_day(t.get("date")) - day).days) <= 1]
+            if near:
+                return (f"⚠️ {head}: {ticker} 의 {near[0].get('date')} 매도 기록이 이미 {len(near)}건 있어 다시 적지 않"
+                        f"{'습니다' if dry_run else '았습니다'}(자동 매도가 적은 기록일 수 있습니다). 다른 매도라면 "
+                        f"{store.cfg.ledger_path.name} 에 직접 넣어야 합니다.")
+        nd, q = 4 if mkt == "US" else 2, norm_qty(q)
+        tag = "#" + hashlib.sha1(f"decide|{key}|{date_str}|{q}|{round(exit_px, nd)}".encode()).hexdigest()[:10]
+        row = {"date": date_str, "ticker": ticker, "name": (held or {}).get("name") or ticker, "market": mkt,
+               "qty": q, "buy": round(cost, nd), "sell": round(exit_px, nd),
+               **({"fee": round(fee, nd)} if fee is not None else {}),
+               **({"settle_date": settle_date} if settle_date else {}),
+               **({"buy_date": bought.isoformat()} if bought and bought <= day else {}),
+               "note": f"수동 청산 기록 {tag}"}
+        what = (f"{ticker} {row['qty']:g}주, 원가 {ps._fmt(mkt, row['buy'])}({cost_from}) → {ps._fmt(mkt, row['sell'])}, "
+                f"체결일 {date_str}" + ("" if mkt != "US" else "(미국 날짜 기준 — 다르면 --date 로 지정)" if dry_run
+                                         else "(미국 날짜 기준 — 다르면 원장 파일에서 고치세요)"))
+        if dry_run:
+            return f"{head}에 적을 줄: {what}  (dry-run — 쓰지 않음)"
+        return f"{head}에 기록: {what}" if store.append_ledger(row, tag) else f"{head}: 같은 기록이 이미 있어 다시 적지 않았습니다."
+    except Exception as e:  # noqa: BLE001 — 원장을 못 적어도 청산 기록은 이미 남았다
+        return f"⚠️ {head}에 적지 못했습니다: {e}"
+
+
+def _iso_day(v) -> date | None:
+    """원장·장부의 날짜 칸(YYYY-MM-DD). 읽을 수 없으면 None."""
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
     cfg = ps._load_portfolio()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ticker", required=True, help="워치리스트의 티커 (예: NVO, 025560)")
@@ -260,17 +347,29 @@ def main() -> int:
                     help="페이퍼 트레이드로 기록(상태 '보유(페이퍼)') — track가 실계좌와 분리 집계. "
                          "추천 파이프라인 첫 8주 페이퍼 우선 원칙용")
     ap.add_argument("--dry-run", action="store_true", help="쓰지 않고 미리보기")
-    args = ap.parse_args()
+    ap.add_argument("--qty", type=float, help="판 수량 (--action 청산, 실계좌: 실현손익 원장에 적는다. 기본: 보유 장부의 수량)")
+    ap.add_argument("--fee", type=float, help="그 매도의 수수료·세금 합계 (--action 청산, 원장에 함께 적는다)")
+    ap.add_argument("--settle-date", help="증권사 결제일 YYYY-MM-DD (--action 청산, 원장에 함께 적는다. 없으면 추정)")
+    args = ap.parse_args(argv)
 
     # ---- 청산: 포지션 표의 보유행 전부 → 청산 (트랜치 포함) ----
     if args.action == "청산":
         if args.exit_px is None:
             print("❌ --exit <청산가> 필요"); return 1
+        if (args.qty is not None and args.qty <= 0) or (args.fee is not None and args.fee < 0):
+            print("❌ --qty 는 0보다 커야 하고 --fee 는 0 이상이어야 합니다"); return 1
+        if args.settle_date and _iso_day(args.settle_date) is None:
+            print("❌ --settle-date 는 YYYY-MM-DD 형식"); return 1
         res = close_position(args.ticker, args.exit_px, args.note, args.date, args.dry_run,
                              src=args.src or "manual", code=args.code)
         if res is None:
             print(f"❌ '{args.ticker}' 보유 포지션을 DECISIONS 포지션표에서 못 찾음 "
                   "(이미 청산됐거나 티커 확인)"); return 1
+        said = ledger_exit(args.ticker, args.exit_px, res, args.date, qty=args.qty, fee=args.fee,
+                           settle_date=_iso_day(args.settle_date).isoformat() if args.settle_date else None,
+                           dry_run=args.dry_run)
+        if said:
+            print(said)
         return 0
 
     # ---- 판정: 매매 아닌 결정(베토/보류/관망/랭크컷/이연)을 트레일러와 함께 ----
