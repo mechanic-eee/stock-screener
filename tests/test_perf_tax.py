@@ -138,6 +138,12 @@ def test_year_picker_shows_another_year():
         write_sample(w.dir, [t for t in TRADES if t["date"] > "2026"])               # 고른 해의 기록이 사라지면 올해로 돌아온다
         box = tab.run().at.selectbox(key=P.YEAR_KEY)
         assert box.value == 2026 and list(box.options) == ["2026년"] and tab.rows == 6
+    nxt = {**TRADES[-1], "ticker": "EXNY", "name": "내년결제", "settle_date": "2027-01-04", "note": "익절 자동 체결 #a000000008"}
+    with desk(TRADES + [nxt]):                          # 내년에 결제되는 줄이 있어도 처음 여는 해는 올해다
+        tab = Tab()
+        box = tab.at.selectbox(key=P.YEAR_KEY)
+        assert box.value == 2026 and list(box.options) == ["2027년", "2026년", "2025년"] and tab.rows == 6 and "내년결제" not in tab.html()
+        assert tab.year(2027).rows == 1 and "내년결제" in tab.html() and "2027년 실현 손익" in tab.html()
 
 
 def test_past_the_exemption_the_tile_is_the_estimated_tax():
