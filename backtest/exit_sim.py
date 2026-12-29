@@ -118,7 +118,7 @@ def simulate(bars: Sequence[R.Bar], atr_entry: float, spec: ExitSpec, *, trail_a
         if pending is not None:                        # 종가 기준 손절: 판정 다음 봉에 전량 매도
             px = bar.open if spec.stop_exec == "open" else bar.close
             out.fills.append(Fill("stop", i, bar.date, px, shares, pending.level, i - 1,
-                                  gap=spec.stop_exec == "open" and bar.open < pending.level, trailed=trailed))
+                                  gap=bool(spec.stop_exec == "open" and bar.open < pending.level), trailed=trailed))
             shares, pending = 0, None
             break
         rules = R.ExitRules(ticker=ticker, market=market, shares=shares, stop=stop, stop_basis=spec.stop_basis,
@@ -131,13 +131,13 @@ def simulate(bars: Sequence[R.Bar], atr_entry: float, spec: ExitSpec, *, trail_a
             if tp_armed and bar.high >= tp:
                 out.both_in_one_bar += 1
             if spec.stop_basis == R.BASIS_TOUCH:
-                gap = bar.open <= stop
+                gap = bool(bar.open <= stop)
                 out.fills.append(Fill("stop", i, bar.date, bar.open if gap else stop, shares, stop, i, gap=gap, trailed=trailed))
                 shares = 0
                 break
             pending = tr
         elif tr is not None:                           # 익절(걸어 둔 지정가)
-            out.fills.append(Fill("tp", i, bar.date, max(tp, bar.open), tr.qty, tp, i, gap=bar.open > tp))
+            out.fills.append(Fill("tp", i, bar.date, max(tp, bar.open), tr.qty, tp, i, gap=bool(bar.open > tp)))
             shares -= tr.qty
             tp_armed, tp_done = False, True
             if shares <= 0:
@@ -145,7 +145,7 @@ def simulate(bars: Sequence[R.Bar], atr_entry: float, spec: ExitSpec, *, trail_a
         if not fired_stop and spec.trail_mult and trail_atr is not None and (tp_done or not spec.trail_after_tp):
             new = R.trailed_stop(stop, bar.close, trail_atr[i], spec.trail_mult)
             if new is not None:
-                stop, trailed = new, True
+                stop, trailed = float(new), True
         out.stop_path.append(stop)
     if shares > 0:
         last = len(bars) - 1
