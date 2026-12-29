@@ -945,6 +945,15 @@ def _clean(o):
     return o
 
 
+def _dump_json(o, depth: int = 5, level: int = 0) -> str:
+    """위쪽 depth 단계까지만 줄을 나누고 그 아래는 한 줄로 쓴다(파일을 작게, 그래도 변형 단위로는 비교할 수 있게)."""
+    if not isinstance(o, dict) or level >= depth or not o:
+        return json.dumps(o, ensure_ascii=False, separators=(", ", ": "))
+    pad = " " * (level + 1)
+    body = ",\n".join(f"{pad}{json.dumps(str(k), ensure_ascii=False)}: {_dump_json(v, depth, level + 1)}" for k, v in o.items())
+    return "{\n" + body + "\n" + " " * level + "}"
+
+
 def summary_json(res: dict) -> dict:
     exps = {}
     keep = ("n_dates", "n_pos", "mean", "mean_net", "median", "p5", "worst", "best", "sd", "win", "held", "out_rate", "tp_rate",
@@ -1024,7 +1033,7 @@ def write_outputs(res: dict, pos: pd.DataFrame, audit: pd.DataFrame, entries: pd
     a = audit.copy()
     a["date"] = pd.to_datetime(a["date"]).dt.date
     a.to_csv(EXP / "exit_rules_audit_dates.csv", index=False, encoding="utf-8", lineterminator="\n")
-    (EXP / "exit_rules_summary.json").write_text(json.dumps(_clean(summary_json(res)), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (EXP / "exit_rules_summary.json").write_text(_dump_json(_clean(summary_json(res))) + "\n", encoding="utf-8")
     write_tables(res, D.CACHE / "tables.md")
     print("판정:", flush=True)
     for e in ("E1", "E2", "E3", "E4"):
