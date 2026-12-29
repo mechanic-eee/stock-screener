@@ -2,6 +2,9 @@
 """exit_fetch_ohlc.py — 출구 규칙 백테스트용 수정 OHLC 캐시를 만든다(진입 후보 종목만).
 
 읽는 곳(전부 읽기 전용): 운영 DB 사본의 prices 표(시가·고가·저가·종가), 12-22 시세 연장분 parquet.
+  DB는 `mode=ro&immutable=1` 로 연다. 이 DB는 WAL 방식이라 `mode=ro` 만으로 열면 SQLite가 같은 폴더에
+  screener.db-shm / screener.db-wal 을 만든다(내용은 안 바뀌지만 운영 폴더에 파일이 생긴다). immutable=1 은 그 파일도
+  만들지 않는다. 대신 다른 프로세스가 DB를 쓰는 중에는 돌리지 않는다(쓰는 중인 내용을 못 볼 수 있다).
 받는 것(네트워크): DB에 없는 KR 종목(상폐 종목)의 OHLC — FinanceDataReader, 종목당 1요청.
 쓰는 곳: exports/exit_ohlc_cache/ohlc_{KR,US}.parquet, meta_{KR,US}.json (git 제외). 그 밖에는 쓰지 않는다.
 
@@ -102,7 +105,7 @@ def main() -> int:
     else:
         print(f"  ⚠️ 연장분 없음: {ext_path}", flush=True)
 
-    con = sqlite3.connect(f"file:{Path(args.db).as_posix()}?mode=ro", uri=True) if Path(args.db).exists() else None
+    con = sqlite3.connect(f"file:{Path(args.db).as_posix()}?mode=ro&immutable=1", uri=True) if Path(args.db).exists() else None
     if con is None:
         print(f"  ⚠️ DB 없음: {args.db}", flush=True)
     frames, meta = [], {}
