@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>개발 연혁</title><link rel="stylesheet" href="style.css">
+<style>
+  .tl { position: relative; padding-left: 34px; }
+  .tl::before { content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+  .ph { position: relative; display: grid; grid-template-columns: 150px 1fr; gap: 16px; background: var(--card); border: 1px solid var(--line);
+        border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  .ph::before { content: attr(data-n); position: absolute; left: -34px; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink);
+        color: #fff; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .ph.k::before { background: var(--green); }
+  .when b { display: block; font-size: 15px; letter-spacing: -0.2px; }
+  .when span { color: var(--mute); font-size: 12.5px; }
+  .what h3 { margin: 0 0 6px; font-size: 16px; letter-spacing: -0.2px; }
+  .what ul { margin: 0; padding-left: 18px; color: var(--mute); font-size: 13px; columns: 2; column-gap: 28px; }
+  .what li { break-inside: avoid; margin-bottom: 2px; }
+  .what li b { color: var(--ink); font-weight: 700; }
+  .was { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: stretch; margin-bottom: 16px; }
+  .was .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--mute); }
+  .was .box b { display: block; color: var(--ink); font-size: 14.5px; margin-bottom: 3px; }
+  .was .mid { display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--faint); }
+</style></head>
+<body><div class="sheet">
+  <h1>개발 연혁 — 폭락주 스크리너에서 주식투자 프로그램까지</h1>
+  <p class="sub">2026-05-23 첫 커밋부터 2026-12-29까지 7개월. 커밋 188건(매일의 자동 기록 포함), PR 8건.</p>
+
+  <div class="was">
+    <div class="box"><b>처음 (2026년 5월)</b>"5년 고가에서 크게 떨어진 종목을 찾아 보조지표로 좁히는" 화면 하나. 종목을 보여 주는 데서 끝났다.</div>
+    <div class="mid">→</div>
+    <div class="box"><b>지금 (2026년 12월)</b>고르기 → 정하기 → 지키기 → 팔기 → 기록하기가 이어진 프로그램. 점수는 과거 자료로 검증했고, 손절은 증권사 서버가 지킨다.</div>
+  </div>
+
+  <div class="tl">
+    <div class="ph" data-n="1">
+      <div class="when"><b>5월 23~25일</b><span>첫 구축 · 사흘</span></div>
+      <div class="what"><h3>폭락주 스크리너를 세우고 클라우드에 올리다</h3><ul>
+        <li>한국+미국 전 종목, <b>5년 고가 대비 하락률</b>로 후보 선정</li>
+        <li>지표를 끼워 넣는 구조와 <b>가중 합성 점수</b></li>
+        <li><b>야간 자동 스캔</b>(GitHub Actions)과 호스팅 앱</li>
+        <li>텔레그램 알림, 뉴스, 밸류·재무 사전 계산, 워치리스트 연결</li>
+      </ul></div>
+    </div>
+    <div class="ph" data-n="2">
+      <div class="when"><b>6월 23~29일</b><span>검증 · 한 주</span></div>
+      <div class="what"><h3>점수가 실제로 맞는지 과거 자료로 따지다</h3><ul>
+        <li>재무 지표 묶음(알트만 Z·피오트로스키 F·매출총이익률), <b>ATR 위험 지표</b></li>
+        <li>관리종목·유동성 하한으로 잡주 제거</li>
+        <li><b>상장폐지 종목까지 넣은 백테스트</b>, 과거 시점 그대로의 재무(DART·EDGAR)</li>
+        <li>결과대로 가중치 조정. 타이밍 신호·내부자 매수는 <b>효과 없음으로 기각</b></li>
+      </ul></div>
+    </div>
+    <div class="ph" data-n="3">
+      <div class="when"><b>7월 11~28일</b><span>화면과 추천</span></div>
+      <div class="what"><h3>화면 2.0, 그리고 "점수 ≠ 추천"</h3><ul>
+        <li>지표 그룹 사이드바, <b>점수 분해</b>, 캔들 차트, 모바일</li>
+        <li>미국 시가·고가·저가 오류와 텔레그램 미발송 수리</li>
+        <li><b>주간 추천 깔때기</b>(시장 국면·결측·부도 이중 확인)와 페이퍼 사이클</li>
+        <li>보유 종목 <b>규율 점검</b>(매일 밤), 공시 감시, 매뉴얼·용어집</li>
+      </ul></div>
+    </div>
+    <div class="ph" data-n="4">
+      <div class="when"><b>8월 5~9일</b><span>운영 안정화</span></div>
+      <div class="what"><h3>알림이 열흘 끊긴 사고에서 배우다</h3><ul>
+        <li>예약 작업이 조용히 죽은 원인 규명과 재등록</li>
+        <li><b>워치독</b>: 점검이 안 돌면 알림</li>
+        <li>재진입 가격·재상정일을 기계가 지켜보는 <b>워치</b></li>
+        <li><b>실현손익 원장</b>(해외 통산, 기본공제 여유)</li>
+      </ul></div>
+    </div>
+    <div class="ph" data-n="5">
+      <div class="when"><b>9월 5~24일</b><span>전체 평가</span></div>
+      <div class="what"><h3>도착 보증·재무 신선도·측정을 메우다</h3><ul>
+        <li>시스템 평가에서 나온 결함 8건 수리(한국 재무 고착, 멈춘 시세 감지)</li>
+        <li><b>계좌 히트</b>(열린 위험 ÷ 총자산)와 신규 매수 차단</li>
+        <li>개인 자료를 <b>비공개 저장소</b>로 분리</li>
+        <li>휴장일 사고 대응, 점검 시각을 <b>밤 9시</b>로 이동</li>
+      </ul></div>
+    </div>
+    <div class="ph k" data-n="6">
+      <div class="when"><b>12월 22~23일</b><span>대규모 고도화 · PR 1~5</span></div>
+      <div class="what"><h3>스크리너에서 주식투자 프로그램으로</h3><ul>
+        <li>월가 지표 51개 검토 → <b>옵션 19개·투자 스타일 7개</b>(지표마다 성적 표시)</li>
+        <li>계수 재최적화 9방식 → 표본 밖에서 전패, <b>현행 유지</b></li>
+        <li><b>보유·출구 / 주문 / 엔진 화면</b>, 끌어서 정하는 손절·익절 차트</li>
+        <li><b>자동 매도 엔진</b>(페이퍼 기본)과 토스증권 연결, 휴대폰 접속</li>
+        <li>한국 재무 오류 수정으로 순위 교체, 스캔 신선도 결함 4건</li>
+        <li>장애 주입 시험: 엔진 결함 36건 이상 수리</li>
+      </ul></div>
+    </div>
+    <div class="ph k" data-n="7">
+      <div class="when"><b>12월 25~29일</b><span>실전 연결 · PR 6~8</span></div>
+      <div class="what"><h3>실계좌에 연결하고 1주로 시험하다</h3><ul>
+        <li>토스 잔고로 장부 맞추기, 현금을 증권사에서 직접 읽기</li>
+        <li><b>실전 1주 시험</b>: 조건주문 등록 → 발동 → 체결 → 장부 반영</li>
+        <li>다른 서비스·오픈소스와 비교해 빈틈 6가지 정리</li>
+        <li>체결 기록 정확도(수수료·세금), 서버 손절이 조용할 때 알림, 바깥 감시</li>
+      </ul></div>
+    </div>
+  </div>
+</div></body></html>

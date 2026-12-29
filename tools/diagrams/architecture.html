@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>전체 구성</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="sheet">
+  <h1>전체 구성 — 무엇이 어디서 도는가</h1>
+  <p class="sub">밤마다 클라우드가 종목을 고르고, 이 PC가 보유 종목을 지키고, 증권사 서버가 PC가 꺼진 동안의 손절을 맡는다. (2026-12-29 기준)</p>
+
+  <div class="band">
+    <h2>① 바깥에서 받는 것 <small>전부 공개 자료이거나 본인 계좌</small></h2>
+    <div class="chips">
+      <div class="chip"><b>한국 시세·종목 목록</b><span>FinanceDataReader</span></div>
+      <div class="chip"><b>미국 시세</b><span>Yahoo(yfinance)</span></div>
+      <div class="chip"><b>미국 종목 목록</b><span>NASDAQ Trader</span></div>
+      <div class="chip"><b>한국 재무·공시</b><span>DART</span></div>
+      <div class="chip"><b>미국 재무·공시</b><span>SEC EDGAR</span></div>
+      <div class="chip"><b>뉴스</b><span>네이버 · NewsAPI</span></div>
+      <div class="chip"><b>증권사</b><span>토스증권 Open API (잔고·주문·조건주문)</span></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="col cloud">
+      <h2>② 클라우드 <small>GitHub · 매일 밤 자동 · PC가 꺼져 있어도 돈다</small></h2>
+      <div class="step"><div class="num">1</div><div><b>야간 스캔</b><span>GitHub Actions · 평일 한국 시각 아침 7시(미국 장 마감 뒤)</span></div></div>
+      <div class="arrow">↓</div>
+      <div class="step"><div class="num">2</div><div><b>점수 엔진</b><span>종목 거르기(유형·유동성·관리종목) → 5년 고가 대비 −50% 이하 → 지표 점수 → 순위</span></div></div>
+      <div class="arrow">↓</div>
+      <div class="step"><div class="num">3</div><div><b>스냅샷 저장</b><span>data 브랜치: 후보·지수·밸류·재무 묶음과 건강 상태(신선도·채움 비율)</span></div></div>
+      <div class="arrow">↓</div>
+      <div class="split">
+        <div class="step"><div class="num">4</div><div><b>텔레그램 아침 알림</b><span>새로 뜬 상위 종목, 시장 국면, 데이터 상태</span></div></div>
+        <div class="step"><div class="num">5</div><div><b>호스팅 앱</b><span>Streamlit Cloud · 비밀번호 · 스크리너만</span></div></div>
+      </div>
+      <div class="mini"><b>검증 도구(필요할 때)</b>과거 시점 그대로의 가격·재무로 점수를 다시 매겨 보는 백테스트 42종. 지표를 넣고 빼는 근거가 여기서 나온다.</div>
+    </div>
+
+    <div class="col pc">
+      <h2>③ 이 PC <small>바탕화면 앱 · 밤 9시 예약 점검</small></h2>
+      <div class="pages">
+        <div class="page"><b>스크리너</b>순위·점수 분해</div>
+        <div class="page"><b>보유·출구</b>손절·익절 정하기</div>
+        <div class="page"><b>주문</b>수량 계산·확인</div>
+        <div class="page"><b>엔진·연결</b>모드·정지·점검</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="step"><div class="num">6</div><div><b>매도 엔진</b><span>규칙 판정 · 안전장치 · 주문 저널(한 번만 보냄) · 장부 반영</span></div></div>
+      <div class="arrow">↓</div>
+      <div class="split">
+        <div class="step"><div class="num">7</div><div><b>페이퍼</b><span>기본값. 가상 체결, 실제 주문 없음</span></div></div>
+        <div class="step"><div class="num">8</div><div><b>토스증권(실전)</b><span>서버 조건주문 · 잔고 · 체결 조회</span></div></div>
+      </div>
+      <div class="mini"><b>밤 9시 예약 작업 (평일)</b>보유 점검(review) → 매도 엔진 점검(trader) → 추적(track) → 위험 감시(monitor) → 끝났다는 신호. 23:30에 워치독이 "오늘 돌았나"를 다시 본다.</div>
+      <div class="mini"><b>주간 도구</b>추천 깔때기(recommend) · 결정과 수량 계산(decide, position_size) · 워치리스트 · 실현손익 원장(ledger)</div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-bottom:0">
+    <div class="band" style="margin-bottom:0">
+      <h2>④ 기록이 남는 곳</h2>
+      <div class="chips">
+        <div class="chip"><b>공개 저장소</b><span>코드 · 문서 · 스냅샷(data 브랜치)</span></div>
+        <div class="chip"><b>비공개 저장소</b><span>보유 장부 · 주문 저널 · 실현손익 원장 · 결정 기록</span></div>
+        <div class="chip"><b>이 PC</b><span>시세 캐시(SQLite) · 증권사 토큰 · .env(키)</span></div>
+      </div>
+    </div>
+    <div class="band" style="margin-bottom:0">
+      <h2>⑤ 알림과 감시</h2>
+      <div class="chips">
+        <div class="chip"><b>텔레그램</b><span>아침 스캔 · 밤 점검 · 체결</span></div>
+        <div class="chip"><b>바깥 감시(선택)</b><span>healthchecks.io · 점검이 안 돌면 알림</span></div>
+        <div class="chip"><b>휴대폰</b><span>Tailscale + 비밀번호</span></div>
+      </div>
+    </div>
+  </div>
+</div></body></html>
