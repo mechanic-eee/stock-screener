@@ -817,5 +817,20 @@ def test_no_secrets_in_files():
             os.environ.pop(k, None)
 
 
+def test_ledger_row_carries_the_buy_date_when_it_reads_as_a_date():
+    """세금 계산이 매수 때 환율을 찾을 수 있게 장부의 매수일을 원장에 옮긴다. 날짜로 읽히지 않는 메모는 옮기지 않는다."""
+    for written, want in (("2026-10-13", "2026-10-13"), ("2026-10-13 2차 매수", "2026-10-13"), ("10월 중순", None), (None, None)):
+        w = armed(h={"buy_date": written} if written else None)
+        breach(w)
+        w.daily()
+        w.clock.now = utc(2026, 12, 23, 14, 31)
+        w.broker.fill("F1", price=38.5)
+        w.next_day(D24)
+        w.add_bar(D23, 38.5, 39, 38, 38.2)
+        w.daily()
+        t, = w.ledger()
+        assert t.get("buy_date") == want and (want is not None) == ("buy_date" in t), (written, t)
+
+
 if __name__ == "__main__":
     run(globals(), "엔진 시나리오")

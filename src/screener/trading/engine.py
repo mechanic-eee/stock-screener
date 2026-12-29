@@ -78,6 +78,14 @@ def _paid(o: OrderRecord) -> dict:
     return out
 
 
+def _bought(h: Optional[dict]) -> dict:
+    """장부 항목의 매수일(YYYY-MM-DD)이 날짜로 읽히면 원장에 함께 적는다 — 세금 계산이 매수 때 환율을 찾는 데 쓴다. 여러 번 나눠 샀으면 첫 매수일이다."""
+    try:
+        return {"buy_date": date.fromisoformat(str((h or {}).get("buy_date"))[:10]).isoformat()}
+    except ValueError:
+        return {}
+
+
 def _err(e: BaseException) -> str:
     return str(redact(str(e))) or e.__class__.__name__
 
@@ -559,7 +567,8 @@ class Engine:
                         "qty": delta, "price": price, "side": o.side, "cost": to_number((h or {}).get("cost")),
                         "name": (h or {}).get("name") or o.meta.get("name") or "",
                         "upto_qty": o.filled_qty, "upto_notional": o.applied_notional + (price or 0.0) * delta,
-                        "trade_date": min(o.session or o.fill_date or today, today), **_paid(o)}
+                        "trade_date": min(o.session or o.fill_date or today, today), **_paid(o),
+                        **(_bought(h) if o.side == B.SIDE_SELL else {})}
                 self.journal.append("book_begin", o.key, **pend)
                 apply = True
             if apply and h is not None:
@@ -572,7 +581,7 @@ class Engine:
                 st["gone"][key] = gone
         extra = {}
         if o.side == B.SIDE_SELL and not pend.get("price"):     # 체결가를 아직 모른다 → 0원으로 적지 않고 미룬다
-            extra = {"price_due": {k: pend.get(k) for k in ("qty", "cost", "name", "trade_date")}}
+            extra = {"price_due": {**{k: pend.get(k) for k in ("qty", "cost", "name", "trade_date")}, **_bought(pend)}}
             self._emit(f"ℹ️ {self._name(key, {'name': pend.get('name')})} {pend['qty']}주 매도의 체결가를 증권사가 아직 주지 않아 "
                        "실현손익 원장에는 가격이 확인되면 적습니다", key, dedup=f"price:{o.key}")
         else:
@@ -589,7 +598,7 @@ class Engine:
         self.store.append_ledger({
             "date": row["trade_date"], "ticker": o.ticker, "name": row.get("name") or o.ticker,
             "market": o.market, "qty": int(row["qty"]), "buy": row.get("cost"),
-            "sell": round(float(row["price"]), nd), **paid, **({"settle_date": row["settle_date"]} if row.get("settle_date") else {}),
+            "sell": round(float(row["price"]), nd), **paid, **({"settle_date": row["settle_date"]} if row.get("settle_date") else {}), **_bought(row),
             "note": f"{KIND_KO.get(o.rule_kind or o.kind, '')} {'자동' if o.auto else '주문'} 체결 {tag}"}, tag)
 
     def _late_price(self, o: OrderRecord, avg: Optional[float] = None) -> None:

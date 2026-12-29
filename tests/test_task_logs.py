@@ -60,6 +60,20 @@ def test_daily_run_tells_the_outside_monitor_after_the_last_step():
     assert new.find("monitor 단계 실행") < new.find("healthcheck fail")     # 실패해도 남은 단계는 돌고, 신호는 맨 끝에 간다
 
 
+def test_daily_run_sends_the_tax_notice_without_making_it_a_step():
+    """12월 세금 알림(ledger.py --notify)은 텔레그램을 켠 실행에서만, 모든 단계 뒤·바깥 신호 앞에 돈다. 실패해도 그날 실행은 성공이다."""
+    steps = ("healthcheck", "review", "trader", "track", "monitor", "ledger")
+    echo = "import sys; print('healthcheck', *sys.argv[1:])"
+    led = "import sys; print('ledger', *sys.argv[1:]); sys.exit(3)"
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, "-Telegram", steps=steps, bodies={"healthcheck": echo, "ledger": led})
+    at = [new.find(m) for m in ("monitor 단계 실행", "ledger --notify", "healthcheck ok --note review=0 trader=0 track=0 monitor=0")]
+    assert code == 0 and -1 not in at and at == sorted(at), (code, at, new)
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps, bodies={"healthcheck": echo, "ledger": led})
+    assert code == 0 and "ledger --notify" not in new, (code, new)          # 텔레그램 없이 돌리면 알림도 없다
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, "-Telegram", steps=steps[:-1], bodies={"healthcheck": echo})
+    assert code == 0 and "healthcheck ok" in new, (code, new)               # ledger.py가 없는 옛 폴더에서도 그대로 돈다
+
+
 def test_brief_is_logged_when_the_log_is_full():
     code, new = _go("brief.ps1", "brief-log.txt", 200 * 1024, 500, "-Kind", "x", steps=("brief",))
     assert code == 0 and "brief 단계 실행" in new, new

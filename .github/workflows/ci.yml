@@ -82,6 +82,18 @@ jobs:
           PYTHONUTF8: "1"
         run: python tests/test_trading_pages.py
 
+      - name: Performance page (equity curve, tax ledger, exit-rule results; synthetic data, no network)
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests/test_tax.py
+          python tests/test_equity.py
+          python tests/test_exit_sim.py
+          python tests/test_perf_tax.py
+          python tests/test_perf_equity.py
+          python tests/test_perf_exits.py
+          python tests/test_perf_page.py
+
       - name: Phone access (password gate; launcher and Tailscale script are Windows-only)
         env:
           PYTHONUTF8: "1"

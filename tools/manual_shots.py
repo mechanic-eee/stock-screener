@@ -1,11 +1,12 @@
 """화면 매뉴얼(docs/화면-매뉴얼.md)과 연혁·구성 문서의 그림을 다시 만든다 → docs/img/manual/*.png, docs/img/history/*.png
 
     python tools/manual_shots.py                # 전부
-    python tools/manual_shots.py desk live      # 묶음만: screener | desk | confirm | live | mobile | diagrams
+    python tools/manual_shots.py desk live      # 묶음만: screener | desk | perf | confirm | live | mobile | diagrams
 
 실계좌와 무관하다.
 - 보유·출구 / 주문 / 엔진 화면: tests/_desk_world.py의 **지어낸 장부**와 가짜 증권사(페이퍼, 또는 실전 모양의 가짜)로 띄운다.
   종목·수량·금액은 전부 예시다. 주문은 어디에도 나가지 않는다.
+- 성과 화면: 자산 기록·입출금·지수·매도 원장도 지어낸 값이다(tests/_perf_samples_*.py). 출구 규칙 시험만 저장소의 실제 백테스트 결과다.
 - 스크리너 화면: 공개된 야간 스캔 스냅샷(data 브랜치)을 읽는다. 누구나 받을 수 있는 시장 데이터다.
 시험(tests/test_trading_pages.py)이 쓰는 서버 띄우기·브라우저 도우미를 그대로 쓴다. playwright와 chromium이 있어야 한다.
 """
@@ -171,6 +172,33 @@ def desk(browser, folder: Path) -> None:
         snap(t, "25-engine-stopped.png", lambda: box(t, ".st-key-desk_band", ".dk-kill", pad=14))
 
 
+def perf(browser, folder: Path) -> None:
+    """성과: 자산 곡선 · 세금 원장 · 출구 규칙 시험."""
+    T.W.showcase(folder)
+    with T._serve(folder, DESK_TEST_PERF="1", **QUIET) as url:
+        t = T.Tab(browser, url, W_DESK, 960, color_scheme="light")
+        t.open("performance")
+        tall(t, 2600)
+        main = t.p.locator("[data-testid=stMainBlockContainer]").bounding_box()
+        mx = (main["x"] + 20, main["x"] + main["width"] - 20)
+        text = lambda s, **k: t.p.get_by_text(s, **k).first                                   # noqa: E731
+        head = lambda s: t.p.get_by_role("heading", name=re.compile(s)).first                 # noqa: E731
+        band, views = t.p.locator(".st-key-desk_band").first, t.p.locator(".st-key-desk-perf-view").first
+
+        def view(name: str) -> None:
+            views.get_by_text(name, exact=True).click()
+            t.idle(1800)
+            t.top()
+
+        snap(t, "50-perf-equity.png", lambda: between(t, band, text("표로 보기"), mx, 14))
+        snap(t, "51-perf-flows.png", lambda: between(t, head("입출금 기록"), t.button("기록").last, mx, 16))
+        view("세금 원장")
+        snap(t, "52-perf-tax.png", lambda: between(t, views, text("결제일 기준입니다"), mx, 14))
+        snap(t, "53-perf-tax-rows.png", lambda: between(t, head("^매도 "), text("참고용입니다"), mx, 14))
+        view("출구 규칙 시험")
+        snap(t, "54-perf-exits.png", lambda: between(t, views, t.p.locator(".dk-exits").first, mx, 14))
+
+
 def confirm(browser, folder: Path) -> None:
     """자동 매도를 켤 때의 확인 창(페이퍼)."""
     T.W.write_data(folder)
@@ -251,7 +279,7 @@ def diagrams(browser, folder: Path) -> None:
         print("  저장", f"history/{src.stem}.png")
 
 
-PARTS = {"screener": screener, "desk": desk, "confirm": confirm, "live": live, "mobile": mobile, "diagrams": diagrams}
+PARTS = {"screener": screener, "desk": desk, "perf": perf, "confirm": confirm, "live": live, "mobile": mobile, "diagrams": diagrams}
 
 
 def main(argv: list[str]) -> int:

@@ -40,7 +40,7 @@ $fail = 0
 # Only the scripts THIS file launches (review/track/monitor/trader daily), by full path:
 # the old "*stock-screener*scripts*" pattern matched the venv path itself, so it also
 # killed the live watcher (trader.py watch) and the Streamlit app.
-$stepPattern = [regex]::Escape($PSScriptRoot) + '\\((review|track|monitor)\.py|trader\.py"?\s+daily)\b'
+$stepPattern = [regex]::Escape($PSScriptRoot) + '\\((review|track|monitor|ledger)\.py|trader\.py"?\s+daily)\b'
 $mine = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -and ($_.CommandLine -replace '/', '\') -match $stepPattern }
 foreach ($o in $mine) {
@@ -92,6 +92,14 @@ if ($Telegram) { $mon += "--telegram"; $mon += "--no-heartbeat" }
 & $py $mon 2>&1 | Out-Host
 $codes["monitor"] = $LASTEXITCODE
 if ($LASTEXITCODE -ne 0) { $fail = 1 }
+
+# Year-end tax notice (December only, at most once a day; ledger.py decides and always exits 0).
+# Not a step of the job: it is kept out of $codes/$fail so a failed notice never marks the run as failed.
+$led = Join-Path $PSScriptRoot "ledger.py"
+if ($Telegram -and (Test-Path $led)) {
+    Write-Host "`n=== TAX NOTICE (December: exemption left, year-end cut-off) ===" -ForegroundColor Cyan
+    try { & $py $led --notify 2>&1 | Out-Host } catch { Write-Host "tax notice: skipped - $_" }
+}
 
 # Every step has returned: tell the outside monitor how it went (step names and exit codes only).
 if (Test-Path $hc) {
