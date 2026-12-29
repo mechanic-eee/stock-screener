@@ -367,6 +367,32 @@ def portfolio(price_timeout: Optional[float] = None) -> dict:
                        "open_risk_usd": risk, "account_usd": total, "heat_cap_pct": cap}}
 
 
+@_safe()
+def record_equity() -> dict:
+    """오늘(한국 날짜)의 계좌 평가액을 자산 곡선 기록에 한 줄 적는다. 같은 날 다시 부르면 그 줄을 바꿔 쓴다.
+
+    합계가 온전하지 않은 날(가격 없는 종목, 증권사에서 읽지 못한 현금, 조회되지 않은 환율)도 적되 ``row["incomplete"]``에
+    이유를 남긴다 — 수익률 계산은 그런 날을 건너뛴다. 다만 오늘 이미 온전한 기록이 있으면 온전하지 않은 값으로 바꾸지 않는다
+    (``written`` False, ``row``는 남아 있는 기록). 호출한 쪽으로 예외를 던지지 않는다(21시 점검 끝에 불린다)."""
+    from screener import equity
+
+    pf = portfolio()
+    if not pf.get("ok"):
+        return {"ok": False, "errors": list(pf.get("errors") or ["계좌를 읽을 수 없습니다"])}
+    eng, why = make_engine(), []
+    if eng.cfg.applies_fills_to_book and (eng.broker is None or eng.config_errors):
+        why.append("증권사에 연결되지 않아 현금을 확인하지 못함")      # 이때 portfolio()는 경고 없이 적어 둔 값을 쓴다
+    fixed = _finite(eng.store.read_book().data.get("usdkrw")) or DEFAULT_FX
+    if (isinstance(deps.bars, PriceInfraBars) and pf["fx"] == (fixed if fixed > 0 else DEFAULT_FX)      # _fx가 조회에 실패하면 돌려주는 바로 그 값
+            and equity.rate_looks_fixed(eng.cfg.equity_path, pf["fx"])):
+        why.append("환율을 읽지 못해 장부에 적힌 값을 씀")
+    row = equity.snapshot_row(pf, mh.local_date("KR", datetime.fromisoformat(pf["as_of"])), eng.cfg.mode, why)
+    stored, written = equity.record_row(eng.cfg.equity_path, row, lock_timeout=eng.cfg.lock_timeout_sec)
+    warn = list(row["incomplete"]) if written else [
+        "오늘은 이미 온전한 기록이 있어, 합계가 온전하지 않은 이번 값으로 바꾸지 않았습니다(" + "; ".join(row["incomplete"]) + ")"]
+    return {"ok": True, "errors": [], "warnings": warn, "row": stored, "written": written, "path": str(eng.cfg.equity_path)}
+
+
 @_safe(default=pd.DataFrame)
 def price_history(market: str, ticker: str, years: int = 2) -> pd.DataFrame:
     """차트용 **원주가** 일봉(손절·익절선과 같은 단위)."""
