@@ -20,6 +20,8 @@ exports/dart_cache/
 data/portfolio.json
 data/holdings.json
 data/realized_ledger.json
+data/fx_rates.json
+data/tax_notice_state.json
 data/account_state.json
 data/brief/
 

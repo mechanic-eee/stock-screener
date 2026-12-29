@@ -318,7 +318,8 @@ def test_ledger_summary() -> None:
     trades = [
         {"date": "2026-07-21", "ticker": "A", "market": "US", "qty": 10, "buy": 10.0, "sell": 15.0},   # +50
         {"date": "2026-08-01", "ticker": "B", "market": "US", "qty": 10, "buy": 20.0, "sell": 15.0},   # -50
-        {"date": "2025-12-31", "ticker": "C", "market": "US", "qty": 100, "buy": 1.0, "sell": 9.0},    # 작년 — 제외
+        # 작년 — 제외. 귀속은 결제일 기준이라 12/31 체결은 올해로 넘어온다(tests/test_tax.py) → 연말에서 먼 날짜로 둔다
+        {"date": "2025-12-01", "ticker": "C", "market": "US", "qty": 100, "buy": 1.0, "sell": 9.0},
         {"date": "2026-08-05", "ticker": "440110", "market": "KR", "qty": 10, "buy": 1000, "sell": 2000},  # KR +1만원
     ]
     s = ledger._summary(trades, fx=1000.0, year=2026)
