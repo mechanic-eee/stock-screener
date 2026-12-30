@@ -212,6 +212,52 @@ def sync(patient: bool = False) -> dict:
     return r
 
 
+RECHECK_SEC = 120.0         # 열어 둔 화면을 다시 그릴 때 증권사에 주문 상태를 다시 묻는 간격(다른 화면에서 넘어오면 바로 묻는다)
+RECHECK_RETRY_SEC = 15.0    # 다른 점검이 도는 중이라 묻지 못했을 때 다시 해 보는 간격
+RECHECK_SHOW = 4            # 방금 확인한 내용으로 보여 줄 줄 수
+
+
+def recheck(url_path: str) -> None:
+    """화면을 열 때, 그리고 열어 둔 화면을 RECHECK_SEC 뒤에 다시 그릴 때 걸려 있는 주문의 상태를 증권사에 다시 묻는다.
+
+    증권사 앱에서 멈추거나 바꾼 보호주문과 그 사이의 체결이 21시 점검을 기다리지 않고 보인다. 주문·취소는 하지 않는다.
+    확인 창이 떠 있는 동안에는 묻지 않는다(읽고 있는 내용이 그 아래에서 바뀌지 않게). 결과는 show_recheck가 그린다.
+    가만히 열어 둔 화면은 스스로 다시 묻지 않는다 — 띠의 주기적 새로고침은 이 함수까지 오지 않는다."""
+    last = ss.get("desk.asked") or {}
+    age = (now() - last["at"]).total_seconds() if last else -1.0
+    if (last.get("page") == url_path and 0 <= age < (RECHECK_RETRY_SEC if last.get("busy") else RECHECK_SEC)) or "desk.dlg" in ss:
+        return
+    r = _patiently(service.recheck_orders)
+    # 20초 안에 다시 열면 service가 묻지 않는다. 이 세션이 바로 그 확인에서 본 것만 이어서 보여 준다(다른 탭이 물은 것은 여기에 없다)
+    same = bool(r.get("ok")) and r.get("why") == "recent" and r.get("at") == last.get("asked")
+    ss["desk.asked"] = {"page": url_path, "at": now(), "asked": r.get("at"), "busy": r.get("why") == "busy",
+                        "events": list((last if same else r).get("events") or []), "files": last.get("files") if same else None,
+                        "unsynced": list(r.get("unsynced") or []), "errors": [] if r.get("ok") else list(r.get("errors") or [])}
+
+
+def show_recheck(names: Optional[dict] = None) -> None:
+    """recheck가 찾은 것: 새로 알게 된 일(체결·앱에서 바뀐 보호주문)과, 증권사가 답하지 않은 종목.
+
+    새로 알게 된 일은 그 뒤 장부·상태·주문 기록이 바뀌면(저장, 다시 걸기, 점검) 더 보여 주지 않는다 — 이미 처리한 일을
+    '방금 확인'이라고 계속 말하지 않게. 지금의 상태는 아래의 다른 경고들이 말한다."""
+    r = ss.get("desk.asked") or {}
+    names, events = names or {}, list(r.get("events") or [])
+    if events:
+        cur = _files()
+        if r.get("files") not in (None, cur):
+            events = []
+        if r.get("files") != cur or not events:
+            ss["desk.asked"] = {**r, "events": events, "files": cur if events else None}
+    for e in events[:RECHECK_SHOW]:
+        (st.warning if e.get("level") in ("error", "trigger") else st.info)(md(f"**증권사에서 방금 확인({stamp(r.get('asked'))})** · {e['text']}"))
+    if len(events) > RECHECK_SHOW:
+        st.caption(f"방금 확인한 내용이 {len(events) - RECHECK_SHOW}건 더 있습니다. 다음 점검의 텔레그램 알림에 모두 들어갑니다.")
+    if r.get("errors") or r.get("unsynced"):
+        who = ", ".join(names.get(k) or k.split(":", 1)[-1] for k in r.get("unsynced") or [])
+        st.warning(md("**증권사에서 주문 상태를 확인하지 못했습니다.** 아래의 보호주문·주문 상태는 마지막으로 확인한 내용입니다"
+                      + (f"({who})" if who else "") + (": " + "; ".join(r["errors"]) if r.get("errors") else ".")))
+
+
 def refresh() -> None:
     """[시세 새로고침]"""
     service.refresh_prices()

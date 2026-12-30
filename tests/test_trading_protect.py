@@ -540,6 +540,141 @@ def test_app_pause_and_reprice_are_told():
         assert view(w)["status"] == "watching"
 
 
+def test_app_pause_and_reprice_are_told_again_each_day():
+    """앱에서 멈추거나 바꾼 보호주문: 바뀐 날 한 번, 그대로 두면 날마다 한 번, 원래대로 돌아오면 그친다.
+
+    예전에는 바뀐 날 한 번뿐이었다 — 앱에서 멈춰 둔 채 잊으면 손절이 없는 상태가 아무 말 없이 이어졌다."""
+    from dataclasses import replace
+    for change, first, again, detail in (({"paused": True}, "일시중지됐습니다", "일시중지된 채입니다", ""),
+                                         ({"stop_trigger": 38.0}, "앱에서 바뀌었습니다", "아직 증권사 앱에서 바꾼 값으로", "손절가 $39.50 → $38.00")):
+        with world(rules=STOP) as w:
+            real, patch = w.broker.get_order, dict(change)
+            w.broker.get_order = lambda oid: replace(real(oid), **patch)
+            said = lambda word: sum(m.count(word) for m in w.msgs)                 # noqa: E731
+            w.daily()
+            w.daily()
+            assert (said(first), said(again)) == (1, 0), w.msgs                    # 바뀐 날: 처음 알림만
+            for n, d in ((2, D22), (3, D23)):                                      # 그대로 둔 채 날이 바뀐다
+                w.msgs.clear()
+                bar(w, d, 45, 45.5, 44.5, 45)
+                w.daily()
+                w.daily()                                                          # 같은 날 다시 돌려도 한 번
+                assert (said(first), said(again), said(f"{n}일째")) == (0, 1, 1), w.msgs
+                assert not detail or said(detail) == 1, w.msgs
+            assert view(w)["status"] == "error" and not w.broker.cancels and len(w.broker.protects_sent) == 1      # 알리기만 한다
+            patch.clear()                                                          # 앱에서 원래대로 되돌렸다
+            w.msgs.clear()
+            bar(w, D24, 45, 45.5, 44.5, 45)
+            w.daily()
+            assert (said("다시 이 화면의 내용대로"), said(again)) == (1, 0) and view(w)["status"] == "watching"
+            patch.update(change)                                                   # 같은 날 또 바꾸면 새 사건이다: 처음 알림, 1일째부터
+            w.msgs.clear()
+            w.daily()
+            w.daily()
+            assert (said(first), said(again)) == (1, 0), w.msgs
+            w.msgs.clear()
+            w.next_day(date(2026, 12, 26))                                         # 휴장일(새 봉 없음)에도 날은 센다
+            w.daily()
+            assert (said(again), said("2일째")) == (1, 1), w.msgs
+
+
+def test_opening_a_screen_asks_the_broker_and_never_orders():
+    """화면을 열 때의 확인(recheck_orders): 앱에서 멈춘 보호주문과 그 사이의 체결이 21시 점검 없이도 보인다. 묻기만 한다."""
+    from dataclasses import replace
+    with world() as w:                                                             # 걸린 주문이 없으면 증권사에 묻지 않는다
+        w.broker.get_order = lambda oid: 1 / 0
+        r = S.recheck_orders()
+        assert r["ok"] and not r["checked"] and r["why"] == "none"
+    with world(rules=STOP) as w:
+        real, patch, asked = w.broker.get_order, {}, []
+        w.broker.get_order = lambda oid: asked.append(oid) or replace(real(oid), **patch)
+        r = S.recheck_orders()
+        assert r["ok"] and r["checked"] and asked == ["F1"] and not r["events"] and view(w)["status"] == "watching"
+        assert S.recheck_orders()["why"] == "recent" and asked == ["F1"]           # 방금 물었다 → 다시 묻지 않는다
+        patch["paused"] = True                                                     # 그 사이 앱에서 멈췄다
+        w.clock.sleep(S.RECHECK_GAP_SEC)
+        r = S.recheck_orders()
+        assert r["checked"] and ["일시중지됐습니다" in e["text"] for e in r["events"]] == [True], r
+        assert view(w)["status"] == "error" and "일시중지" in view(w)["detail"]
+        assert len(w.broker.sent) == 1 and not w.broker.cancels and not w.msgs     # 주문·취소·텔레그램 없음
+        w.daily()                                                                  # 알림은 대기열에 있다가 다음 점검이 보낸다(한 번)
+        assert sum("일시중지됐습니다" in m for m in w.msgs) == 1 and not any("일시중지된 채" in m for m in w.msgs)
+    with world(rules=STOP) as w:                                                   # 서버 손절이 발동해 다 팔렸다 → 장부·원장·규칙에 반영
+        w.broker.fire("F1", "stop", price=39.0)
+        r = S.recheck_orders()
+        assert r["checked"] and any("체결 40주" in e["text"] for e in r["events"]), r
+        assert w.book() is None and [(t["qty"], t["sell"]) for t in w.ledger()] == [(40, 39.0)] and w.rule()["status"] == "done"
+        assert len(w.broker.sent) == 1 and not w.broker.cancels
+        w.clock.sleep(S.RECHECK_GAP_SEC)
+        assert S.recheck_orders()["why"] == "none" and len(w.ledger()) == 1        # 다시 열어도 한 번만 반영된다
+    with world(rules=STOP) as w:                                                   # 앱에서 취소했다 → 규칙이 멈춘 것을 보여 줄 뿐, 다시 걸지 않는다
+        w.broker.orders["F1"]["status"] = B.ST_CANCELLED
+        r = S.recheck_orders()
+        assert r["checked"] and w.rule()["status"] == "suspended" and view(w)["status"] == "none"
+        assert len(w.broker.sent) == 1 and not w.broker.cancels
+    with world(rules=STOP) as w:                                                   # 증권사가 답하지 않는다 → 그렇게 말한다(화면은 마지막 상태)
+        def down(oid):
+            raise B.BrokerError("연결 끊김")
+        w.broker.get_order = down
+        r = S.recheck_orders()
+        assert r["ok"] and r["checked"] and r["unsynced"] == ["US:U"] and view(w)["status"] == "watching"
+    with world(rules=STOP) as w:                                                   # 증권사에 연결되지 않았다
+        S.deps.broker = lambda cfg: (_ for _ in ()).throw(B.BrokerError("키 없음"))
+        assert S.recheck_orders()["why"] == "offline"
+    with world(rules=STOP) as w:                                                   # 증권사가 한 번 '모른다'고 답했다가 다음에는 제대로 답한다
+        real, patch = w.broker.get_order, {"status": B.ST_UNKNOWN, "message": "점검 중"}
+        w.broker.get_order = lambda oid: replace(real(oid), **patch)
+        r = S.recheck_orders()
+        assert r["checked"] and r["unsynced"] == ["US:U"] and view(w)["status"] == "error" and "확인할 수 없습니다" in view(w)["detail"]
+        patch.clear()
+        w.clock.sleep(S.RECHECK_GAP_SEC)
+        assert S.recheck_orders()["checked"] and view(w)["status"] == "watching", view(w)      # 화면에 옛 오류가 남지 않는다
+        assert len(w.broker.sent) == 1 and not w.broker.cancels
+
+
+def test_recheck_cannot_place_or_cancel_and_steps_aside():
+    """확인에 쓰는 브로커는 조회만 통과시킨다. 엔진의 어느 경로가 부르더라도 주문·취소는 나가지 않는다. 다른 점검이 돌면 건너뛴다."""
+    import threading
+
+    from screener.trading.engine import ReadOnlyBroker
+    from screener.trading.store import file_lock
+    with world(rules=STOP) as w:
+        ro = ReadOnlyBroker(w.broker)
+        assert ro.get_order("F1").order_id == "F1" and ro.capabilities() is w.broker.caps and ro.name == "fake"
+        for call in (lambda: ro.place_order(None), lambda: ro.place_protect(None), lambda: ro.cancel_order("F1")):
+            raises(B.BrokerError, call)
+        assert not hasattr(ro, "fire") and not hasattr(ro, "process") and not w.broker.cancels and len(w.broker.sent) == 1
+        eng, seen = w.eng(), []
+        real = eng.broker
+        eng._reconcile = lambda *a, **k: seen.append(type(eng.broker).__name__)
+        assert eng.recheck()["checked"] and seen == ["ReadOnlyBroker"] and eng.broker is real
+
+        def boom(*a, **k):
+            raise RuntimeError("x")
+        eng._reconcile = boom
+        raises(RuntimeError, eng.recheck)
+        assert eng.broker is real                                                  # 예외로 끝나도 원래 브로커로 돌아온다
+        held, done = threading.Event(), threading.Event()
+
+        def other():                                                               # 다른 점검이 엔진 잠금을 쥐고 있다
+            with file_lock(w.cfg.engine_lock_path, 1.0):
+                held.set()
+                done.wait(10)
+        t = threading.Thread(target=other)
+        t.start()
+        try:
+            assert held.wait(5)
+            assert w.eng().recheck(wait=0.05) == {"checked": False, "busy": True, "events": [], "unsynced": []}
+        finally:
+            done.set()
+            t.join()
+    with world("paper", rules=STOP) as w:                                          # 페이퍼 브로커의 '상태를 바꾸는' 메서드도 보이지 않는다
+        ro = ReadOnlyBroker(w.broker)
+        assert all(hasattr(w.broker, x) and not hasattr(ro, x) for x in ("process", "on_quote", "reset_position"))
+        raises(B.BrokerError, lambda: ro.place_protect(None))
+        assert S.recheck_orders()["checked"] and view(w)["status"] == "watching" and len(w.broker.list_protects()) == 1
+
+
 def test_class_share_spelling():
     h = World.h("BRK-B", stop_basis="touch")
     w = World(holdings=[h], toss=True)

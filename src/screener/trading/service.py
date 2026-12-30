@@ -53,6 +53,7 @@ class _Deps:
         self.bars = None
         self.clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
         self.sleep: Optional[Callable] = None
+        self.rechecked: dict[str, datetime] = {}    # 상태 파일 → 화면을 열며 증권사에 마지막으로 물은 시각(recheck_orders)
 
 
 deps = _Deps()
@@ -1109,6 +1110,35 @@ def protection(key: Optional[str] = None) -> dict:
     if key and key not in rows:
         raise ValueError(f"장부에 없는 종목입니다: {key}")
     return {"ok": True, "errors": [], "protection": rows}
+
+
+RECHECK_GAP_SEC = 20.0      # 화면을 연달아 열어도 증권사에는 이 간격으로만 묻는다
+
+
+@_safe()
+def recheck_orders(min_gap_sec: float = RECHECK_GAP_SEC) -> dict:
+    """화면을 열 때 부른다: 걸려 있는 주문이 있으면 증권사에 지금 상태를 물어 반영한다.
+
+    증권사 앱에서 멈추거나 바꾼 보호주문, 그 사이의 발동·체결이 21시 점검을 기다리지 않고 화면에 보인다. **주문을 내거나
+    취소하지 않는다**(Engine.recheck). 찾은 일은 평소처럼 알림 대기열에도 들어가 다음 점검이 텔레그램으로 보낸다.
+
+    ``checked``가 False면 묻지 않았다 — ``why``: none 걸린 주문 없음 · offline 증권사에 연결되지 않음 · recent 방금 물었음 ·
+    busy 다른 점검이 도는 중. ``unsynced``: 물었지만 답을 받지 못한 종목(화면의 상태는 마지막으로 확인한 내용이다)."""
+    eng, now = make_engine(), deps.clock()
+    out = {"ok": True, "errors": [], "checked": False, "why": "", "events": [], "unsynced": [], "at": iso(now)}
+    if eng.broker is None or eng.config_errors:
+        return {**out, "why": "offline"}
+    if not eng.journal.open_orders():
+        return {**out, "why": "none"}
+    where = str(eng.cfg.state_path)
+    last = deps.rechecked.get(where)
+    if last is not None and 0 <= (now - last).total_seconds() < min_gap_sec:
+        return {**out, "why": "recent", "at": iso(last)}
+    r = eng.recheck()
+    if not r["checked"]:
+        return {**out, "why": "busy"}
+    deps.rechecked[where] = now
+    return {**out, "checked": True, "events": [dict(e) for e in r["events"]], "unsynced": r["unsynced"]}
 
 
 @_safe()

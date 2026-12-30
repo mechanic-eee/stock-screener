@@ -1063,11 +1063,13 @@ def _actions(sync: dict) -> None:
 def page() -> None:
     s = C.begin("보유·출구", "holdings")
     with st.spinner("시세를 읽는 중…"):
+        C.recheck("holdings")           # 걸려 있는 주문의 지금 상태부터 — 아래의 장부·보호 상태가 그 결과를 담는다
         pf, sync = C.portfolio(patient=True), C.sync(patient=True)
     if not pf.get("ok"):
         st.error(md("보유 장부를 읽을 수 없습니다: " + "; ".join(pf["errors"])))
         C.show_dialog(DIALOGS)
         return
+    C.show_recheck({p["key"]: p["name"] for p in pf["positions"]})
     mismatch = {d["key"]: _diff_text(d, {}) for d in sync.get("diffs") or [] if d["kind"] in ("qty", "closed", "split")}
     _alerts(s, pf, sync)
     if not pf["positions"]:
