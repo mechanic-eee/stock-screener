@@ -107,13 +107,26 @@ def _fmt_ev(ev: dict) -> str:
     return f"{t}{ev.get('action')} (예정 {ev.get('planned')}, 기한 {due_of(ev)})"
 
 
-def alert_lines(today: date | None = None, events: list[dict] | None = None) -> tuple[list[str], list[str]]:
-    """(기한 경과, 임박 D-3) 텔레그램용 줄 — review.py가 매일 붙인다."""
+def alert_items(today: date | None = None, events: list[dict] | None = None) -> tuple[list[dict], list[str]]:
+    """(기한 경과 [{key, days, line}], 임박 D-3 줄).
+
+    기한 경과에는 이름표(key)가 붙는다: review.py가 같은 항목을 매일 밤 다시 보내지 않고
+    처음 + 매주 첫 점검 때만 보내려면 어제의 그 항목인지 알아야 한다(2026-12-31)."""
     today = today or date.today()
     s = summarize(load() if events is None else events, today)
-    od = [f"⏰ 기한 경과 {(today - due_of(ev)).days}일: {_fmt_ev(ev)}" for ev in s["overdue"]]
+    od = []
+    for ev in s["overdue"]:
+        days = (today - due_of(ev)).days
+        name = ev.get("id") or f"{ev.get('ticker')}|{ev.get('action')}|{ev.get('planned')}"
+        od.append({"key": f"plan:{name}", "days": days, "line": f"⏰ 기한 경과 {days}일: {_fmt_ev(ev)}"})
     up = [f"📅 D-{(due_of(ev) - today).days}: {_fmt_ev(ev)}" for ev in s["upcoming"]]
     return od, up
+
+
+def alert_lines(today: date | None = None, events: list[dict] | None = None) -> tuple[list[str], list[str]]:
+    """(기한 경과, 임박 D-3) 줄만 — 콘솔 표시용."""
+    od, up = alert_items(today, events)
+    return [o["line"] for o in od], up
 
 
 def render(events: list[dict], today: date | None = None) -> str:

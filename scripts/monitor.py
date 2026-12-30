@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import alert_memory as amem  # 이미 알린 경고는 주 1회만 다시  # noqa: E402
 import track  # reuse _records_from / _current_price / _fmt / DECISIONS path  # noqa: E402
 
 try:
@@ -224,18 +225,54 @@ def _tracking_cohort_lines() -> list[str]:
     return out
 
 
+_ISO = re.compile(r"20\d{2}-\d{2}-\d{2}")
+_MD_BACK_DAYS = 30      # 적은 날보다 이만큼까지 앞선 M/D는 그 해의 지난 날짜로 읽는다
+_MD_AHEAD_DAYS = 120    # 이듬해로 넘겨 읽는 것은 적은 날에서 이만큼 안일 때만(12월에 적은 "1/15")
+
+
+def _md_date(m, d, anchor: dt.date) -> dt.date | None:
+    """연도 없는 M/D를, 그 글을 적은 날(anchor)의 해로 읽는다.
+
+    예전에는 오늘을 기준으로 "30일 넘게 지났으면 내년"이라고 읽었다. 그래서 7월에 적은
+    "2Q 실적 7/29"가 9월부터는 이듬해 7/29로 바뀌어 "다가오는 이벤트 D-211"로 계속 나왔고,
+    그대로 두면 이듬해 7월에 가짜 D-3 알림까지 냈다(2026-12-30 발견). 이듬해로 넘기는 것은
+    연말에 적은 연초 날짜뿐이다."""
+    try:
+        ev = dt.date(anchor.year, int(m), int(d))
+    except ValueError:
+        return None
+    if (anchor - ev).days > _MD_BACK_DAYS:
+        try:
+            nxt = dt.date(anchor.year + 1, int(m), int(d))
+        except ValueError:
+            return ev
+        if (nxt - anchor).days <= _MD_AHEAD_DAYS:
+            return nxt
+    return ev
+
+
+def _written_on(texts, today: dt.date, last: bool = False) -> dt.date:
+    """그 줄을 적은 날: 줄 안의 ISO 날짜 가운데 미래가 아닌 것(없으면 오늘).
+    DECISIONS 줄은 날짜로 시작하니 첫 날짜, WATCHLIST 행은 갱신일이 끝 칸이니 마지막 날짜."""
+    found = []
+    for t in texts:
+        for s in _ISO.findall(str(t)):
+            try:
+                d = dt.date.fromisoformat(s)
+            except ValueError:
+                continue
+            if d <= today:
+                found.append(d)
+    if not found:
+        return today
+    return found[-1] if last else found[0]
+
+
 def _upcoming_events(held_tickers: set[str]) -> list[tuple[dt.date, str]]:
     """(날짜, 라벨) — 보유 종목의 WATCHLIST 촉매 셀(M/D)과 DECISIONS 로그의
     2차 트랜치·리뷰 날짜를 파싱. 날짜 약속이 마크다운에만 적혀 있고 아무 코드도
-    그날 알려주지 않던 갭(감사 M5)의 자동화. M/D는 가까운 미래로 연도 추론."""
+    그날 알려주지 않던 갭(감사 M5)의 자동화. M/D의 연도는 그 줄을 적은 날로 읽는다(_md_date)."""
     today = dt.date.today()
-
-    def _md(m: str, d: str) -> dt.date | None:
-        try:
-            ev = dt.date(today.year, int(m), int(d))
-        except ValueError:
-            return None
-        return ev if (today - ev).days <= 30 else dt.date(today.year + 1, int(m), int(d))
 
     events: list[tuple[dt.date, str]] = []
     try:
@@ -251,8 +288,9 @@ def _upcoming_events(held_tickers: set[str]) -> list[tuple[dt.date, str]]:
                 tkr = mt.group(1) if mt else cells[ci_t].strip().upper()
                 if tkr not in held_tickers:
                     continue
+                wrote = _written_on([c.strip() for c in cells if _ISO.fullmatch(c.strip())], today, last=True)
                 for m, d in re.findall(r"(\d{1,2})/(\d{1,2})", cells[ci_cat]):
-                    ev = _md(m, d)
+                    ev = _md_date(m, d, wrote)
                     if ev:
                         label = cells[ci_cat].split("(")[0].strip() or "이벤트"
                         events.append((ev, f"{tkr} {label}"))
@@ -260,11 +298,12 @@ def _upcoming_events(held_tickers: set[str]) -> list[tuple[dt.date, str]]:
         pass
     try:
         dtext = track.DECISIONS.read_text(encoding="utf-8")
-        m2 = re.search(r"2차 트랜치[^\d]{0,10}(\d{1,2})/(\d{1,2})", dtext)
-        if m2:
-            ev = _md(m2.group(1), m2.group(2))
-            if ev:
-                events.append((ev, "2차 트랜치 결정"))
+        # 예전에는 파일에서 처음 나온 한 군데만 읽었다: 그것이 지난 날짜면 아래의 새 약속은 보이지 않았다.
+        for line in dtext.splitlines():
+            for m2 in re.finditer(r"2차 트랜치[^\d\n]{0,10}(\d{1,2})/(\d{1,2})", line):
+                ev = _md_date(m2.group(1), m2.group(2), _written_on([line], today))
+                if ev:
+                    events.append((ev, "2차 트랜치 결정"))
         for iso in re.findall(r"리뷰\s*(20\d{2}-\d{2}-\d{2})", dtext):
             try:
                 events.append((dt.date.fromisoformat(iso), "120d 리뷰"))
@@ -340,7 +379,12 @@ def main() -> int:
                 edgar_seen = _json.loads(_EDGAR_SEEN_PATH.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             edgar_seen = {}
-    alerts: list[str] = []        # 종목별 치명/경고 한 줄
+    alerts: list[str] = []        # 종목별 치명/경고 한 줄 (걸려 있는 것 전부)
+    due_lines: list[str] = []     # 그 가운데 오늘 알릴 것
+    quiet_lines: list[str] = []   # 이미 알렸고 그대로인 것 — 매주 첫 점검 때 다시(alert_memory)
+    sent_keys: list[str] = []
+    # 기억은 텔레그램 실행에서만 읽고 쓴다: 손으로 돌린 콘솔 실행이 "알렸다"를 소비하면 안 된다.
+    mem = amem.Memory(amem.PATH if args.telegram else None)
     lines: list[str] = []          # 콘솔 상태표
     vs_list: list[tuple[float, str]] = []   # (손절여유, 티커) — 하트비트용
     for it in held:
@@ -406,8 +450,18 @@ def main() -> int:
         lines.append(f"  {tkr:<8}{mkt:<4} {status}{vs}"
                      + (f"  → {' | '.join(shown)}" if shown else "  ✅"))
         if flags:
-            alerts.append(f"[{mkt}] {tkr} {ret:+.0f}% — {' | '.join(flags)}" if ret is not None
-                          else f"[{mkt}] {tkr} — {' | '.join(flags)}")
+            # 랭킹 강등·큰 손실처럼 며칠이고 그대로인 경고는 처음 + 매주 첫 점검 때만 보낸다.
+            # 손절 이탈·시세 끊김 같은 것은 매일 보낸다(amem.lasting_kind가 None).
+            due, texts, keys = amem.judge(
+                mem, f"monitor:{mkt}:{tkr}:{'paper' if it.get('paper') else 'real'}", flags)
+            line = (f"[{mkt}] {tkr} {ret:+.0f}% — {' | '.join(texts)}" if ret is not None
+                    else f"[{mkt}] {tkr} — {' | '.join(texts)}")
+            alerts.append(line)
+            if due:
+                due_lines.append(line)
+                sent_keys += keys
+            else:
+                quiet_lines.append(line)
 
     print("\n보유 포지션 상태:")
     for ln in lines:
@@ -422,21 +476,30 @@ def main() -> int:
             d_left = (ev - dt.date.today()).days
             if d_left <= 3:
                 alerts.append(f"🗓 {lbl} D-{d_left} ({ev.strftime('%m/%d')})")
+                due_lines.append(alerts[-1])
 
     send_failed = False  # 알림 전송 실패는 exit 2로 표면화(P0-3) — '실패해도 0'은 워치독을 속인다
     if alerts:
         print(f"\n⚠️ thesis-break 알림 {len(alerts)}건 — 청산/재검토 후보:")
-        for a in alerts:
+        for a in due_lines:
             print("  " + a)
-        if args.telegram:
+        if quiet_lines:
+            print("  이미 알렸고 그대로인 것(오늘은 다시 보내지 않음 — 매주 첫 점검 때 다시 알림):")
+            for a in quiet_lines:
+                print("    " + a)
+        if args.telegram and due_lines:
             try:
                 from screener.notify.telegram import send_message
-                ok = send_message("🚨 보유종목 thesis-break\n" + "\n".join(alerts))
+                ok = send_message("🚨 보유종목 thesis-break\n" + "\n".join(due_lines))
                 print("  (텔레그램 전송됨)" if ok else "  (⚠️ 텔레그램 전송 실패 — 위 알림을 직접 확인하세요)")
                 send_failed = not ok
+                if ok:
+                    mem.mark_sent(sent_keys)
             except Exception as e:  # noqa: BLE001
                 print(f"  (텔레그램 전송 실패: {e})")
                 send_failed = True
+        elif args.telegram:
+            print("  (새로 알릴 것 없음 — 텔레그램을 보내지 않음)")
     else:
         print("\n✅ 보유종목 전부 정상 — 손절/위험공시 이상 없음.")
 
@@ -450,8 +513,9 @@ def main() -> int:
         if events:
             rep.append("· 다음 이벤트: " + " / ".join(
                 f"{lbl} {ev.strftime('%m/%d')}" for ev, lbl in events[:3]))
-        rep.append(f"· 보유 {len(held)} · 오늘 알림 {len(alerts)}건 · "
-                   "(수익률은 비용·세금·환율 미반영)")
+        rep.append(f"· 보유 {len(held)} · 오늘 알림 {len(due_lines)}건 · "
+                   + (f"이어지는 경고 {len(quiet_lines)}건 · " if quiet_lines else "")
+                   + "(수익률은 비용·세금·환율 미반영)")
         text = "\n".join(rep)
         print("\n" + text)
         if args.telegram:
@@ -463,8 +527,9 @@ def main() -> int:
 
     # 일일 하트비트: '알림 없음'과 '감시가 죽어 있음'을 폰에서 구분(감사 M1).
     # 알림이 있는 날은 알림이, 주간 성적표가 나간 날은 성적표가 곧 생존 신호.
-    if args.telegram and not alerts and not weekly and not args.no_heartbeat:
-        parts = [f"🩺 보유 {len(held)} 감시 정상 · 알림 0"]
+    if args.telegram and not due_lines and not weekly and not args.no_heartbeat:
+        parts = [f"🩺 보유 {len(held)} 감시 정상 · 알림 0" if not quiet_lines
+                 else f"🩺 보유 {len(held)} 감시 · 새 알림 0 · 이어지는 경고 {len(quiet_lines)}건"]
         if vs_list:
             worst_vs, worst_t = min(vs_list)
             parts.append(f"최소 손절여유 {worst_vs:+.0f}%({worst_t})")
@@ -485,6 +550,10 @@ def main() -> int:
             _EDGAR_SEEN_PATH.write_text(_json.dumps(edgar_seen), encoding="utf-8")
         except Exception:  # noqa: BLE001
             pass
+    try:
+        mem.save()
+    except Exception as e:  # noqa: BLE001 — 기억을 못 써도 감시는 끝난 것이다(내일 한 번 더 알릴 뿐)
+        print(f"(알림 기억 저장 실패: {e})")
     return 2 if send_failed else 0
 
 
