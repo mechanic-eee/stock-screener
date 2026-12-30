@@ -1410,6 +1410,69 @@ def test_edits_made_in_the_app():
         assert d.live() == [("170.00", "10")] and d.guard()["status"] == "watching"
 
 
+def test_held_back_sell_is_told_again_each_day_until_it_goes_out():
+    """국내 종가 기준 손절은 21시에 주문할 수 없다. 장중에 감시를 켜지 않으면 날마다 보류된다 — 하루에 한 번 다시 알린다.
+
+    예전에는 처음 한 번뿐이라, 발동한 손절이 며칠째 팔리지 않아도 아무 말이 없었다."""
+    first, again = "자동 매도 보류", "팔지 못했습니다"
+    with Desk(held=(("005930", 30, 65000, 72000),)) as d:
+        said = lambda word: sum(m.count(word) for m in d.msgs)                     # noqa: E731
+        d.save("KR:005930", stop=68000, basis="close")
+        d.srv.tick(kst(23, 15, 20), "005930", 67000)
+        d.go(kst(23, 21)).daily()
+        d.go(kst(23, 21, 30)).daily()                                              # 같은 날 다시 돌려도 처음 알림 한 번
+        assert (said(first), said(again)) == (1, 0) and "장 시작 때 감시가 켜져 있어야" in d.said(), d.msgs
+        for n, day, close in ((2, 24, 66500), (3, 25, 66000)):                     # 감시를 켜지 않은 채 장이 지나간다(25일은 휴장)
+            if day == 24:
+                d.srv.tick(kst(24, 15, 20), "005930", close)
+            d.msgs.clear()
+            d.go(kst(day, 21)).daily()
+            d.go(kst(day, 21, 30)).daily()
+            assert (said(first), said(again), said(f"{n}일째 팔지 못했습니다")) == (0, 1, 1), d.msgs
+            assert said("다음 장중에 실시간 감시를 켜 두면") == 1 and said("최근 종가 66,500원(12/24)") == 1, d.msgs
+            assert not d.srv.orders and d.rule(key="KR:005930")["status"] == "triggered"
+        d.msgs.clear()
+        d.srv.tick(kst(28, 9, 0, 5), "005930", 66000, 65900)                       # 28일 장중에 감시를 켰다 → 팔린다
+        d.go(kst(28, 8, 59)).watch(8, every=20)
+        assert last_order(d) == ("DAY", "MARKET", "30") and said(again) == 0, d.msgs
+        d.go(kst(28)).daily()
+        d.go(kst(29)).daily()
+        assert said(again) == 0 and rows(d) == [("2026-12-28", "005930", 30, 66000.0, "손절")], (d.msgs, rows(d))
+        d.settled()
+    with Desk() as d:                                                              # 전체 정지로 막힌 손절도 같다. 풀면 그친다
+        said = lambda word: sum(m.count(word) for m in d.msgs)                     # noqa: E731
+        d.save(stop=170.0, basis="close")
+        d.app(S.set_kill, True, "점검")
+        d.srv.tick(kst(23, 5, 59), "AAPL", 168)
+        d.go(kst(23)).daily()
+        assert (said(first), said(again)) == (1, 0) and d.rule()["status"] == "triggered", d.msgs
+        d.msgs.clear()
+        d.srv.tick(kst(24, 2, 59), "AAPL", 167)
+        d.go(kst(24)).daily()
+        assert (said(again), said("2일째 팔지 못했습니다"), said("전체 정지를 해제해야")) == (1, 1, 1), d.msgs
+        assert not d.srv.orders
+
+
+def test_opening_a_screen_only_reads_from_toss():
+    """화면을 열 때의 확인은 토스에 조회만 보낸다. 앱에서 멈춘 조건주문과 그 사이의 체결을 알아보되 등록·삭제·주문·취소는 0건이다."""
+    with Desk() as d:
+        d.save(stop=170.0)
+        c, n = d.groups()[0]["conditionalOrderId"], len(d.srv.log)
+        d.srv.app_pause(c)
+        r = d.app(S.recheck_orders)
+        assert r["checked"] and "일시중지" in d.guard()["detail"] and d.live() == [("170.00", "10")], r
+        d.srv.app_pause(c, False)
+        d.go(kst(22, 21, 5))
+        assert d.app(S.recheck_orders)["checked"] and d.guard()["status"] == "watching"
+        d.srv.tick(kst(22, 23, 31), "AAPL", 169.5)                                 # 밤사이 서버 손절이 발동해 팔렸다
+        d.go(kst(23, 8))
+        r = d.app(S.recheck_orders)
+        assert r["checked"] and any("체결 10주" in e["text"] for e in r["events"]), r
+        assert rows(d) == [("2026-12-22", "AAPL", 10, 169.5, "손절")] and d.book() is None
+        assert acts(d, n) == [], acts(d, n)                                        # 우리가 보낸 것은 조회뿐이다
+        d.settled()
+
+
 def test_paused_replaced_or_cancelled_in_the_app():
     with Desk() as d:                                                   # 일시중지 → 재개
         d.save(stop=170.0)

@@ -87,6 +87,7 @@ class OrderRecord:
     frozen: bool = False        # 동기화가 이미 장부를 맞췄다 — 나중에 확인되는 체결을 장부에서 또 빼지 않는다
     price_due: Optional[dict] = None    # 체결가를 아직 모르는 수량(원장에 못 적은 것)
     server: Optional[dict] = None       # 앱에서 바뀐 보호주문의 현재 내용 {"stop","tp","qty","paused"}
+    server_at: str = ""                 # 그 상태를 처음 본 시각(내용이 또 바뀌어도 그대로) — 원래대로 돌아오면 비운다
     children: tuple = ()        # 이 보호주문이 만든 매도 주문들(발동했다 다시 감시로 돌아가도 남긴다)
     leg: str = ""               # 보호주문: 발동한 쪽(stop | tp)
     child_order_id: str = ""    # 보호주문: 발동해 증권사가 만든 매도 주문
@@ -267,6 +268,7 @@ class Journal:
                 r.settled = True
             elif ev == "server":
                 r.server = e.get("terms") or None
+                r.server_at = (r.server_at or e.get("ts", "")) if r.server else ""
             elif ev == "freeze":
                 r.frozen = r.is_open and r.status == B.ST_UNKNOWN
                 r.applied_qty = max(r.applied_qty, r.filled_qty)

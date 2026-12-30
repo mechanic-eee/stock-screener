@@ -45,6 +45,17 @@ PROTECT_RETRY = timedelta(minutes=30)   # 감시 중 보호주문 등록 재시�
 RETRY_WAIT = timedelta(minutes=5)
 KR_LIMIT_PCT = 30.0
 SOFT_BLOCKS = ("kill", "config")     # 풀렸을 때 최신 봉으로 다시 판정하는 차단(옛 트리거로 갑자기 팔지 않는다)
+RECHECK_LOCK_SEC = 1.0      # 화면을 열 때의 확인이 다른 점검을 기다리는 시간(넘으면 건너뛴다 — 그 점검이 같은 일을 한다)
+# 발동했지만 팔지 못한 채 날이 바뀌었을 때 되풀이 알림에 붙이는 말(차단 코드별). 없는 코드는 STUCK_ELSE
+STUCK_HINT = {"pending_open": "장이 닫힌 뒤에는 주문을 받지 않습니다. 다음 장중에 실시간 감시를 켜 두면 그때 팔고, 아니면 증권사 앱에서 직접 파세요"
+                              "(직접 판 뒤에는 보유·출구의 [증권사에서 가져오기]로 장부를 맞추세요)",
+              "kill": "전체 정지를 해제해야 팝니다(해제하면 최신 종가로 다시 판정합니다)",
+              "config": "설정 오류를 고쳐야 팝니다(고치면 최신 종가로 다시 판정합니다)",
+              "mismatch": "이미 직접 파셨다면 보유·출구의 [증권사에서 가져오기]로 장부를 맞추면 이 알림이 그칩니다. 아니라면 장부를 맞춘 뒤 다음 점검이 팝니다",
+              "unknown": "증권사 앱에서 그 주문을 확인하세요. 팔리지 않았다면 직접 파세요"}
+STUCK_ELSE = "풀리면 다음 점검이 이어서 팝니다. 급하면 증권사 앱에서 직접 파세요"
+NOTE_UNSURE = "보호주문 상태를 확인할 수 없습니다"                      # 화면용 사유(_protect_note): 증권사가 상태를 모른다고 답했다
+NOTE_LIMBO = "결과가 확인되지 않은 주문이 있어 새로 걸지 않습니다"      # 화면용 사유: 접수됐는지 모르는 주문이 있다
 
 
 def _utcnow() -> datetime:
@@ -129,6 +140,27 @@ class DryRunBroker(B.Broker):
         return replace(s, status=B.ST_CANCELLED) if s and order_id in self.cancelled else s
 
 
+class ReadOnlyBroker:
+    """조회만 통과시키는 껍데기. 화면을 열 때의 확인(``Engine.recheck``)이 어떤 경로로도 주문을 내거나 취소하지 못하게 한다.
+
+    허용 목록이다: 여기 없는 이름은 없는 것으로 보인다(페이퍼 브로커의 ``process`` 같은 '상태를 바꾸는' 메서드 포함)."""
+    READS = ("name", "mode", "capabilities", "ping", "get_quote", "get_positions", "get_cash", "get_order", "list_open_orders",
+             "list_fills", "list_protects", "sellable_quantity")
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def __getattr__(self, name: str):
+        if name in ReadOnlyBroker.READS:
+            return getattr(self._inner, name)
+        raise AttributeError(name)
+
+    def place_order(self, *a, **k):
+        raise B.BrokerError("상태 확인 중에는 주문을 내거나 취소하지 않습니다")
+
+    place_protect = cancel_order = place_order
+
+
 class Engine:
     def __init__(self, cfg, broker: Optional[B.Broker], *, bars: Optional[BarSource] = None,
                  clock: Callable[[], datetime] = _utcnow, notifier: Optional[Callable[[str], object]] = None,
@@ -195,6 +227,18 @@ class Engine:
         if any(k.startswith(prefix) for k in self.store.read_state()["alerts"]):
             with self.store.edit_state() as st:
                 st["alerts"] = {k: v for k, v in st["alerts"].items() if not k.startswith(prefix)}
+
+    def _told_today(self, dedup: str) -> None:
+        """방금 다른 문구로 알린 일을 '오늘은 알렸다'로 적는다 — 같은 날 되풀이 알림이 한 번 더 나가지 않게."""
+        with self.store.edit_state() as st:
+            st["alerts"].setdefault(dedup, iso(self.clock()))
+
+    def _nth_day(self, since) -> Optional[int]:
+        """``since``(시각)가 속한 날을 1일째로 센 오늘. 날의 경계는 알림과 같다(G.kst_day). 알 수 없으면 None."""
+        try:
+            return max(1, (G.kst_day(self.clock()) - G.kst_day(datetime.fromisoformat(str(since)))).days + 1)
+        except (TypeError, ValueError):
+            return None
 
     def _flush(self, header: str) -> bool:
         """쌓인 알림을 한 통으로 보낸다. 전송에 실패하면(False) 대기열에 남겨 다음 실행이 다시 보낸다."""
@@ -475,7 +519,7 @@ class Engine:
             self.unsure.add(key)
             self.unsynced.add(key)
             if o.is_protect:
-                self._protect_note(key, f"보호주문 상태를 확인할 수 없습니다: {msg or '사유 없음'}")
+                self._protect_note(key, f"{NOTE_UNSURE}: {msg or '사유 없음'}")
             self._emit(f"⚠️ {nm} {KIND_KO.get(o.kind, '')} 상태를 증권사가 확인해 주지 못했습니다({msg or '사유 없음'}) — "
                        "발동·체결됐을 수 있으니 증권사 앱에서 확인하세요", key, dedup=f"unsure:{o.key}:{G.kst_day(now)}", level="error")
             status = o.status
@@ -511,24 +555,41 @@ class Engine:
         return self.journal.orders()[o.key]
 
     def _watch_app_changes(self, o: OrderRecord, s: B.OrderState, nm: str) -> None:
-        """앱에서 일시중지하거나 가격·수량을 바꾼 우리 보호주문을 알아보고 알린다."""
+        """앱에서 일시중지하거나 가격·수량을 바꾼 우리 보호주문을 알아보고 알린다.
+
+        바뀐 순간에 한 번 알리고, 그 상태가 이어지는 동안 하루에 한 번 다시 알린다(예전에는 처음 한 번뿐이라, 멈춰 둔 채
+        잊으면 손절이 없는 줄 모르고 지나갔다). 원래대로 돌아오면 그친다."""
         f, r = (lambda v: ticks.fmt_price(o.market, v)), o.request
         moved = [(ko, r.get(name), now) for ko, name, now in (("손절", "stop_trigger", s.stop_trigger), ("익절", "tp_trigger", s.tp_trigger))
                  if r.get(name) is not None and now is not None and not _same_price(now, r[name])]
         resized = bool(s.qty) and abs(float(s.qty) - o.qty) > 1e-9
         terms = {"stop": s.stop_trigger, "tp": s.tp_trigger, "qty": s.qty, "paused": bool(s.paused)} if moved or resized or s.paused else None
+        what = [f"{ko}가 {f(a)} → {f(b)}" for ko, a, b in moved] + ([f"수량 {o.qty}주 → {s.qty:g}주"] if resized else [])
+        today = f"appchg:{o.key}:{G.kst_day(self.clock())}"
         if terms == o.server:
+            if terms:
+                n = self._nth_day(o.server_at)
+                days = f"{n}일째" if n else ""
+                if s.paused:
+                    self._emit(f"🚨 {nm} 서버 보호주문이 증권사 앱에서 일시중지된 채입니다"
+                               + (f"({', '.join(x for x in (days, *what) if x)})" if days or what else "")
+                               + " — 다시 켜기 전에는 발동하지 않습니다. 증권사 앱에서 다시 켜거나 이 화면에서 규칙을 다시 저장하세요",
+                               o.holding_key, dedup=today, level="error")
+                else:
+                    self._emit(f"⚠️ {nm} 서버 보호주문이 아직 증권사 앱에서 바꾼 값으로 동작합니다({', '.join(x for x in (*what, days) if x)}) — "
+                               "이 화면의 규칙대로 되돌리려면 규칙을 다시 저장하세요", o.holding_key, dedup=today, level="error")
             return
         self.journal.append("server", o.key, terms=terms)
         if terms is None:
+            self._forget(f"appchg:{o.key}:")
             self._emit(f"ℹ️ {nm} 서버 보호주문이 다시 이 화면의 내용대로 감시 중입니다", o.holding_key)
             return
-        what = [f"{ko}가 {f(a)} → {f(b)}" for ko, a, b in moved] + ([f"수량 {o.qty}주 → {s.qty:g}주"] if resized else [])
         if what:
             self._emit(f"⚠️ {nm} 서버 보호주문이 증권사 앱에서 바뀌었습니다({', '.join(what)}) — 지금은 앱의 값으로 동작합니다. "
                        "이 화면의 규칙대로 되돌리려면 규칙을 다시 저장하세요", o.holding_key, level="error")
         if s.paused:
             self._emit(f"🚨 {nm} 서버 보호주문이 증권사 앱에서 일시중지됐습니다 — 다시 켜기 전에는 발동하지 않습니다", o.holding_key, level="error")
+        self._told_today(today)             # 방금 알렸다 — 오늘의 되풀이 알림은 필요 없다(알린 뒤에 적는다: 그 사이 죽으면 한 번 더 알릴 뿐이다)
 
     # ---------------------------------------------------------------- 체결 → 장부·원장
     def _apply_book(self, o: OrderRecord) -> None:
@@ -1050,12 +1111,29 @@ class Engine:
 
     # ================================================================ 주문 실행
     def _block(self, key: str, kind: str, code: str, reason: str) -> None:
+        """발동한 규칙의 매도를 이번에는 내지 못했다 — 이유를 남기고 알린다(다음 실행이 이어서 한다).
+
+        같은 이유는 처음 한 번 알리고, 팔지 못한 채 날이 바뀌면 하루에 한 번 다시 알린다. 예전에는 처음 한 번뿐이었다:
+        국내 종가 기준 손절은 21시에 주문할 수 없어(pending_open) 다음 장중에 감시를 켜지 않으면 계속 보류되는데,
+        그 사이 아무 말이 없었다."""
         rule = self.store.rule(key, kind)
         p = {**(rule.get("pending") or {}), "blocked": code}
         self.store.update_rule(key, kind, status="triggered", pending=p, detail=reason)
-        self._emit(f"{'🔴' if kind == R.KIND_STOP else '🎯'} {self._name(key, self._holding(key))} {p.get('reason', '')} → "
-                   f"자동 매도 보류: {reason}", key, level="trigger",
-                   dedup=f"block:{key}:{kind}:{rule.get('stamp')}:{p.get('trigger_id')}:{code}")
+        icon, nm = "🔴" if kind == R.KIND_STOP else "🎯", self._name(key, self._holding(key))
+        base = f"{key}:{kind}:{rule.get('stamp')}:{p.get('trigger_id')}"
+        today = f"blockday:{base}:{G.kst_day(self.clock())}"
+        if self._emit(f"{icon} {nm} {p.get('reason', '')} → 자동 매도 보류: {reason}", key, level="trigger", dedup=f"block:{base}:{code}"):
+            self._told_today(today)
+            return
+        told = self.store.read_state()["alerts"]
+        if today in told:
+            return
+        n = self._nth_day(min((v for k, v in told.items() if k.startswith(f"block:{base}:")), default=None))
+        s = self.series.get(key)
+        last = f" 최근 종가 {ticks.fmt_price(parse_key(key)[0], s.last.close)}({s.last.date:%m/%d})." if s is not None and s.last else ""
+        self._emit(f"{icon} {nm} {KIND_KO[kind]}이 발동했지만 {f'{n}일째 ' if n else ''}팔지 못했습니다: {reason}.{last} "
+                   f"{STUCK_HINT.get(code, STUCK_ELSE)}" + (f" ({p['reason']})" if p.get("reason") else ""),
+                   key, level="trigger", dedup=today)
 
     def _execute(self, key: str, kind: str, quote: Optional[B.Quote] = None, patient: bool = False) -> Optional[OrderRecord]:
         """발동한 규칙의 매도 주문을 낸다. 막히면 이유를 남기고 다음 실행이 이어서 한다.
@@ -1669,7 +1747,7 @@ class Engine:
                 live = self._protects(key)
                 fired = [o for o in live if o.leg]
         if limbo:
-            self._protect_note(key, "결과가 확인되지 않은 주문이 있어 새로 걸지 않습니다")
+            self._protect_note(key, NOTE_LIMBO)
             return
         if key in self.unsure:
             return                                  # 사유는 _refresh가 적었다
@@ -2086,6 +2164,44 @@ class Engine:
                 self._protect_note(key, f"보호주문을 맞추지 못했습니다: {_err(e)}" + (
                     " — 기존 보호주문이 서버에 그대로 남아 있습니다. 껐거나 바꾼 규칙이면 증권사 앱에서 취소하세요" if self._protects(key) else ""))
         return self.protection_view(key)
+
+    def recheck(self, wait: float = RECHECK_LOCK_SEC) -> dict:
+        """걸려 있는 주문의 지금 상태를 증권사에 묻고 저널·장부·규칙에 반영한다 — 화면을 열 때 부른다.
+
+        대사(_reconcile)만 한다. 주문을 내지도 취소하지도 않는다: 조회만 통과시키는 껍데기로 브로커를 감싸므로 어떤 경로로도
+        나가지 않는다. 그래서 앱에서 취소된 보호주문을 여기서 다시 걸지도 않는다 — 그 일은 다음 점검·감시와 화면의 버튼이 한다.
+        다른 점검이 도는 중이면 건너뛴다(``busy``). 예외는 부른 쪽(service)이 받는다."""
+        if self.broker is None:
+            return {"checked": False, "busy": False, "events": [], "unsynced": []}
+        self._reset_run()
+        real = self.broker
+        try:
+            with file_lock(self.cfg.engine_lock_path, wait):
+                self.broker = ReadOnlyBroker(real)
+                try:
+                    self._reconcile()
+                finally:
+                    self.broker = real
+                with contextlib.suppress(Exception):
+                    self._clear_stale_notes()
+                with contextlib.suppress(Exception):
+                    self._tell_gaps()
+        except LockTimeout:
+            return {"checked": False, "busy": True, "events": [], "unsynced": []}
+        return {"checked": True, "busy": False, "events": list(self.events), "unsynced": sorted(self.unsynced)}
+
+    def _clear_stale_notes(self) -> None:
+        """방금의 대사로 풀린 화면용 사유를 지운다. 평소에는 대사 바로 뒤의 _maintain_protection이 지우지만 recheck는 거기까지
+        가지 않는다 — 그대로 두면 증권사가 한 번 '모른다'고 답한 것이 다음 점검까지 화면에 '오류'로 남는다.
+
+        '상태를 확인할 수 없음'은 이번에 그 종목의 주문을 모두 확인했을 때, '결과 불명 주문이 있음'은 그런 주문이 더 없을 때만 지운다."""
+        limbo = {o.holding_key for o in self.journal.open_orders() if o.status == B.ST_UNKNOWN}
+        for key, row in list(self.store.read_state()["protect"].items()):
+            why = str(row.get("error") or "")
+            if key in self.unsure or key in self.unsynced:
+                continue
+            if why.startswith(NOTE_UNSURE) or (why == NOTE_LIMBO and key not in limbo):
+                self._protect_note(key, None)
 
     def protection_view(self, key: str, h: Optional[dict] = None, st: Optional[dict] = None,
                         orders: Optional[list[OrderRecord]] = None) -> dict:

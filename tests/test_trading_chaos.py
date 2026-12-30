@@ -659,7 +659,7 @@ def test_service_never_raises():
                 "submit_order": lambda: S.submit_order(pay(), confirm=False, client_id=j()), "cancel_order": lambda: S.cancel_order(j()), "protection": lambda: S.protection(j()),
                 "cancel_protection": lambda: S.cancel_protection(j()), "broker_check": lambda: S.broker_check(), "orders": lambda: S.orders(j(), j()),
                 "run_daily": lambda: S.run_daily(j() is None, None), "run_watch": lambda: S.run_watch(j(), None, rng.choice([0, 1])), "price_history": lambda: S.price_history(j(), j(), j()),
-                "refresh_prices": lambda: S.refresh_prices(), "record_equity": lambda: S.record_equity()}
+                "refresh_prices": lambda: S.refresh_prices(), "record_equity": lambda: S.record_equity(), "recheck_orders": lambda: S.recheck_orders(j())}
             public = {k for k, f in vars(S).items() if k[0] != "_" and getattr(f, "__module__", "") == S.__name__ and callable(f) and not isinstance(f, S._Deps)} - {"make_engine"}
             assert public == set(calls), f"시험하지 않는 공개 함수: {public ^ set(calls)}"
             with desk(mode=("live", "paper")[seed % 2]) as w:

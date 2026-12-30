@@ -584,6 +584,51 @@ def test_guard_that_differs_from_the_screen_is_named():
         assert "이 화면과 다릅니다" not in a.text("error") and pos(KR)["protection"]["status"] == "watching"
 
 
+def test_opening_a_screen_shows_what_changed_at_the_broker():
+    """21시 점검을 기다리지 않는다: 보유·출구·주문 화면을 열면 걸려 있는 주문의 상태를 증권사에 다시 묻는다. 묻기만 한다."""
+    from dataclasses import replace
+
+    from screener.broker import base as B
+
+    with desk("live") as w:
+        a = _touch_auto(App(), KR).answer(True, agree=["ok"])
+        assert "이 화면과 다릅니다" not in a.text("error") and "증권사에서 방금 확인" not in a.text()
+        real, patch, asked = w.broker.get_order, {}, []
+        w.broker.get_order = lambda oid: asked.append(oid) or replace(real(oid), **patch)
+        sent = len(w.broker.sent)
+        patch["paused"] = True                      # 그 사이 증권사 앱에서 멈췄다. 점검은 돌지 않았다
+        w.clock_offset += 60
+        a = App()                                   # 화면을 새로 연다
+        assert asked and "가상바이오 서버 보호주문이 이 화면과 다릅니다" in a.text("error"), a.text()
+        assert "증권사에서 방금 확인" in a.text("warning") and "일시중지됐습니다" in a.text("warning"), a.text("warning")
+        assert "앱에서 일시중지 · 안 지켜짐" in a.html()
+        n = len(asked)
+        a.click(f"desk.pick.{A}")                   # 같은 화면에서 다시 그려도 또 묻지 않고, 방금 본 것은 남아 있다
+        assert len(asked) == n and "증권사에서 방금 확인" in a.text("warning")
+        S.run_daily()                               # 그 뒤 점검이 돌아 기록이 바뀌었다 → 지난 일을 '방금 확인'이라고 계속 말하지 않는다
+        a.run()
+        assert "증권사에서 방금 확인" not in a.text() and "이 화면과 다릅니다" in a.text("error")
+        w.clock_offset += 60
+        n = len(asked)
+        a.go("orders")                              # 다른 화면으로 넘어가면 다시 묻는다(새로 알게 된 것은 없다)
+        assert len(asked) > n and "증권사에서 방금 확인" not in a.text()
+        n = len(asked)
+        b = App()                                   # 곧바로 다른 탭을 열면 다시 묻지 않는다. 그 탭에 남의 '방금 확인'은 없고 지금 상태는 보인다
+        assert len(asked) == n and "증권사에서 방금 확인" not in b.text() and "이 화면과 다릅니다" in b.text("error")
+        assert len(w.broker.sent) == sent and not w.broker.cancels and pos(KR)["protection"]["status"] == "error"
+
+        def down(oid):
+            raise B.BrokerError("연결 끊김")
+        w.broker.get_order = down                   # 증권사가 답하지 않는다 → 화면의 상태가 마지막 확인 기준임을 말한다
+        w.clock_offset += 60
+        a = App()
+        assert "증권사에서 주문 상태를 확인하지 못했습니다" in a.text("warning") and "가상바이오" in a.text("warning"), a.text("warning")
+    with desk("live") as w:                         # 걸린 주문이 없으면 묻지 않는다
+        w.broker.get_order = lambda oid: 1 / 0
+        a = App()
+        assert "확인하지 못했습니다" not in a.text() and "증권사에서 방금 확인" not in a.text()
+
+
 def test_fill_seen_while_saving_is_not_overwritten():
     with desk() as w:
         a = App().click(f"desk.pick.{A}").set("number_input", f"desk.in.stop.{A}", 45.0)

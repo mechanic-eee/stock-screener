@@ -492,9 +492,11 @@ DIALOGS = {"order": (_order_title, _order_body), "cancel": (lambda d: "주문을
 def page() -> None:
     s = C.begin("주문", "orders")
     with st.spinner("시세를 읽는 중…"):
+        C.recheck("orders")             # 걸려 있는 주문의 지금 상태부터(조회만) — 아래 목록이 그 결과를 담는다
         pf = C.portfolio(patient=True)
     if not pf.get("ok"):
         st.error(md("보유 장부를 읽을 수 없습니다: " + "; ".join(pf["errors"])))
+    C.show_recheck({p["key"]: p["name"] for p in pf.get("positions", [])})
     rows = service.orders()
     lost = [o for o in rows if o["status"] == "unknown"]
     if lost:
