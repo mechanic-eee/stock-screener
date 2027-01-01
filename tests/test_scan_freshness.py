@@ -139,6 +139,98 @@ def test_saved_prices_cover_the_same_period_as_a_download():
                     sys.modules["FinanceDataReader"] = kept
 
 
+# ------------------------------------------------------------------ 한국 시세 페이지
+@contextlib.contextmanager
+def _modules(**mods):
+    """sys.modules의 이름을 잠시 바꾼다(함수 안에서 import하는 모듈을 가짜로)."""
+    old = {k: sys.modules.get(k) for k in mods}
+    sys.modules.update(mods)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            sys.modules.pop(k, None) if v is None else sys.modules.__setitem__(k, v)
+
+
+class _KrPage:
+    """네이버 일봉 페이지 흉내: 평일마다 봉 하나, 달라는 개수만큼 최신 봉을 준다. 3,000봉 넘게 달라고 하면
+    403이다(2026-12-31부터 실제로 그렇다). status를 주면 무엇을 묻든 그 답이다."""
+
+    def __init__(self, years: int = 40, status: int | None = None, empty: bool = False):
+        self.days = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=years * 261)
+        self.status, self.empty, self.asked = status, empty, []
+
+    def get(self, url, params=None, timeout=None, **kw):
+        self.asked.append(dict(params or {}))
+        n = int(params["count"])
+        status = self.status or (403 if n > 3000 else 200)
+        items = [] if (status != 200 or self.empty) else [
+            f'<item data="{d:%Y%m%d}|{100 + i}|{102 + i}|{99 + i}|{101 + i}|{1000 + i}" />'
+            for i, d in list(enumerate(self.days))[-n:]]
+        text = ('<?xml version="1.0" encoding="EUC-KR" ?>\n<protocol>\n<chartdata symbol="005930" count="%d">\n%s\n'
+                '</chartdata>\n</protocol>' % (n, "\n".join(items)))
+
+        def raise_for_status():
+            if status >= 400:
+                raise RuntimeError(f"HTTP {status}")
+        return types.SimpleNamespace(status_code=status, text=text, raise_for_status=raise_for_status)
+
+
+_OLD_LIBRARY = types.SimpleNamespace(DataReader=lambda *a, **k: pd.DataFrame())   # 6,000봉을 묻고 거절당해 빈 표를 준다
+
+
+def test_korean_prices_ask_for_no_more_bars_than_the_page_gives():
+    """2026-12-31: 네이버 일봉 페이지가 3,000봉 넘는 요청을 403으로 거절하기 시작했다. FinanceDataReader는
+    언제나 6,000봉을 달라고 했고 거절을 '자료 없음'으로 바꿔 돌려줬다. 그날 밤 점검은 한국 보유 종목 전부를
+    '가격조회 실패'라고 알렸다. 이제 필요한 만큼만 직접 묻는다."""
+    page = _KrPage()
+    with _modules(requests=page, FinanceDataReader=_OLD_LIBRARY), swap((prices.time, "sleep", lambda s: None)):
+        for years in (1, 5, 30):
+            page.asked.clear()
+            got = prices._fetch("KR", "005930", years)
+            assert got is not None and not got.empty, f"{years}년: 시세가 비었다"
+            assert len(page.asked) == 1 and page.asked[0]["symbol"] == "005930", page.asked
+            assert page.asked[0]["count"] <= prices.KR_MAX_BARS, page.asked
+            want = page.days[page.days >= prices._first_day(years)][-prices.KR_MAX_BARS:]
+            assert list(got.index) == list(want), (years, len(got), len(want))            # 모자라게 받지도 않는다
+            assert list(got.columns) == ["open", "high", "low", "close", "adj_close", "volume"]
+            last = len(page.days) - 1
+            assert (got["open"].iloc[-1], got["high"].iloc[-1], got["low"].iloc[-1]) == (100 + last, 102 + last, 99 + last)
+            assert got["close"].iloc[-1] == got["adj_close"].iloc[-1] == 101 + last and got["volume"].iloc[-1] == 1000 + last
+    assert prices.kr_bars_needed(pd.Timestamp("2026-01-01"), pd.Timestamp("2027-01-01")) == 271   # 평일 261 + 여유 10
+    assert prices.kr_bars_needed(pd.Timestamp("1990-01-01"), pd.Timestamp("2027-01-01")) == prices.KR_MAX_BARS == 3000
+
+
+def test_a_refused_korean_price_is_asked_once_and_again_later():
+    """거절(4xx)은 곧바로 다시 물어도 같다: 한 번만 묻고 '못 받은 종목'에 적어 밤 스캔이 나중에 다시 묻게 한다
+    (세 번씩 물으면 2,500종목 스캔이 두 시간을 기다린다). 서버 오류(5xx)는 세 번 묻는다. 봉이 하나도 없는 코드는
+    실패가 아니라 '시세 없음'이다."""
+    slept = []
+    with swap((prices.time, "sleep", slept.append)):
+        for status, empty, asks, failed in ((403, False, 1, True), (429, False, 1, True), (503, False, 3, True),
+                                            (None, True, 1, False)):
+            page = _KrPage(status=status, empty=empty)
+            prices.failed.clear()
+            with _modules(requests=page, FinanceDataReader=_OLD_LIBRARY):
+                assert prices._fetch("KR", "005930", 1) is None
+            assert len(page.asked) == asks, (status, len(page.asked))
+            assert (("KR", "005930") in prices.failed) == failed, (status, prices.failed)
+    prices.failed.clear()
+    assert slept == [1, 2], slept                                                        # 기다린 것은 503 때 두 번뿐
+
+
+def test_korean_index_still_comes_from_the_library():
+    """지수(KS11)는 주식 코드가 아니다. 그 페이지에 묻지 않고 FinanceDataReader가 다른 곳에서 받는다."""
+    idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=300)
+    c = pd.Series(np.linspace(2500.0, 2600.0, 300), index=idx)
+    full = pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1})
+    page = _KrPage()
+    library = types.SimpleNamespace(DataReader=lambda t, start: full[full.index >= start])
+    with _modules(requests=page, FinanceDataReader=library):
+        got = prices._fetch("KR", "KS11", 1)
+    assert not page.asked and got is not None and got["close"].iloc[-1] == 2600.0
+
+
 # ------------------------------------------------------------------ 거절당한 종목
 def _bars(last_day: str, close: float = 20.0) -> pd.DataFrame:
     idx = pd.bdate_range(end=last_day, periods=60)

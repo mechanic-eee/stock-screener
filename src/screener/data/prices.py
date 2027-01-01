@@ -1,6 +1,7 @@
 """Fetch daily OHLCV with retries, caching to SQLite.
 
-KR via pykrx (adjusted), US via yfinance (keeps Adj Close). Internally we store
+KR via Naver's daily chart page (adjusted; an index via FinanceDataReader), US via yfinance (keeps
+Adj Close). Internally we store
 open/high/low/close/adj_close/volume; the cache returns a screening frame whose
 `close` is the adjusted close. Robustness (retries, backoff, optional sleep) is
 ported from the predecessor project's chunk fetchers.
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import time
 from datetime import datetime
 from typing import Optional
@@ -35,11 +37,60 @@ def _first_day(years: int) -> pd.Timestamp:
     return pd.Timestamp.now().normalize() - pd.Timedelta(days=years * 365 + 30)
 
 
-def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:
-    # FinanceDataReader returns adjusted prices; no KRX login needed.
-    import FinanceDataReader as fdr
+class Refused(Exception):
+    """The source turned the request away (HTTP 4xx). Asking again at once does not help, so _fetch
+    does not retry it; the name goes into `failed` and the nightly scan asks once more later."""
 
-    raw = fdr.DataReader(ticker, _first_day(years).strftime("%Y-%m-%d"))
+
+# Korean stocks: Naver's daily chart page, the one FinanceDataReader reads (adjusted prices, no login).
+# We ask it ourselves because FinanceDataReader (0.9.202) always asks for 6,000 bars and the page began
+# answering 403 to anything over 3,000 (2026-12-31; measured 2027-01-01: 3,000 answered, 3,200 refused,
+# with or without a browser User-Agent). FinanceDataReader turned that into an empty table and the words
+# '"005930" invalid symbol or has no data', so every Korean price came back as "no data": the 21:00
+# check reported 가격조회 실패 for every Korean holding and a scan would have found no Korean names.
+KR_DAILY_URL = "https://fchart.stock.naver.com/sise.nhn"
+KR_MAX_BARS = 3000          # about 12 years; a longer request gets the newest 3,000
+_KR_STOCK = re.compile(r"\d{4}[0-9A-HJ-NP-TV-Z][0-9KLMN]$")    # FinanceDataReader's own test for a stock code
+_KR_ITEM = re.compile(r'<item data="([^"]*)"')
+
+
+def kr_bars_needed(first: pd.Timestamp, today: Optional[pd.Timestamp] = None) -> int:
+    """How many daily bars reach back to `first`: every weekday since then and a margin (holidays only
+    make the real number smaller), at most KR_MAX_BARS."""
+    today = today if today is not None else pd.Timestamp.now().normalize()
+    days = max(0, (today - first).days)
+    return min(KR_MAX_BARS, math.ceil(days * 5 / 7) + 10)
+
+
+def _kr_daily(ticker: str, first: pd.Timestamp) -> Optional[pd.DataFrame]:
+    """Daily bars of one Korean stock from `first` on (Open/High/Low/Close/Volume, as FinanceDataReader
+    names them), or None when the page has no bars for that code."""
+    import requests
+
+    r = requests.get(KR_DAILY_URL, timeout=20,
+                     params={"timeframe": "day", "count": kr_bars_needed(first), "requestType": 0, "symbol": ticker})
+    if 400 <= r.status_code < 500:
+        raise Refused(f"the Korean price page answered {r.status_code}")
+    r.raise_for_status()
+    rows = [m.split("|") for m in _KR_ITEM.findall(r.text)]
+    rows = [x for x in rows if len(x) == 6]
+    if not rows:
+        return None
+    df = pd.DataFrame(rows, columns=["Date", "Open", "High", "Low", "Close", "Volume"])
+    df["Date"] = pd.to_datetime(df["Date"], format="%Y%m%d")
+    df = df.set_index("Date").apply(pd.to_numeric, errors="coerce").sort_index()
+    return df.loc[first:]
+
+
+def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:
+    first = _first_day(years)
+    if _KR_STOCK.match(ticker.upper()):
+        raw = _kr_daily(ticker.upper(), first)
+    else:
+        # an index (KS11) and anything else: FinanceDataReader, which reads those somewhere else
+        import FinanceDataReader as fdr
+
+        raw = fdr.DataReader(ticker, first.strftime("%Y-%m-%d"))
     if raw is None or raw.empty:
         return None
     raw = raw.rename(columns={"Open": "open", "High": "high", "Low": "low",
@@ -169,6 +220,9 @@ def _fetch(market: str, ticker: str, years: int, max_retries: int = 3) -> Option
             if df is None or df.empty:
                 return None
             return df.sort_index()[~df.sort_index().index.duplicated(keep="last")]
+        except Refused as e:
+            last_err = e
+            break
         except Exception as e:  # noqa: BLE001
             last_err = e
             if attempt < max_retries - 1:
