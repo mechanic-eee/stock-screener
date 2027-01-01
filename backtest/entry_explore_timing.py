@@ -3,7 +3,8 @@
 
   python backtest/entry_explore_timing.py        # 약 2분, 네트워크 없음
 
-월말 신호 뒤에 바로 사는 대신 조건이 맞을 때까지 기다리면 어떤가. 같은 풀 후보에 네 가지 진입 방식을 적용한다.
+신호 뒤에 바로 사는 대신 조건이 맞을 때까지 기다리면 어떤가. 같은 풀 후보(진입일 줄을 모두 합친 것)에 네 가지 진입 방식을 적용한다.
+통계는 달력 월 단위, "상위 15"는 운영 ATR 순위의 상위 15다.
   BASE   운영 그대로: 신호 다음 봉 시가
   DELAY  조건 없이 10봉 뒤 시가(기다리기만 한 효과를 따로 보기 위한 대조)
   BRK1   신호 뒤 20봉 안에 종가가 (신호일 종가 + 1 × ATR) 이상이 되면 그다음 봉 시가. 안 되면 사지 않는다
@@ -74,19 +75,24 @@ def variants(M: C.Market, s, si: int) -> dict[str, tuple[float, float, int]]:
     return out
 
 
+def mm(s: pd.Series) -> float:
+    s = s.dropna()
+    return float(E.month_mean(s, s.index).mean()) if len(s) else np.nan
+
+
 def main() -> int:
     rows = []
     for mk in E.MKS:
         M = C.Market(mk)
-        feat = pd.read_parquet(E.OUT / f"feat_{mk}.parquet")
-        f = feat[feat["pool"]][["ticker", "date", "k", "si", "top15", "sample"]].reset_index(drop=True)
+        feat, _ = E.load_lines(mk, with_targets=False)
+        f = feat[feat["pool"]][["ticker", "date", "si", "top15_ohlc", "sample", "line"]].reset_index(drop=True)
         recs = []
         for t, si in zip(f["ticker"], f["si"]):
             v = variants(M, M.series[t], int(si))
             recs.append({f"{name}_{x}": val for name, tup in v.items() for x, val in zip(("R", "stop", "hold"), tup)})
         r = pd.concat([f, pd.DataFrame(recs)], axis=1)
         for smp in ("disc", "hold"):
-            for grp, mask in (("pool", np.ones(len(r), bool)), ("top15", r["top15"].to_numpy(bool))):
+            for grp, mask in (("pool", np.ones(len(r), bool)), ("top15", r["top15_ohlc"].to_numpy(bool))):
                 g = r[mask & (r["sample"] == smp).to_numpy()]
                 base = g.groupby("date")["BASE_R"].mean()
                 for name in ("BASE", "DELAY", "BRK1", "HI20", "DIP1"):
@@ -94,14 +100,14 @@ def main() -> int:
                     valid = g[g[f"{name}_R"].notna()]
                     per_sig = valid.groupby("date")[f"{name}_R"].mean()
                     d = (per_sig - base).dropna()
-                    s = E.summarize(d.to_numpy(), 11)
+                    s = E.summarize(E.month_mean(d, d.index).to_numpy(), 11)
                     by = filled.groupby("date")
-                    rows.append({"market": mk, "sample": smp, "group": grp, "entry": name, "n_dates": int(per_sig.notna().sum()),
+                    rows.append({"market": mk, "sample": smp, "group": grp, "entry": name, "n_dates": int(per_sig.notna().sum()), "n_months": s["n_dates"],
                                  "fill_share": float(len(filled) / len(valid)) if len(valid) else np.nan,
-                                 "R_per_trade": float(by[f"{name}_R"].mean().mean()) if len(filled) else np.nan,
-                                 "stop_share": float(by[f"{name}_stop"].mean().mean()) if len(filled) else np.nan,
+                                 "R_per_trade": mm(by[f"{name}_R"].mean()) if len(filled) else np.nan,
+                                 "stop_share": mm(by[f"{name}_stop"].mean()) if len(filled) else np.nan,
                                  "hold_sessions": float(filled[f"{name}_hold"].mean()) if len(filled) else np.nan,
-                                 "R_per_signal": float(per_sig.mean()), "d_vs_base": s["mean"], "d_t": s["t_nw"], "d_lo": s["lo"], "d_hi": s["hi"],
+                                 "R_per_signal": mm(per_sig), "d_vs_base": s["mean"], "d_t": s["t_nw"], "d_lo": s["lo"], "d_hi": s["hi"],
                                  "d_share_pos": s["share_pos"]})
         print(f"[{mk}] 진입 방식 5가지 끝", flush=True)
     out = pd.DataFrame(rows)

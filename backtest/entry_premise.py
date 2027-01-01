@@ -7,7 +7,7 @@
       종목 유형(보통주 여부)은 DB의 tickers 표에서 읽는다(읽기 전용, immutable).
 월말마다: 252봉 이상 이력 · 신호 봉이 7일 넘게 낡지 않음 · 운영 유동성 하한(20일 중앙 거래대금, 최저가) 통과 종목을
   5년(있는 만큼) 종가 고점 대비 하락률로 폭락(≥ 50%) / 중간(30 ~ 50%) / 나머지(< 30%) 로 나눈다.
-목표: 종가 기준 이후 60·120·250 시장 거래일 수익 − 같은 창의 지수 수익. 끊긴 종목은 마지막 종가까지 보유.
+목표: 종가 기준 이후 60·120·250 시장 거래일 수익 − 같은 창의 지수 수익(미국은 총수익지수). 끊긴 종목은 마지막 종가까지 보유.
 
 출력: exports/entry_premise_dates_{KR,US}.csv · entry_premise_summary.csv · entry_premise_years.csv · entry_premise_meta.json
 """
@@ -49,6 +49,7 @@ def build(mk: str, db: str) -> tuple[pd.DataFrame, dict]:
     b = b[b["market"] == mk].sort_values("date")
     bench = b["close"].to_numpy(float)
     assert len(bench) == len(calv)
+    bench = E.index_tr(mk, calv, bench)               # 미국은 총수익지수(수정 A3): 주가에 배당이 들어 있다
     common = common_tickers(db, mk)
     ended = dict(zip(meta["ticker"], meta["ended"]))
     deli = dict(zip(meta["ticker"], meta["delisted_file"]))

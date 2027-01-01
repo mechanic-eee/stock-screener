@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """entry_lib.py — 진입 조건 검증(2027-01-01)의 공용 함수. 네트워크 없음, 운영 코드 변경 없음.
 
-사전 등록: exports/entry_prereg_2027-01-01.md
+사전 등록: exports/entry_prereg_2027-01-01.md · 수정: exports/entry_prereg_amendment_2027-01-01.md
 
-  후보(행)   = 월말 패널(tmsim_panel)에서 펀더 4신호가 있고 순위(L)가 매겨지며 다음 거래일에 살 수 있는 종목.
+  줄(line)   = 진입일. 한국 월말·8일·15일·22일, 미국 월말·15일(수정 A2). 옮긴 줄의 패널은 독립 검증이 같은 함수로 만든 것을 복사해 쓴다.
+  후보(행)   = 후보 패널(tmsim_panel)에서 펀더 4신호가 있고 순위(L)가 매겨지며 다음 거래일에 살 수 있는 종목.
                게이트 통과 여부(ATR% ≤ 8, 부도 이중확인)는 열로 남긴다. `pool` = 계좌 시뮬레이터의 무작위 풀과 같은 집합,
                `top15` = 시뮬레이터가 순위대로 사는 후보와 같은 집합(build_candidates 가 tmsim_core 와 대조한다).
+  순위       = 두 가지(수정 A1). `L_ohlc`·`rank_ohlc`·`top15_ohlc` = 운영 ATR(OHLC) 점수로 합성한 순위(기준),
+               `L`·`rank`·`top15` = 패널의 종가 ATR 점수 그대로(연구 정의, 둘째 줄).
   특징(열)   = 신호 봉(T 이하 마지막 거래 봉)까지의 가격·거래량만으로 계산한다. 재무는 패널이 이미 시점 고정으로 붙였다.
   목표(열)   = entry_targets.py 가 따로 만든다(사전 등록을 커밋한 뒤에만 계산한다).
   통계       = 날짜별 순위상관(IC), 상·하위 3분위 차이, 달 블록 부트스트랩, Newey-West t.
@@ -56,28 +59,108 @@ PANEL_KEEP = ["ticker", "date", "pos", "ended", "delisted_file", "close_T", "tur
               "_score_gross_profit", "_score_share_issuance"]
 
 
+LINES = {"KR": ("me", "d08", "d15", "d22"), "US": ("me", "d15")}        # 진입일 줄(수정 A2)
+LINE_NAME = {"me": "월말", "d08": "8일", "d15": "15일", "d22": "22일"}
+ATR_DEFS = ("ohlc", "close")                                          # 순위의 ATR 점수: 운영 정의(기준) · 연구 정의(둘째 줄)
+_W: dict = {}
+
+
 def sample_of(dates) -> np.ndarray:
     d = pd.to_datetime(pd.Series(dates))
     return np.where(d <= SPLIT, "disc", "hold")
 
 
-# --------------------------------------------------------------------------- 후보
-def build_candidates(M: C.Market) -> tuple[pd.DataFrame, dict]:
-    """tmsim_core.Market._build 와 같은 규칙으로 후보 표를 만든다(게이트 탈락도 열로 남긴다).
+def l_weights() -> np.ndarray:
+    if "w" not in _W:
+        _W["w"] = D.l_weights()
+    return _W["w"]
 
-    반환 (cand, check). check = 시뮬레이터의 pool·top 과 종목 집합이 날짜마다 같은지."""
-    p = pd.read_parquet(C.TM / f"panel_{M.mk}.parquet")
+
+def cal_years(dates: np.ndarray) -> float:
+    """달력 햇수(수정 A3): 연 환산의 분모."""
+    return float((dates[-1] - dates[0]) / np.timedelta64(1, "D")) / 365.25
+
+
+# --------------------------------------------------------------------------- 줄·패널·지수
+def panel_df(mk: str, line: str) -> pd.DataFrame:
+    fp = C.TM / f"panel_{mk}.parquet" if line == "me" else OUT / "lines" / f"panel_{mk}_{line}.parquet"
+    p = pd.read_parquet(fp)
     p["date"] = pd.to_datetime(p["date"])
-    S = p[[f"_score_{k}" for k in D.L_KEYS]].to_numpy(dtype=float)
-    p["L"] = WL.composite(S, D.l_weights())
+    return p
+
+
+def ohlc_atr_panel(M: C.Market, p: pd.DataFrame) -> pd.DataFrame:
+    """패널의 `_score_atr_risk`(종가 ATR)를 운영 정의(OHLC true range의 ATR 14 ÷ 종가 → 운영 점수곡선)로 바꾼 사본.
+    OHLC가 없는 종목(재무가 한 번도 없던 종목 — 어차피 후보가 못 된다)은 독립 검증의 두 번째 구현과 같이
+    종가 ATR% × (두 정의의 중앙 비율)로 어림한다."""
+    from screener.scoring import atr_risk_score
+
+    p2 = p.copy()
+    pct = np.full(len(p2), np.nan)
+    for i, (t, T) in enumerate(zip(p2["ticker"].to_numpy(), p2["date"].to_numpy())):
+        s = M.series.get(t)
+        if s is None:
+            continue
+        si = int(np.searchsorted(s.dates, T, side="right")) - 1
+        if si < 14:
+            continue
+        pct[i] = s.atr14[si] / s.close[si] * 100.0
+    co = p2["_val_atr_risk"].to_numpy(dtype=float)
+    both = np.isfinite(pct) & np.isfinite(co) & (co > 0)
+    ratio = float(np.median(pct[both] / co[both])) if both.any() else np.nan
+    approx = np.where(np.isfinite(pct), pct, co * ratio)
+    p2["_score_atr_risk"] = [float(atr_risk_score(x)) if np.isfinite(x) else np.nan for x in approx]
+    p2.attrs["atr_ratio_median"] = ratio
+    return p2
+
+
+def relist(M: C.Market, p: pd.DataFrame) -> C.Market:
+    """같은 시세 위에서 후보 목록만 다시 짓는다(줄·순위 정의를 바꿀 때). 포지션 경로 캐시는 날짜 번호에 묶여 있어 비운다."""
+    M._paths = {}
+    M._build(p)
+    return M
+
+
+def bench_tr(M: C.Market) -> np.ndarray:
+    """지수 대비 비교에 쓰는 지수(수정 A3). 미국 = S&P 500 총수익지수(달력에 맞춰 정렬), 한국 = KOSPI 그대로."""
+    return index_tr(M.mk, M.cal, M.bench)
+
+
+def index_tr(mk: str, cal: np.ndarray, price_index: np.ndarray) -> np.ndarray:
+    """달력 cal 에 맞춘 비교용 지수: 미국은 총수익지수 파일, 한국은 넘겨받은 가격지수 그대로."""
+    if mk != "US":
+        return price_index
+    t = pd.read_parquet(OUT / "us_SP500TR.parquet")
+    s = pd.Series(t["close"].to_numpy(dtype=float), index=pd.to_datetime(t["date"])).sort_index()
+    out = s.reindex(pd.DatetimeIndex(cal)).ffill().to_numpy(dtype=float)
+    if not np.isfinite(out).all():
+        raise SystemExit("총수익지수에 빈 날짜가 있다")
+    return out
+
+
+# --------------------------------------------------------------------------- 후보
+def build_candidates(M: C.Market, p: pd.DataFrame, line: str = "me") -> tuple[pd.DataFrame, dict]:
+    """tmsim_core.Market._build 와 같은 규칙으로 후보 표를 만든다(게이트 탈락도 열로 남긴다). 순위는 두 정의 모두 붙인다.
+
+    반환 (cand, check). check = 두 순위 정의에서 시뮬레이터의 pool·top 과 종목 집합이 날짜마다 같은지. 끝나면 M 은 p(연구 정의)로 지어져 있다."""
+    p = p.copy()
+    p2 = ohlc_atr_panel(M, p)
+    w = l_weights()
+    cols = [f"_score_{k}" for k in D.L_KEYS]
+    p["L"] = WL.composite(p[cols].to_numpy(dtype=float), w)
+    p["L_ohlc"] = WL.composite(p2[cols].to_numpy(dtype=float), w)
+    p["atr_score_ohlc"] = p2["_score_atr_risk"].to_numpy(dtype=float)
     p["fund4"] = p[[f"_score_{k}" for k in D.FUND4]].notna().all(axis=1).to_numpy()
     n_cohort = p.groupby("date").size()
-    q = p[p["fund4"] & p["L"].notna()].sort_values(["date", "L", "ticker"], ascending=[True, False, True]).copy()
+    q = p[p["fund4"] & p["L"].notna()].sort_values(["date", "L_ohlc", "ticker"], ascending=[True, False, True]).copy()
+    q["rank_ohlc"] = q.groupby("date").cumcount() + 1
+    q = q.sort_values(["date", "L", "ticker"], ascending=[True, False, True])
     q["rank"] = q.groupby("date").cumcount() + 1
     n_fund4 = q.groupby("date").size()
+    relist(M, p)
     kof = {T: k for k, T in enumerate(M.dates)}
     rows, dropped = [], {"no_series": 0, "stale": 0, "no_entry": 0}
-    for r in q[PANEL_KEEP + ["L", "rank"]].to_dict("records"):
+    for r in q[PANEL_KEEP + ["L", "rank", "L_ohlc", "rank_ohlc", "atr_score_ohlc"]].to_dict("records"):
         T = r["date"]
         k = kof[T]
         cp = M.cp[k]
@@ -103,20 +186,32 @@ def build_candidates(M: C.Market) -> tuple[pd.DataFrame, dict]:
     cand = pd.DataFrame(rows)
     cand["pool"] = cand["gate_atr"] & cand["gate_distress"]
     cand["top15"] = cand["pool"] & (cand["rank"] <= C.RANK_CUT)
+    cand["top15_ohlc"] = cand["pool"] & (cand["rank_ohlc"] <= C.RANK_CUT)
     cand["market"] = M.mk
+    cand["line"] = line
     cand["sample"] = sample_of(cand["date"])
-    # 시뮬레이터와 대조
-    bad_pool = bad_top = 0
+    cand["month"] = cand["date"].dt.strftime("%Y-%m")
+    # 시뮬레이터와 대조: 연구 정의(지금 M), 그다음 운영 ATR 정의로 다시 지어서
+    bad_pool = bad_top = bad_top_o = 0
     for k in range(len(M.dates)):
         g = cand[cand["k"] == k]
         if set(g.loc[g["pool"], "ticker"]) != {c.ticker for c in M.pool[k]}:
             bad_pool += 1
         if list(g.loc[g["top15"]].sort_values("rank")["ticker"]) != [c.ticker for c in M.top[k]]:
             bad_top += 1
-    check = {"dates": len(M.dates), "rows": int(len(cand)), "pool_rows": int(cand["pool"].sum()),
-             "top15_rows": int(cand["top15"].sum()), "dates_pool_mismatch": bad_pool, "dates_top_mismatch": bad_top,
-             "dropped": dropped}
-    return cand.sort_values(["date", "rank"]).reset_index(drop=True), check
+    relist(M, p2)
+    for k in range(len(M.dates)):
+        g = cand[cand["k"] == k]
+        if list(g.loc[g["top15_ohlc"]].sort_values("rank_ohlc")["ticker"]) != [c.ticker for c in M.top[k]]:
+            bad_top_o += 1
+    relist(M, p)
+    both = cand[cand["top15"] | cand["top15_ohlc"]]
+    check = {"line": line, "dates": len(M.dates), "rows": int(len(cand)), "pool_rows": int(cand["pool"].sum()),
+             "top15_rows": int(cand["top15"].sum()), "top15_ohlc_rows": int(cand["top15_ohlc"].sum()),
+             "dates_pool_mismatch": bad_pool, "dates_top_mismatch": bad_top, "dates_top_ohlc_mismatch": bad_top_o,
+             "top15_common_mean": float((both["top15"] & both["top15_ohlc"]).groupby(both["k"]).sum().mean()),
+             "atr_ratio_median": p2.attrs.get("atr_ratio_median"), "dropped": dropped}
+    return cand.sort_values(["date", "rank_ohlc"]).reset_index(drop=True), check
 
 
 # --------------------------------------------------------------------------- 가격 특징 (신호 봉 si 까지만 본다)
@@ -210,7 +305,21 @@ def date_features(M: C.Market, cand: pd.DataFrame) -> pd.DataFrame:
         rows.append(rec)
     out = pd.DataFrame(rows)
     out["sample"] = sample_of(out["date"])
+    out["month"] = out["date"].dt.strftime("%Y-%m")
+    out["line"] = cand["line"].iloc[0] if "line" in cand.columns and len(cand) else "me"
     return out
+
+
+def load_lines(mk: str, lines=None, with_targets: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """줄을 합친 (특징 + 목표) 표와 날짜 표. 줄마다 신호일이 달라 (date, ticker)는 겹치지 않는다."""
+    fs, ds = [], []
+    for line in (lines or LINES[mk]):
+        f = pd.read_parquet(OUT / f"feat_{mk}_{line}.parquet")
+        if with_targets:
+            f = f.merge(pd.read_parquet(OUT / f"tgt_{mk}_{line}.parquet"), on=["ticker", "date"], how="left")
+        fs.append(f)
+        ds.append(pd.read_parquet(OUT / f"dates_{mk}_{line}.parquet"))
+    return pd.concat(fs, ignore_index=True), pd.concat(ds, ignore_index=True).sort_values("date").reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- 통계
@@ -302,3 +411,39 @@ def summarize(series: np.ndarray, lags: int) -> dict:
     s = s[np.isfinite(s)]
     return {"mean": m, "t_nw": t, "n_dates": n, "lo": bb["lo"], "hi": bb["hi"], "p_pos": bb["p_pos"],
             "share_pos": float((s > 0).mean()) if len(s) else np.nan}
+
+
+# --------------------------------------------------------------------------- 달력 월 단위(수정 A2)
+def per_month(df: pd.DataFrame, feat: str, target: str, min_names: int = 20) -> pd.DataFrame:
+    """날짜별 IC·3분위 평균을 신호일의 달력 월마다 평균한 월 시계열(줄을 합친 표본에서 같은 달의 날짜는 한 덩어리로 다룬다)."""
+    pdx = per_date(df, feat, target, min_names)
+    if pdx.empty:
+        return pd.DataFrame(columns=["month", "ic", "top", "bot", "all", "n", "n_dates"])
+    pdx["month"] = pd.to_datetime(pdx["date"]).dt.strftime("%Y-%m")
+    g = pdx.groupby("month", sort=True)
+    out = g[["ic", "top", "bot", "all", "n"]].mean()
+    out["n_dates"] = g["ic"].count()
+    return out.reset_index()
+
+
+def month_mean(values: pd.Series, dates) -> pd.Series:
+    """날짜에 매긴 값을 달력 월마다 평균한 시계열(월 순서)."""
+    m = pd.to_datetime(pd.Series(np.asarray(dates))).dt.strftime("%Y-%m").to_numpy()
+    return pd.Series(np.asarray(values, dtype=float)).groupby(m).mean().sort_index()
+
+
+def month_blocks(months: np.ndarray, block: int = BOOT_BLOCK, B: int = BOOT_B, seed: int = BOOT_SEED) -> list[np.ndarray]:
+    """관측(신호일)마다 달력 월이 붙은 자료를 12개월 원형 블록으로 다시 뽑는 위치 배열 B벌. 같은 달의 관측은 함께 움직인다."""
+    u, inv = np.unique(np.asarray(months), return_inverse=True)
+    M = len(u)
+    if M <= block:
+        return []
+    members = [np.flatnonzero(inv == i) for i in range(M)]
+    rng = np.random.default_rng(seed)
+    nb = int(np.ceil(M / block))
+    starts = rng.integers(0, M, size=(B, nb))
+    out = []
+    for b in range(B):
+        ms = ((starts[b][:, None] + np.arange(block)[None, :]) % M).reshape(-1)[:M]
+        out.append(np.concatenate([members[m] for m in ms]))
+    return out

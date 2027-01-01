@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """entry_hypo.py — 사전 등록한 가설 14개를 발견 표본에서, 그다음 그대로 보류 표본에서 검정한다. 네트워크 없음.
 
-  python backtest/entry_hypo.py            # 약 1분
+  python backtest/entry_hypo.py                                  # 기준: 진입일 줄을 모두 합친 표본 · 운영 ATR 순위 (약 2분)
+  python backtest/entry_hypo.py --lines me --rank close --tag r1  # 둘째 줄: 월말만 · 종가 ATR 순위(1차 실행과 같은 표본)
 
-입력: exports/exit_ohlc_cache/tmsim/entry/{feat,tgt,dates}_{KR,US}.parquet
-출력: exports/entry_hypo_stats.csv     — 가설 × 시장 × 표본 × 모집단 × 목표: IC 평균·t·구간·3분위 차이
+입력: exports/exit_ohlc_cache/tmsim/entry/{feat,tgt,dates}_{mk}_{line}.parquet
+출력(꼬리표가 있으면 파일 이름 끝에 붙는다):
+      exports/entry_hypo_stats.csv     — 가설 × 시장 × 표본 × 모집단 × 목표: IC 평균·t·구간·3분위 차이
       exports/entry_hypo_levels.csv    — 3분위 묶음의 수준(op_R·손절 비율·지수 대비 수익)
-      exports/entry_hypo_perdate.csv   — 주 목표(op_R)의 날짜별 IC
+      exports/entry_hypo_perdate.csv   — 주 목표(op_R)의 날짜별 IC(줄·달 표시)
+      exports/entry_hypo_lines.csv     — 주 목표 IC의 줄별 평균
+      exports/entry_hypo_datelevel.csv — H9·T1·T2(신호일 단위)
       exports/entry_hypo_verdict.csv · entry_hypo_verdict.json — 사전 등록 §4의 판정
-정의·기준: exports/entry_prereg_2027-01-01.md §3 ~ §4
+      exports/entry_dates_{KR,US}.csv  — 신호일마다의 지수 상태와 그 묶음의 성적
+정의·기준: exports/entry_prereg_2027-01-01.md §3 ~ §4, 수정 A1·A2.
+  통계의 단위는 달력 월이다: 날짜별 IC·3분위 차이를 신호일의 달마다 평균한 월 시계열에 Newey-West t와 12개월 블록 부트스트랩을 적용한다.
 """
 from __future__ import annotations
 
+import argparse
 import json
 
 import numpy as np
@@ -33,13 +40,12 @@ T_STRICT, T_MOD, T_HOLD, SHARE_HOLD = 2.91, 1.96, 1.65, 0.60
 BIG_CAP = 3e11            # 한국 보조 점검: 시점 고정 시총 3,000억 원 이상
 
 
-def load(mk: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    f = pd.read_parquet(E.OUT / f"feat_{mk}.parquet")
-    t = pd.read_parquet(E.OUT / f"tgt_{mk}.parquet")
-    d = pd.read_parquet(E.OUT / f"dates_{mk}.parquet")
-    df = f.merge(t, on=["ticker", "date"], how="left")
-    pr = df[df["pool"]].groupby("date")["L"].rank(ascending=False, method="first")
-    df["pool_rank"] = pr
+def load(mk: str, lines=None, rank: str = "ohlc") -> tuple[pd.DataFrame, pd.DataFrame]:
+    """줄을 합친 표. `Lr`·`rank_r`·`top15_r` = 고른 순위 정의(ohlc = 운영 ATR 순위, close = 연구 정의)."""
+    df, d = E.load_lines(mk, lines)
+    df["Lr"] = df["L_ohlc"] if rank == "ohlc" else df["L"]
+    df["top15_r"] = df["top15_ohlc"] if rank == "ohlc" else df["top15"]
+    df["pool_rank"] = df[df["pool"]].groupby("date")["Lr"].rank(ascending=False, method="first")
     df["top50"] = df["pool"] & (df["pool_rank"] <= 50)
     return df, d
 
@@ -77,16 +83,11 @@ def nw_ols(y: np.ndarray, x: np.ndarray, lags: int) -> tuple[float, float]:
     return float(beta[1]), float(beta[1] / se)
 
 
-def boot_stat(fn, arrays: list[np.ndarray], block: int = E.BOOT_BLOCK, B: int = E.BOOT_B, seed: int = E.BOOT_SEED) -> tuple[float, float]:
-    """여러 시계열을 같은 달 블록으로 다시 뽑아 fn(...)의 95% 구간."""
-    n = len(arrays[0])
-    if n <= block:                      # 달이 블록 길이 이하면 구간을 내지 않는다
+def boot_stat(fn, arrays: list[np.ndarray], months: np.ndarray, B: int = E.BOOT_B) -> tuple[float, float]:
+    """여러 시계열(신호일 단위)을 같은 달력 월 블록(12개월)으로 다시 뽑아 fn(...)의 95% 구간."""
+    idx = E.month_blocks(months, B=B)
+    if not idx:
         return np.nan, np.nan
-    bl = max(1, min(block, n))
-    rng = np.random.default_rng(seed)
-    nb = int(np.ceil(n / bl))
-    starts = rng.integers(0, n, size=(B, nb))
-    idx = ((starts[:, :, None] + np.arange(bl)[None, None, :]) % n).reshape(B, nb * bl)[:, :n]
     vals = np.array([fn(*[a[ix] for a in arrays]) for ix in idx])
     vals = vals[np.isfinite(vals)]
     if len(vals) < B * 0.5:
@@ -104,33 +105,44 @@ def spearman(x: np.ndarray, y: np.ndarray) -> float:
     return E.ic_one(x, y, min_names=8)
 
 
-def run_market(mk: str):
-    df, dts = load(mk)
-    stats, levels, perdate, verdict = [], [], [], {}
+def run_market(mk: str, lines, rank: str):
+    df, dts = load(mk, lines, rank)
+    nl = len(lines)
+    line_of = dict(zip(dts["date"], dts["line"]))
+    stats, levels, perdate, byline, verdict = [], [], [], [], {}
     for uname, mask in universes(df, mk).items():
         for smp in ("disc", "hold"):
             base = df[mask & (df["sample"] == smp)]
             for hid, feat, sign, sub in HYP + SECONDARY:
                 g = subset(base, sub)
                 for tg in IC_TARGETS:
-                    pdx = E.per_date(g, feat, tg)
-                    s = E.summarize(pdx["ic"].to_numpy(), LAGS[tg])
-                    sp = E.summarize((pdx["top"] - pdx["bot"]).to_numpy(), LAGS[tg])
+                    pm = E.per_month(g, feat, tg)
+                    s = E.summarize(pm["ic"].to_numpy(), LAGS[tg])
+                    sp = E.summarize((pm["top"] - pm["bot"]).to_numpy(), LAGS[tg])
                     stats.append({"market": mk, "universe": uname, "sample": smp, "hyp": hid, "feature": feat, "sign": sign,
-                                  "target": tg, "n_dates": s["n_dates"], "n_names": float(pdx["n"].mean()), "ic": s["mean"],
+                                  "target": tg, "n_months": s["n_dates"], "n_dates": int(pm["n_dates"].sum()) if len(pm) else 0,
+                                  "n_names": float(pm["n"].mean()) if len(pm) else np.nan, "ic": s["mean"],
                                   "t_nw": s["t_nw"], "lo": s["lo"], "hi": s["hi"], "share_pos": s["share_pos"],
                                   "spread": sp["mean"], "spread_t": sp["t_nw"], "spread_lo": sp["lo"], "spread_hi": sp["hi"],
-                                  "top": float(pdx["top"].mean()), "bot": float(pdx["bot"].mean()), "all": float(pdx["all"].mean())})
+                                  "top": float(pm["top"].mean()) if len(pm) else np.nan, "bot": float(pm["bot"].mean()) if len(pm) else np.nan,
+                                  "all": float(pm["all"].mean()) if len(pm) else np.nan})
                     if tg == PRIMARY and uname == "pool":
+                        pdx = E.per_date(g, feat, tg)
+                        pdx["line"] = pdx["date"].map(line_of)
                         for r in pdx.itertuples():
-                            perdate.append({"market": mk, "sample": smp, "hyp": hid, "date": str(pd.Timestamp(r.date).date()),
+                            perdate.append({"market": mk, "sample": smp, "hyp": hid, "line": r.line, "date": str(pd.Timestamp(r.date).date()),
                                             "ic": r.ic, "top": r.top, "bot": r.bot, "all": r.all, "n": r.n})
+                        for ln, x in pdx.groupby("line"):
+                            byline.append({"market": mk, "sample": smp, "hyp": hid, "line": ln, "n_dates": int(x["ic"].notna().sum()),
+                                           "ic": float(x["ic"].mean()), "share_pos": float((x["ic"].dropna() > 0).mean()),
+                                           "spread": float((x["top"] - x["bot"]).mean())})
                 for tg in LEVEL_TARGETS:
-                    pdx = E.per_date(g, feat, tg)
-                    sp = E.summarize((pdx["top"] - pdx["bot"]).to_numpy(), LAGS[tg])
+                    pm = E.per_month(g, feat, tg)
+                    sp = E.summarize((pm["top"] - pm["bot"]).to_numpy(), LAGS[tg])
                     levels.append({"market": mk, "universe": uname, "sample": smp, "hyp": hid, "feature": feat, "target": tg,
-                                   "n_dates": sp["n_dates"], "top": float(pdx["top"].mean()), "bot": float(pdx["bot"].mean()),
-                                   "all": float(pdx["all"].mean()), "spread": sp["mean"], "spread_lo": sp["lo"], "spread_hi": sp["hi"]})
+                                   "n_months": sp["n_dates"], "top": float(pm["top"].mean()) if len(pm) else np.nan,
+                                   "bot": float(pm["bot"].mean()) if len(pm) else np.nan, "all": float(pm["all"].mean()) if len(pm) else np.nan,
+                                   "spread": sp["mean"], "spread_lo": sp["lo"], "spread_hi": sp["hi"]})
     st = pd.DataFrame(stats)
 
     # ---- 판정: 종목 가설
@@ -141,34 +153,35 @@ def run_market(mk: str):
     for hid, feat, sign, sub in HYP:
         d, h = row(hid, "disc"), row(hid, "hold")
         verdict[hid] = judge(sign, d["ic"], d["t_nw"], d["lo"], d["hi"], d["spread"], h["ic"], h["t_nw"], h["share_pos"],
-                             extra={"feature": feat, "disc_n": int(d["n_dates"]), "hold_n": int(h["n_dates"]),
-                                    "disc_spread": d["spread"], "hold_spread": h["spread"],
+                             extra={"feature": feat, "disc_n": int(d["n_months"]), "hold_n": int(h["n_months"]),
+                                    "disc_spread": d["spread"], "disc_spread_lo": d["spread_lo"], "disc_spread_hi": d["spread_hi"],
+                                    "hold_spread": h["spread"], "hold_spread_lo": h["spread_lo"], "hold_spread_hi": h["spread_hi"],
                                     "disc_stop60_ic": row(hid, "disc", tg="stop60")["ic"], "hold_stop60_ic": row(hid, "hold", tg="stop60")["ic"],
                                     "disc_fwd250_ic": row(hid, "disc", tg="fwd_250")["ic"], "hold_fwd250_ic": row(hid, "hold", tg="fwd_250")["ic"],
                                     "disc_top50_ic": row(hid, "disc", "top50")["ic"], "hold_top50_ic": row(hid, "hold", "top50")["ic"]})
 
-    # ---- H9: 퀄리티 IC × 레짐
+    # ---- H9: 퀄리티 IC × 레짐 (신호일 단위, 달 블록)
     pool = df[df["pool"]]
     date_rows = []
     for smp in ("disc", "hold"):
         g = pool[pool["sample"] == smp]
-        pdx = E.per_date(g, "quality2", PRIMARY).merge(dts[["date", "idx_above200"]], on="date")
+        pdx = E.per_date(g, "quality2", PRIMARY).merge(dts[["date", "idx_above200", "month"]], on="date").sort_values("date")
         y, below = pdx["ic"].to_numpy(float), (~pdx["idx_above200"].to_numpy(bool)).astype(float)
         ok = np.isfinite(y)
-        y, below = y[ok], below[ok]
-        nb, na = int(below.sum()), int((1 - below).sum())
+        y, below, mo = y[ok], below[ok], pdx["month"].to_numpy()[ok]
+        nb, na = len(np.unique(mo[below > 0.5])), len(np.unique(mo[below < 0.5]))
         if nb >= 4 and na >= 4:
-            b, t = nw_ols(y, below, LAGS[PRIMARY])
-            lo, hi = boot_stat(diff_by_dummy, [y, below])
+            b, t = nw_ols(y, below, LAGS[PRIMARY] * nl)
+            lo, hi = boot_stat(diff_by_dummy, [y, below], mo)
         else:
             b, t, lo, hi = np.nan, np.nan, np.nan, np.nan
         date_rows.append({"market": mk, "sample": smp, "hyp": "H9", "stat": "IC(아래) − IC(위)", "value": b, "t_nw": t, "lo": lo, "hi": hi,
-                          "n_a": nb, "n_b": na, "mean_a": float(y[below > 0.5].mean()) if nb else np.nan,
-                          "mean_b": float(y[below < 0.5].mean()) if na else np.nan})
+                          "n_a": int((below > 0.5).sum()), "n_b": int((below < 0.5).sum()), "months_a": nb, "months_b": na,
+                          "mean_a": float(y[below > 0.5].mean()) if nb else np.nan, "mean_b": float(y[below < 0.5].mean()) if na else np.nan})
 
-    # ---- T1 · T2: 날짜 단위
-    top = df[df["top15"]].groupby("date").agg(top_op_R=("op_R", "mean"), top_op_R_2t=("op_R_2t", "mean"), top_xs_250=("xs_250", "mean"),
-                                              top_stop60=("stop60", "mean"), top_op_xs=("op_xs", "mean"))
+    # ---- T1 · T2: 신호일 단위
+    top = df[df["top15_r"]].groupby("date").agg(top_op_R=("op_R", "mean"), top_op_R_2t=("op_R_2t", "mean"), top_xs_250=("xs_250", "mean"),
+                                                top_stop60=("stop60", "mean"), top_op_xs=("op_xs", "mean"))
     pl = pool.groupby("date").agg(pool_op_R=("op_R", "mean"), pool_op_R_2t=("op_R_2t", "mean"), pool_xs_250=("xs_250", "mean"),
                                   pool_xs_120=("xs_120", "mean"), pool_xs_60=("xs_60", "mean"), pool_stop60=("stop60", "mean"),
                                   pool_op_xs=("op_xs", "mean"), pool_fwd_250=("fwd_250", "mean"))
@@ -179,26 +192,27 @@ def run_market(mk: str):
             y = g[tg].to_numpy(float)
             ab = g["idx_above200"].to_numpy(bool).astype(float)
             ok = np.isfinite(y)
-            yy, aa = y[ok], ab[ok]
-            na, nb = int(aa.sum()), int((1 - aa).sum())
-            if na >= 4 and nb >= 4:
-                b, t = nw_ols(yy, aa, 11)
-                lo, hi = boot_stat(diff_by_dummy, [yy, aa])
+            yy, aa, mo = y[ok], ab[ok], g["month"].to_numpy()[ok]
+            ma, mb = len(np.unique(mo[aa > 0.5])), len(np.unique(mo[aa < 0.5]))
+            if ma >= 4 and mb >= 4:
+                b, t = nw_ols(yy, aa, 11 * nl)
+                lo, hi = boot_stat(diff_by_dummy, [yy, aa], mo)
             else:
                 b, t, lo, hi = np.nan, np.nan, np.nan, np.nan
             date_rows.append({"market": mk, "sample": smp, "hyp": "T1", "target": tg, "stat": "평균(위) − 평균(아래)", "value": b,
-                              "t_nw": t, "lo": lo, "hi": hi, "n_a": na, "n_b": nb,
-                              "mean_a": float(yy[aa > 0.5].mean()) if na else np.nan, "mean_b": float(yy[aa < 0.5].mean()) if nb else np.nan})
+                              "t_nw": t, "lo": lo, "hi": hi, "n_a": int((aa > 0.5).sum()), "n_b": int((aa < 0.5).sum()), "months_a": ma, "months_b": mb,
+                              "mean_a": float(yy[aa > 0.5].mean()) if ma else np.nan, "mean_b": float(yy[aa < 0.5].mean()) if mb else np.nan})
             x = g["breadth_ma200"].to_numpy(float)[ok]
-            if len(yy) >= 8:
+            if len(np.unique(mo)) >= 8:
                 rho = spearman(x, yy)
                 rk = E.WL.rankdata(x) / len(x)
-                _, t2 = nw_ols(yy, rk, 11)
-                lo2, hi2 = boot_stat(spearman, [x, yy])
+                _, t2 = nw_ols(yy, rk, 11 * nl)
+                lo2, hi2 = boot_stat(spearman, [x, yy], mo)
             else:
                 rho, t2, lo2, hi2 = np.nan, np.nan, np.nan, np.nan
-            date_rows.append({"market": mk, "sample": smp, "hyp": "T2", "target": tg, "stat": "달 사이 Spearman", "value": rho,
-                              "t_nw": t2, "lo": lo2, "hi": hi2, "n_a": int(len(yy)), "n_b": 0, "mean_a": np.nan, "mean_b": np.nan})
+            date_rows.append({"market": mk, "sample": smp, "hyp": "T2", "target": tg, "stat": "신호일 사이 Spearman", "value": rho,
+                              "t_nw": t2, "lo": lo2, "hi": hi2, "n_a": int(len(yy)), "n_b": 0, "months_a": len(np.unique(mo)), "months_b": 0,
+                              "mean_a": np.nan, "mean_b": np.nan})
     dr = pd.DataFrame(date_rows)
 
     def drow(hid, smp, tg=None):
@@ -211,8 +225,9 @@ def run_market(mk: str):
         d, h = drow(hid, "disc", tg), drow(hid, "hold", tg)
         verdict[hid] = judge(sign, d["value"], d["t_nw"], d["lo"], d["hi"], d["value"], h["value"], h["t_nw"], None,
                              extra={"feature": {"H9": "quality2 × 레짐", "T1": "idx_above200", "T2": "breadth_ma200"}[hid],
-                                    "disc_n": int(d["n_a"] + d["n_b"]), "hold_n": int(h["n_a"] + h["n_b"])})
-    return st, pd.DataFrame(levels), pd.DataFrame(perdate), dr, verdict, dd
+                                    "disc_n": int(d["months_a"] + d["months_b"]) if hid != "T2" else int(d["months_a"]),
+                                    "hold_n": int(h["months_a"] + h["months_b"]) if hid != "T2" else int(h["months_a"])})
+    return st, pd.DataFrame(levels), pd.DataFrame(perdate), pd.DataFrame(byline), dr, verdict, dd
 
 
 def judge(sign: int, d_ic, d_t, d_lo, d_hi, d_spread, h_ic, h_t, h_share, extra: dict | None = None) -> dict:
@@ -250,32 +265,43 @@ def judge(sign: int, d_ic, d_t, d_lo, d_hi, d_spread, h_ic, h_t, h_share, extra:
 
 
 def main() -> int:
-    sts, lvs, pds, drs, vrows, allv = [], [], [], [], [], {}
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lines", nargs="+", default=None, help="진입일 줄(기본: 시장의 모든 줄)")
+    ap.add_argument("--rank", choices=["ohlc", "close"], default="ohlc", help="순위의 ATR 점수 정의")
+    ap.add_argument("--tag", default="")
+    args = ap.parse_args()
+    tag = f"_{args.tag}" if args.tag else ""
+    sts, lvs, pds, bls, drs, vrows, allv = [], [], [], [], [], [], {}
     for mk in E.MKS:
-        st, lv, pdx, dr, verdict, dd = run_market(mk)
+        lines = [x for x in (args.lines or E.LINES[mk]) if x in E.LINES[mk]]
+        st, lv, pdx, bl, dr, verdict, dd = run_market(mk, lines, args.rank)
         sts.append(st)
         lvs.append(lv)
         pds.append(pdx)
+        bls.append(bl)
         drs.append(dr)
         allv[mk] = verdict
         for hid, v in verdict.items():
             vrows.append({"market": mk, "hyp": hid, **v})
-        dd.drop(columns=["k", "cp"]).round(4).to_csv(E.EXP / f"entry_dates_{mk}.csv", index=False)
-    pd.concat(sts).round(5).to_csv(E.EXP / "entry_hypo_stats.csv", index=False)
-    pd.concat(lvs).round(5).to_csv(E.EXP / "entry_hypo_levels.csv", index=False)
-    pd.concat(pds).round(5).to_csv(E.EXP / "entry_hypo_perdate.csv", index=False)
-    pd.concat(drs).round(5).to_csv(E.EXP / "entry_hypo_datelevel.csv", index=False)
+        dd.drop(columns=["k", "cp"]).round(4).to_csv(E.EXP / f"entry_dates{tag}_{mk}.csv", index=False)
+    pd.concat(sts).round(5).to_csv(E.EXP / f"entry_hypo_stats{tag}.csv", index=False)
+    pd.concat(lvs).round(5).to_csv(E.EXP / f"entry_hypo_levels{tag}.csv", index=False)
+    pd.concat(pds).round(5).to_csv(E.EXP / f"entry_hypo_perdate{tag}.csv", index=False)
+    pd.concat(bls).round(5).to_csv(E.EXP / f"entry_hypo_lines{tag}.csv", index=False)
+    pd.concat(drs).round(5).to_csv(E.EXP / f"entry_hypo_datelevel{tag}.csv", index=False)
     v = pd.DataFrame(vrows)
-    v.round(5).to_csv(E.EXP / "entry_hypo_verdict.csv", index=False)
-    (E.EXP / "entry_hypo_verdict.json").write_text(
-        json.dumps({"thresholds": {"t_strict": T_STRICT, "t_moderate": T_MOD, "t_hold": T_HOLD, "share_hold": SHARE_HOLD},
-                    "verdict": allv}, ensure_ascii=False, indent=1, default=lambda o: None if (isinstance(o, float) and not np.isfinite(o)) else (bool(o) if isinstance(o, np.bool_) else float(o))),
+    v.round(5).to_csv(E.EXP / f"entry_hypo_verdict{tag}.csv", index=False)
+    (E.EXP / f"entry_hypo_verdict{tag}.json").write_text(
+        json.dumps({"lines": args.lines or "all", "rank": args.rank,
+                    "thresholds": {"t_strict": T_STRICT, "t_moderate": T_MOD, "t_hold": T_HOLD, "share_hold": SHARE_HOLD},
+                    "verdict": allv}, ensure_ascii=False, indent=1,
+                   default=lambda o: None if (isinstance(o, float) and not np.isfinite(o)) else (bool(o) if isinstance(o, np.bool_) else float(o))),
         encoding="utf-8")
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 40)
     pd.set_option("display.max_rows", 200)
-    cols = ["market", "hyp", "feature", "expected_sign", "disc_ic", "disc_t", "disc_lo", "disc_hi", "disc_n", "hold_ic", "hold_t",
-            "hold_share_expected", "hold_n", "label"]
+    cols = ["market", "hyp", "feature", "expected_sign", "disc_ic", "disc_t", "disc_lo", "disc_hi", "disc_n", "disc_spread", "hold_ic", "hold_t",
+            "hold_share_expected", "hold_n", "hold_spread", "label"]
     print(v[cols].round(3).to_string(index=False))
     return 0
 

@@ -62,7 +62,7 @@ def main() -> int:
         r = pd.DataFrame(recs, columns=["ticker", "date", "group", "R", "stopped", "ret"])
         r["sample"] = E.sample_of(r["date"])
         # 근사 점검: 풀과 겹치는 행
-        tg = pd.read_parquet(E.OUT / f"tgt_{mk}.parquet")[["ticker", "date", "op_R", "stop250"]]
+        tg = pd.read_parquet(E.OUT / f"tgt_{mk}_me.parquet")[["ticker", "date", "op_R", "stop250"]]
         m = r.merge(tg, on=["ticker", "date"]).dropna(subset=["op_R"])
         checks.append({"market": mk, "rows": int(len(m)), "corr_R": float(np.corrcoef(m["R"], m["op_R"])[0, 1]),
                        "mean_R_approx": float(m["R"].mean()), "mean_R_ohlc": float(m["op_R"].mean()),

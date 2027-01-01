@@ -1,0 +1,596 @@
+{
+ "KR_me": {
+  "line": "me",
+  "dates": 54,
+  "rows": 14594,
+  "pool_rows": 12386,
+  "top15_rows": 799,
+  "top15_ohlc_rows": 801,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.148148148148149,
+  "atr_ratio_median": 2.012237253215285,
+  "dropped": {
+   "no_series": 3,
+   "stale": 7,
+   "no_entry": 8
+  },
+  "options_panel_match": {
+   "rows_common": 5234,
+   "earnings_yield": {
+    "both": 4909,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "psr": {
+    "both": 5020,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cfo_yield": {
+    "both": 5006,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "valuation": {
+    "both": 5036,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "roic": {
+    "both": 5101,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cfo_assets": {
+    "both": 5203,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "interest_cover": {
+    "both": 5047,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cash_runway": {
+    "both": 5203,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "rev_growth": {
+    "both": 5205,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "margin_trend": {
+    "both": 5205,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "rule40": {
+    "both": 5205,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "long_vol": {
+    "both": 5234,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "mom_12_1": {
+    "both": 5234,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   }
+  }
+ },
+ "KR_d08": {
+  "line": "d08",
+  "dates": 53,
+  "rows": 14303,
+  "pool_rows": 12081,
+  "top15_rows": 780,
+  "top15_ohlc_rows": 788,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.377358490566039,
+  "atr_ratio_median": 2.004111230843385,
+  "dropped": {
+   "no_series": 2,
+   "stale": 4,
+   "no_entry": 4
+  },
+  "options_panel_match": {
+   "rows_common": 0,
+   "earnings_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "psr": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "valuation": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "roic": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_assets": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "interest_cover": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cash_runway": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rev_growth": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "margin_trend": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rule40": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "long_vol": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "mom_12_1": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   }
+  }
+ },
+ "KR_d15": {
+  "line": "d15",
+  "dates": 53,
+  "rows": 13939,
+  "pool_rows": 11954,
+  "top15_rows": 785,
+  "top15_ohlc_rows": 788,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.320754716981131,
+  "atr_ratio_median": 2.009428069555505,
+  "dropped": {
+   "no_series": 3,
+   "stale": 3,
+   "no_entry": 11
+  },
+  "options_panel_match": {
+   "rows_common": 0,
+   "earnings_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "psr": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "valuation": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "roic": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_assets": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "interest_cover": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cash_runway": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rev_growth": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "margin_trend": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rule40": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "long_vol": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "mom_12_1": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   }
+  }
+ },
+ "KR_d22": {
+  "line": "d22",
+  "dates": 53,
+  "rows": 14110,
+  "pool_rows": 12022,
+  "top15_rows": 786,
+  "top15_ohlc_rows": 786,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.075471698113208,
+  "atr_ratio_median": 2.013772478592059,
+  "dropped": {
+   "no_series": 3,
+   "stale": 6,
+   "no_entry": 6
+  },
+  "options_panel_match": {
+   "rows_common": 0,
+   "earnings_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "psr": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "valuation": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "roic": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_assets": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "interest_cover": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cash_runway": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rev_growth": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "margin_trend": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rule40": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "long_vol": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "mom_12_1": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   }
+  }
+ },
+ "US_me": {
+  "line": "me",
+  "dates": 114,
+  "rows": 31398,
+  "pool_rows": 24082,
+  "top15_rows": 1650,
+  "top15_ohlc_rows": 1652,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.578947368421053,
+  "atr_ratio_median": 1.95144808234891,
+  "dropped": {
+   "no_series": 0,
+   "stale": 0,
+   "no_entry": 22
+  },
+  "options_panel_match": {
+   "rows_common": 10622,
+   "earnings_yield": {
+    "both": 9506,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "psr": {
+    "both": 9452,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cfo_yield": {
+    "both": 9502,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "valuation": {
+    "both": 8842,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "roic": {
+    "both": 9903,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cfo_assets": {
+    "both": 10165,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "interest_cover": {
+    "both": 8323,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "cash_runway": {
+    "both": 10147,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "rev_growth": {
+    "both": 9979,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "margin_trend": {
+    "both": 9971,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "rule40": {
+    "both": 9979,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "long_vol": {
+    "both": 10622,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   },
+   "mom_12_1": {
+    "both": 10622,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": 1.0
+   }
+  }
+ },
+ "US_d15": {
+  "line": "d15",
+  "dates": 113,
+  "rows": 31101,
+  "pool_rows": 23086,
+  "top15_rows": 1634,
+  "top15_ohlc_rows": 1633,
+  "dates_pool_mismatch": 0,
+  "dates_top_mismatch": 0,
+  "dates_top_ohlc_mismatch": 0,
+  "top15_common_mean": 12.654867256637168,
+  "atr_ratio_median": 1.9331641580679033,
+  "dropped": {
+   "no_series": 13,
+   "stale": 0,
+   "no_entry": 0
+  },
+  "options_panel_match": {
+   "rows_common": 0,
+   "earnings_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "psr": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_yield": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "valuation": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "roic": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cfo_assets": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "interest_cover": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "cash_runway": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rev_growth": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "margin_trend": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "rule40": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "long_vol": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   },
+   "mom_12_1": {
+    "both": 0,
+    "only_new": 0,
+    "only_old": 0,
+    "same_within_0.5": null
+   }
+  }
+ }
+}
