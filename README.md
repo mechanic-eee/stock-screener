@@ -47,6 +47,7 @@ scripts/
   monitor.py           보유종목 손절이탈·DART위험공시 감시
   review.py            개인 보유 규율 대시보드 (holdings.json → 규칙 판정, 서비스정의서: docs/규율-대시보드-서비스정의서.md)
   daily.ps1            일일 리뷰 원클릭 (track+monitor+review, 평일 21:00 예약)
+  paper_arms.py        페이퍼 병행 기록 (밤마다 운영 순위·한국 가치 포함 순위를 날짜 파일로, 기록만 — docs/페이퍼-병행-기록.md)
   trader.py            자동 매도 CLI (status·daily·watch·arm·protect·broker-check·kill)
   selftest.py          검증된 가중치·파이프라인 회귀가드
 backtest/
