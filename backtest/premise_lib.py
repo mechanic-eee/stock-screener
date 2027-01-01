@@ -208,18 +208,19 @@ ATR_GATE = C.ATR_GATE
 SMALL_POOL = 3 * N_PICK
 
 
-def load_feat(data: Path, line: str, with_fund: bool = True, with_tgt: bool = False) -> pd.DataFrame:
+def load_feat(data: Path, line: str, with_fund: bool = True, with_tgt: bool = False, fund_name: str = "fund.parquet") -> pd.DataFrame:
     """줄 하나의 패널. with_fund: 재무 신호를 두 가지로 붙인다.
       f_*  신호일의 회계연도 Y로 붙인 것(기존 패널과 같은 방식 — 캐시에 있으면 쓴다)
       c_*  마지막으로 분기말 후보였던 때의 회계연도 Yc로 붙인 것(사전 등록 Q2-lite의 '깨끗한' 재무). stale = Y − Yc
-    gate = 엔진이 살 수 있음 & 운영 ATR% ≤ 8 (모든 모집단에 같은 게이트)."""
+    gate = 엔진이 살 수 있음 & 운영 ATR% ≤ 8 (모든 모집단에 같은 게이트).
+    fund_name: 재무 파일(1부 = 기존 캐시만의 fund.parquet, 2부 = 새 캐시를 더한 fund_<tag>.parquet)."""
     from screener import scoring
 
     f = pd.read_parquet(data / "kr_panel" / f"feat_{line}.parquet")
     f["gate"] = f["eng_ok"] & (f["atr_pct"] <= ATR_GATE)
     f["dd_score"] = [float(scoring.drawdown_score(x)) for x in f["dd"]]
     if with_fund:
-        fund = pd.read_parquet(data / "kr_panel" / "fund.parquet")
+        fund = pd.read_parquet(data / "kr_panel" / fund_name)
         cols = {f"_score_{k}": f"s_{k}" for k in FUND4}
         cols.update({"_val_altman_z": "v_altman_z", "_val_piotroski": "v_piotroski", "fund_period": "period"})
         fu = fund[["ticker", "Y", *cols]].rename(columns=cols)
