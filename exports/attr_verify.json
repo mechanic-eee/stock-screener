@@ -1,6 +1,14 @@
 {
  "KR": {
-  "load_s": 3.9,
+  "load_s": 7.3,
+  "lists": {
+   "dates_same": true,
+   "cp_same": true,
+   "top_same": true,
+   "pool_same": true,
+   "n_top": 799,
+   "n_pool": 12386
+  },
   "variants": {
    "B0": {
     "equity_maxdiff": 0.0,
@@ -83,6 +91,12 @@
     "trace_same": true
    }
   },
+  "random": {
+   "seeds": 5,
+   "variants": 8,
+   "equity_maxdiff": 0.0,
+   "trade_mismatch": 0
+  },
   "stored": {
    "equity_rows": [
     1096,
@@ -98,56 +112,241 @@
    "trades_key_same": true,
    "trades_ret_maxdiff": 4.7690979715075965e-06
   },
-  "random": {
-   "seeds": 5,
-   "variants": 8,
-   "equity_maxdiff": 0.0,
-   "trade_mismatch": 0
+  "bootstrap": {
+   "spy": 244.4674511002445,
+   "d_ret_diff": 0.0,
+   "lo_diff": 6.938893903907228e-18,
+   "hi_diff": 5.551115123125783e-17,
+   "mdd_lo_diff": 0.0,
+   "mdd_hi_diff": 0.0
   },
   "sleeves": {
    "one_sleeve_end_minus_mean_ret": 1.1102230246251565e-16,
    "one_sleeve_stop_end_minus_mean_ret": 2.3973878437999474e-15,
-   "flat_after_end": 0.0,
-   "invested_before_birth": 0.0,
-   "top15_nostop_invested_mean": 0.9929025318257397,
-   "top15_nostop_invested_min_after_day5": 0.9009826875685317
+   "flat_after_end": 0.0
   },
   "position_stats": {
    "compared": 799,
    "mismatch": 0
   },
-  "all_universe": {
-   "panel_rows": 18393,
-   "rows_with_series": 18393,
-   "rows_without_series": 0,
-   "signal_close_vs_panel_maxreldiff": 0.0,
-   "n_all": 18369,
-   "dropped_no_series": 4,
-   "dropped_stale": 7,
-   "dropped_no_entry": 13
-  },
   "identity_gap": {
    "W5": 2.220446049250313e-16,
    "W5a": 2.220446049250313e-16,
    "CASH_IDX": 2.220446049250313e-16,
-   "CASH_3": 0.0,
+   "CASH_3": 7.771561172376096e-16,
    "NOREENTRY": 2.220446049250313e-16,
    "S40": 2.220446049250313e-16,
-   "S70": 2.220446049250313e-16
+   "S70": 2.220446049250313e-16,
+   "SIG": 2.220446049250313e-16
   },
   "min_cash": {
    "W5": -3.469446951953614e-18,
    "W5a": -1.3877787807814457e-17,
    "CASH_IDX": 0.29249882632271373,
-   "CASH_3": 0.27107426024032966,
+   "CASH_3": 0.271299140140673,
    "NOREENTRY": 0.23880173160586152,
    "S40": 0.4999467893762294,
-   "S70": 0.6856601386052045
+   "S70": 0.6856601386052045,
+   "SIG": 0.2472267206894006
   },
-  "total_s": 4.8
+  "lines_vs_audit": {
+   "me_study": {
+    "cagr": -0.06557250162839634,
+    "mdd": 0.3153789579240126,
+    "n_pos": 38,
+    "invested": 0.2700009983800211,
+    "stop_share": 0.9142857142857143,
+    "audit_cagr": -0.066,
+    "audit_mdd": 0.315,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_ohlc": {
+    "cagr": -0.0369102758633042,
+    "mdd": 0.25475523620270524,
+    "n_pos": 27,
+    "invested": 0.32457847204684426,
+    "stop_share": 0.76,
+    "audit_cagr": -0.037,
+    "audit_mdd": 0.255,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d08_study": {
+    "cagr": 0.011902605108281561,
+    "mdd": 0.17946029491520288,
+    "n_pos": 25,
+    "invested": 0.31299869711717243,
+    "stop_share": 0.7619047619047619,
+    "audit_cagr": 0.012,
+    "audit_mdd": 0.18,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d08_ohlc": {
+    "cagr": 0.018072809942285994,
+    "mdd": 0.1525813811275587,
+    "n_pos": 29,
+    "invested": 0.3517242352837628,
+    "stop_share": 0.72,
+    "audit_cagr": 0.018,
+    "audit_mdd": 0.153,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d15_study": {
+    "cagr": -0.049305164373843136,
+    "mdd": 0.26936730764619177,
+    "n_pos": 35,
+    "invested": 0.2916188886421347,
+    "stop_share": 0.90625,
+    "audit_cagr": -0.049,
+    "audit_mdd": 0.269,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d15_ohlc": {
+    "cagr": -0.00023901771996559518,
+    "mdd": 0.16435233597556098,
+    "n_pos": 33,
+    "invested": 0.37665578694087,
+    "stop_share": 0.7931034482758621,
+    "audit_cagr": 0.0,
+    "audit_mdd": 0.164,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d22_study": {
+    "cagr": -0.04367884448399151,
+    "mdd": 0.3379198143538298,
+    "n_pos": 32,
+    "invested": 0.28438492117540887,
+    "stop_share": 0.84375,
+    "audit_cagr": -0.044,
+    "audit_mdd": 0.338,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d22_ohlc": {
+    "cagr": -0.050976888031133205,
+    "mdd": 0.2417875298572042,
+    "n_pos": 34,
+    "invested": 0.2859619154163843,
+    "stop_share": 0.8529411764705882,
+    "audit_cagr": -0.051,
+    "audit_mdd": 0.242,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_study_ops": {
+    "cagr": -0.058531371120225106,
+    "mdd": 0.29871459673014034,
+    "n_pos": 37,
+    "invested": 0.2605884386963388,
+    "stop_share": 0.9117647058823529,
+    "audit_cagr": -0.059,
+    "audit_mdd": null,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_ohlc_ops": {
+    "cagr": -0.0369102758633042,
+    "mdd": 0.25475523620270524,
+    "n_pos": 27,
+    "invested": 0.32457847204684426,
+    "stop_share": 0.76,
+    "audit_cagr": -0.037,
+    "audit_mdd": null,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_study_sigstop": {
+    "cagr": -0.05814071589530179,
+    "mdd": 0.3016425036809435,
+    "n_pos": 37,
+    "invested": 0.27934756495511726,
+    "stop_share": 0.8857142857142857,
+    "audit_cagr": -0.058,
+    "audit_mdd": null,
+    "cagr_ok": true,
+    "mdd_ok": true
+   }
+  },
+  "all_universe": {
+   "me": {
+    "panel_rows": 18393,
+    "rows_with_series": 18393,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.0,
+    "rows_close_differs": 0,
+    "n_all": 18369,
+    "dropped_no_series": 4,
+    "dropped_stale": 7,
+    "dropped_no_entry": 13
+   },
+   "d08": {
+    "panel_rows": 18229,
+    "rows_with_series": 18229,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.00424628450106157,
+    "rows_close_differs": 1,
+    "n_all": 18201,
+    "dropped_no_series": 3,
+    "dropped_stale": 12,
+    "dropped_no_entry": 13
+   },
+   "d15": {
+    "panel_rows": 17727,
+    "rows_with_series": 17727,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.007662835249042099,
+    "rows_close_differs": 1,
+    "n_all": 17696,
+    "dropped_no_series": 5,
+    "dropped_stale": 9,
+    "dropped_no_entry": 17
+   },
+   "d22": {
+    "panel_rows": 18002,
+    "rows_with_series": 18002,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.007662835249042099,
+    "rows_close_differs": 1,
+    "n_all": 17983,
+    "dropped_no_series": 5,
+    "dropped_stale": 8,
+    "dropped_no_entry": 6
+   }
+  },
+  "index": {
+   "name": "KOSPI(배당 제외)",
+   "cagr_price": 0.19444149244874054,
+   "cagr_used": 0.19444149244874054,
+   "sessions_per_year": 244.4674511002445,
+   "years": 4.479123887748118
+  },
+  "total_s": 23.2,
+  "pass": {
+   "lists": true,
+   "variants": true,
+   "stored": true,
+   "random": true,
+   "position_stats": true,
+   "sleeves": true,
+   "bootstrap": true,
+   "lines_vs_audit": true
+  }
  },
  "US": {
-  "load_s": 24.3,
+  "load_s": 119.2,
+  "lists": {
+   "dates_same": true,
+   "cp_same": true,
+   "top_same": true,
+   "pool_same": true,
+   "n_top": 1650,
+   "n_pool": 24082
+  },
   "variants": {
    "B0": {
     "equity_maxdiff": 0.0,
@@ -230,6 +429,12 @@
     "trace_same": true
    }
   },
+  "random": {
+   "seeds": 5,
+   "variants": 8,
+   "equity_maxdiff": 0.0,
+   "trade_mismatch": 0
+  },
   "stored": {
    "equity_rows": [
     2382,
@@ -245,52 +450,163 @@
    "trades_key_same": true,
    "trades_ret_maxdiff": 4.9785403289370755e-06
   },
-  "random": {
-   "seeds": 5,
-   "variants": 8,
-   "equity_maxdiff": 0.0,
-   "trade_mismatch": 0
+  "bootstrap": {
+   "spy": 251.27427044206874,
+   "d_ret_diff": 1.734723475976807e-18,
+   "lo_diff": 0.0,
+   "hi_diff": 0.0,
+   "mdd_lo_diff": 0.0,
+   "mdd_hi_diff": 0.0
   },
   "sleeves": {
    "one_sleeve_end_minus_mean_ret": -2.7755575615628914e-15,
    "one_sleeve_stop_end_minus_mean_ret": -2.886579864025407e-15,
-   "flat_after_end": 0.0,
-   "invested_before_birth": 0.0,
-   "top15_nostop_invested_mean": 0.9949336835895368,
-   "top15_nostop_invested_min_after_day5": 0.8853374201169278
+   "flat_after_end": 0.0
   },
   "position_stats": {
    "compared": 1650,
    "mismatch": 0
   },
-  "all_universe": {
-   "panel_rows": 77436,
-   "rows_with_series": 77436,
-   "rows_without_series": 0,
-   "signal_close_vs_panel_maxreldiff": 0.0,
-   "n_all": 77389,
-   "dropped_no_series": 0,
-   "dropped_stale": 0,
-   "dropped_no_entry": 47
-  },
   "identity_gap": {
    "W5": 1.1102230246251565e-15,
    "W5a": 2.220446049250313e-16,
-   "CASH_IDX": 2.220446049250313e-15,
-   "CASH_3": 1.3322676295501878e-15,
+   "CASH_IDX": 7.993605777301127e-15,
+   "CASH_3": 2.220446049250313e-16,
    "NOREENTRY": 1.3322676295501878e-15,
    "S40": 1.1102230246251565e-15,
-   "S70": 2.220446049250313e-16
+   "S70": 2.220446049250313e-16,
+   "SIG": 6.661338147750939e-16
   },
   "min_cash": {
    "W5": -6.938893903907228e-18,
    "W5a": -1.3877787807814457e-17,
-   "CASH_IDX": 0.5274994993603089,
-   "CASH_3": 0.30791579283046455,
+   "CASH_IDX": 0.5458191945061075,
+   "CASH_3": 0.3080711741857885,
    "NOREENTRY": 0.3859502218947988,
    "S40": 0.6260206194826476,
-   "S70": 0.7879153459399569
+   "S70": 0.7879153459399569,
+   "SIG": 0.3805297746017381
   },
-  "total_s": 32.7
+  "lines_vs_audit": {
+   "me_study": {
+    "cagr": 0.03263161586185803,
+    "mdd": 0.3958476500842316,
+    "n_pos": 88,
+    "invested": 0.3313429198031404,
+    "stop_share": 0.8235294117647058,
+    "audit_cagr": 0.033,
+    "audit_mdd": 0.396,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_ohlc": {
+    "cagr": 0.0218105534172357,
+    "mdd": 0.26370936567252046,
+    "n_pos": 87,
+    "invested": 0.32812497676787183,
+    "stop_share": 0.8214285714285714,
+    "audit_cagr": 0.022,
+    "audit_mdd": 0.264,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d15_study": {
+    "cagr": -0.019642671074461493,
+    "mdd": 0.42038731831449394,
+    "n_pos": 95,
+    "invested": 0.33375503858776356,
+    "stop_share": 0.8709677419354839,
+    "audit_cagr": -0.02,
+    "audit_mdd": 0.42,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "d15_ohlc": {
+    "cagr": 0.029970765703522417,
+    "mdd": 0.28889470777198645,
+    "n_pos": 79,
+    "invested": 0.3368294184813776,
+    "stop_share": 0.8181818181818182,
+    "audit_cagr": 0.03,
+    "audit_mdd": 0.289,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_study_ops": {
+    "cagr": 0.0027005280630947315,
+    "mdd": 0.2612451376726902,
+    "n_pos": 49,
+    "invested": 0.15918024393077693,
+    "stop_share": 0.8723404255319149,
+    "audit_cagr": 0.003,
+    "audit_mdd": null,
+    "cagr_ok": true,
+    "mdd_ok": true
+   },
+   "me_ohlc_ops": {
+    "cagr": 0.02600858105849846,
+    "mdd": 0.2373765064604776,
+    "n_pos": 87,
+    "invested": 0.3375860988792863,
+    "stop_share": 0.8117647058823529,
+    "audit_cagr": 0.016,
+    "audit_mdd": null,
+    "cagr_ok": false,
+    "mdd_ok": true
+   },
+   "me_study_sigstop": {
+    "cagr": 0.01192626281461262,
+    "mdd": 0.4500039718367409,
+    "n_pos": 95,
+    "invested": 0.3059404119618419,
+    "stop_share": 0.8478260869565217,
+    "audit_cagr": 0.012,
+    "audit_mdd": null,
+    "cagr_ok": true,
+    "mdd_ok": true
+   }
+  },
+  "all_universe": {
+   "me": {
+    "panel_rows": 77436,
+    "rows_with_series": 77436,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.0,
+    "rows_close_differs": 0,
+    "n_all": 77389,
+    "dropped_no_series": 0,
+    "dropped_stale": 0,
+    "dropped_no_entry": 47
+   },
+   "d15": {
+    "panel_rows": 76635,
+    "rows_with_series": 76635,
+    "rows_without_series": 0,
+    "signal_close_vs_panel_maxreldiff": 0.0,
+    "rows_close_differs": 0,
+    "n_all": 76635,
+    "dropped_no_series": 0,
+    "dropped_stale": 0,
+    "dropped_no_entry": 0
+   }
+  },
+  "index": {
+   "name": "S&P 500 총수익지수",
+   "cagr_price": 0.12420880510398402,
+   "cagr_used": 0.1424655551812175,
+   "sessions_per_year": 251.27427044206874,
+   "years": 9.475701574264203
+  },
+  "total_s": 139.9,
+  "pass": {
+   "lists": true,
+   "variants": true,
+   "stored": true,
+   "random": true,
+   "position_stats": true,
+   "sleeves": true,
+   "bootstrap": true,
+   "lines_vs_audit": false
+  }
  }
 }
