@@ -1,0 +1,32 @@
+{
+ "KR": {
+  "common": 1448,
+  "delisted_file": 337,
+  "skipped_type": 187,
+  "rows": 46116,
+  "tickers": 1487,
+  "dates": 54,
+  "ended_rows_share": 0.02142423453898864,
+  "delisted_file_rows_share": 0.017325873883250933,
+  "group_share": {
+   "crash": 0.3921,
+   "mid": 0.3182,
+   "rest": 0.2897
+  }
+ },
+ "US": {
+  "common": 5122,
+  "delisted_file": 0,
+  "skipped_type": 1107,
+  "rows": 299955,
+  "tickers": 4464,
+  "dates": 114,
+  "ended_rows_share": 0.030194529179376907,
+  "delisted_file_rows_share": 0.0,
+  "group_share": {
+   "rest": 0.5606,
+   "crash": 0.2577,
+   "mid": 0.1817
+  }
+ }
+}

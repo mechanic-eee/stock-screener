@@ -1,0 +1,123 @@
+{
+ "seeds": 1000,
+ "rules": [
+  "G_H3",
+  "D_T1",
+  "G_H7",
+  "B0G"
+ ],
+ "verdict": {
+  "KR:G_H3": {
+   "hypothesis": "H3",
+   "hypothesis_label": "통과(강)",
+   "c1_all_lines": false,
+   "c1_three_quarters": false,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_mdd": false,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "KR:D_T1": {
+   "hypothesis": "T1",
+   "hypothesis_label": "통과(중)",
+   "c1_all_lines": false,
+   "c1_three_quarters": false,
+   "c2_both_periods": true,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": true,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "KR:G_H7": {
+   "hypothesis": "H7",
+   "hypothesis_label": "통과(중)",
+   "c1_all_lines": false,
+   "c1_three_quarters": false,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": true,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "KR:B0G": {
+   "hypothesis": null,
+   "hypothesis_label": "",
+   "c1_all_lines": false,
+   "c1_three_quarters": false,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "US:G_H3": {
+   "hypothesis": "H3",
+   "hypothesis_label": "미통과(발견에서 반대 부호)",
+   "c1_all_lines": false,
+   "c1_three_quarters": true,
+   "c2_both_periods": true,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "US:D_T1": {
+   "hypothesis": "T1",
+   "hypothesis_label": "미통과",
+   "c1_all_lines": false,
+   "c1_three_quarters": true,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "US:G_H7": {
+   "hypothesis": "H7",
+   "hypothesis_label": "미통과(발견에서 반대 부호)",
+   "c1_all_lines": false,
+   "c1_three_quarters": true,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": true,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  },
+  "US:B0G": {
+   "hypothesis": null,
+   "hypothesis_label": "",
+   "c1_all_lines": false,
+   "c1_three_quarters": false,
+   "c2_both_periods": false,
+   "c3_ci": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_mdd": true,
+   "c7_other_market": false,
+   "verdict": "버린다",
+   "beats_index": false
+  }
+ }
+}
