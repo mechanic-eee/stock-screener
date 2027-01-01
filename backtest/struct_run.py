@@ -47,6 +47,7 @@ def run_design(name: str) -> dict:
     n_seeds = _W["n"]
     ds = SD.all_designs()[name]
     t0 = time.time()
+    M._gp.clear()            # 경로 캐시는 설계마다 비운다(출구 규칙마다 후보 전체의 경로가 쌓여 작업 하나가 1GB를 넘었다)
     mk = M.mk
     d0 = M.cp[0]
     dates = M.cal[d0:]

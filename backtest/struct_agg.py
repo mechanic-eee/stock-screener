@@ -52,6 +52,57 @@ class Cal:
     boot_days = C.Market.boot_days
 
 
+class Boot:
+    """tmsim_core.boot_contrast / boot_level 과 같은 재표본·같은 통계를 행렬 연산으로 계산한다(속도만 다르다).
+
+    재표본마다 길이가 조금씩 달라서(달마다 거래일 수가 다르다) 모자란 자리는 '수익 0'을 가리키는 위치로 채운다.
+    수익 0은 합도 최대 낙폭도 바꾸지 않는다. `check()` 가 느린 원본과 같은 값인지 확인한다."""
+
+    def __init__(self, days: list[np.ndarray], n: int):
+        self.days = days
+        self.lens = np.array([len(x) for x in days], dtype=float)
+        self.ix = np.full((len(days), int(self.lens.max())), n, dtype=np.int32)
+        for i, x in enumerate(days):
+            self.ix[i, : len(x)] = x
+
+    def _sum_mdd(self, r: np.ndarray, want_mdd: bool = True):
+        rx = np.concatenate([r, [0.0]])
+        tot = np.empty(len(self.ix))
+        mdd = np.empty(len(self.ix)) if want_mdd else None
+        for a in range(0, len(self.ix), 500):
+            m = rx[self.ix[a:a + 500]]
+            tot[a:a + 500] = m.sum(axis=1)
+            if want_mdd:
+                cum = np.cumsum(m, axis=1)
+                cum = np.concatenate([np.zeros((len(m), 1)), cum], axis=1)
+                mdd[a:a + 500] = 1.0 - np.exp(-(np.maximum.accumulate(cum, axis=1) - cum).max(axis=1))
+        return tot, mdd
+
+    def contrast(self, ra: np.ndarray, rb: np.ndarray) -> dict:
+        d = ra - rb
+        ta, ma = self._sum_mdd(ra)
+        tb, mb = self._sum_mdd(rb)
+        dr = (ta - tb) / (self.lens / 252.0)
+        dm = ma - mb
+        lo, hi = np.quantile(dr, [0.025, 0.975])
+        mlo, mhi = np.quantile(dm, [0.025, 0.975])
+        se = float(dr.std(ddof=1))
+        return {"d_ret": float(d.sum() / (len(d) / 252.0)), "d_ret_lo": float(lo), "d_ret_hi": float(hi), "d_ret_se": se,
+                "mde": 2.8 * se, "p_pos": float((dr > 0).mean()),
+                "d_mdd": C.mdd_from_logret(ra) - C.mdd_from_logret(rb), "d_mdd_lo": float(mlo), "d_mdd_hi": float(mhi)}
+
+    def level(self, r: np.ndarray) -> dict:
+        t, m = self._sum_mdd(r)
+        a = t / (self.lens / 252.0)
+        return {"ann_log_lo": float(np.quantile(a, 0.025)), "ann_log_hi": float(np.quantile(a, 0.975)),
+                "mdd_lo": float(np.quantile(m, 0.025)), "mdd_hi": float(np.quantile(m, 0.975))}
+
+    def check(self, ra: np.ndarray, rb: np.ndarray) -> float:
+        a, b = self.contrast(ra, rb), C.boot_contrast(ra, rb, self.days)
+        la, lb = self.level(ra), C.boot_level(ra, self.days)
+        return float(max(max(abs(a[k] - b[k]) for k in a), max(abs(la[k] - lb[k]) for k in la)))
+
+
 def load(mk: str, name: str):
     d = CACHE / mk
     z = dict(np.load(d / f"{name}.npz"))
@@ -72,10 +123,11 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
     nr = len(dates) - 1
     years = float((dates[-1] - dates[0]) / np.timedelta64(1, "D")) / 365.25
     m_front, m_back = S.sub_masks(dates, K.split)
-    days = K.boot_days()
+    BT = Boot(K.boot_days(), nr)
     idx_eq = K.bench[d0:] / K.bench[d0]
     r_idx = C.logret(idx_eq)
     data = {n: load(mk, n) for n in names}
+    boot_check = BT.check(C.logret(data["B0"][0]["ranked_eq"]), r_idx)      # 빠른 부트스트랩 == 앞 실험의 함수
     levels, randoms, contrasts = [], [], []
 
     def sub(r):
@@ -83,7 +135,7 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
                 "front_mdd": C.mdd_from_logret(r[m_front]), "back_mdd": C.mdd_from_logret(r[m_back])}
 
     lv_idx = C.level_metrics(idx_eq, dates)
-    levels.append({"market": mk, "design": "INDEX", "family": "기준", "label": "지수 보유", **lv_idx, **C.boot_level(r_idx, days), **sub(r_idx),
+    levels.append({"market": mk, "design": "INDEX", "family": "기준", "label": "지수 보유", **lv_idx, **BT.level(r_idx), **sub(r_idx),
                    "calmar": lv_idx["cagr"] / lv_idx["mdd"]})
     for n in names:
         z, meta = data[n]
@@ -91,7 +143,7 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
         r = C.logret(z["ranked_eq"])
         lv = C.level_metrics(z["ranked_eq"], dates)
         closed = sum(v for kk, v in meta["kinds"].items() if kk != "open")
-        rec = {"market": mk, "design": n, "family": ds.family, "label": ds.label, **lv, **C.boot_level(r, days), **sub(r),
+        rec = {"market": mk, "design": n, "family": ds.family, "label": ds.label, **lv, **BT.level(r), **sub(r),
                "calmar": lv["cagr"] / lv["mdd"] if lv["mdd"] > 0 else np.nan,
                "invested_mean": meta["invested_mean"], "days_invested": meta["days_invested"], "n_pos": meta["n_pos"],
                "pos_per_year": meta["n_pos"] / years, "n_closed": closed,
@@ -141,7 +193,7 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
         else:
             zb, _ = data[base]
             rb = C.logret(zb["ranked_eq"])
-        rec = {"market": mk, "design": n, "base": base, "kind": kind, **C.boot_contrast(ra, rb, days)}
+        rec = {"market": mk, "design": n, "base": base, "kind": kind, **BT.contrast(ra, rb)}
         d = ra - rb
         rec.update(front_d_ret=ann(d, m_front), back_d_ret=ann(d, m_back),
                    front_d_mdd=C.mdd_from_logret(ra[m_front]) - C.mdd_from_logret(rb[m_front]),
@@ -166,7 +218,7 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
                 dinv = z[f"{smp}_invested"] - zb[f"{smp}_invested"]
             dd = a - b
             dm = z[f"{smp}_mdd"] - bm
-            bc = C.boot_contrast(z[f"{smp}_mean"], rmb, days)
+            bc = BT.contrast(z[f"{smp}_mean"], rmb)
             rec.update({f"{pre}_d_ret_mean": float(dd.mean()), f"{pre}_share_pos": float((dd > 1e-12).mean()),
                         f"{pre}_share_neg": float((dd < -1e-12).mean()), f"{pre}_d_ret_p05": float(np.quantile(dd, .05)),
                         f"{pre}_d_ret_p95": float(np.quantile(dd, .95)), f"{pre}_d_ret_sd": float(dd.std(ddof=1)),
@@ -204,7 +256,7 @@ def run_market(mk: str, names: list[str], designs: dict) -> dict:
         t.insert(0, "design", n)
         trs.append(t)
     pd.concat(trs, ignore_index=True).round(5).to_csv(EXP / f"struct_trades_{mk}.csv", index=False)
-    return {"levels": levels, "randoms": randoms, "contrasts": contrasts, "years": years,
+    return {"levels": levels, "randoms": randoms, "contrasts": contrasts, "years": years, "boot_check": boot_check,
             "identity_max_gap": float(np.nanmax([abs(data[n][1]["identity_gap"]) for n in names if data[n][1]["identity_gap"] == data[n][1]["identity_gap"]])),
             "min_cash": float(min(min(data[n][1]["min_cash"], data[n][0]["iid_mincash"].min(), data[n][0]["sticky_mincash"].min()) for n in names))}
 
@@ -290,7 +342,8 @@ def main() -> int:
     (EXP / "struct_verdicts.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
     summary = {"generated": "2027-01-01", "prereg": "exports/struct_prereg_2027-01-01.md", "designs": names,
                "bootstrap": {"B": C.BOOT_B, "block_months": C.BOOT_BLOCK, "seed": C.BOOT_SEED},
-               "checks": {mk: {"identity_max_gap": res[mk]["identity_max_gap"], "min_cash": res[mk]["min_cash"], "years": res[mk]["years"]}
+               "checks": {mk: {"identity_max_gap": res[mk]["identity_max_gap"], "min_cash": res[mk]["min_cash"], "years": res[mk]["years"],
+                               "fast_bootstrap_vs_tmsim_maxdiff": res[mk]["boot_check"]}
                           for mk in args.markets},
                "verdicts": {k: v["verdict"] + (" · 낙폭을 줄인다" if v["dd_reduce"] else "") + (" · 낙폭을 키운다" if v["dd_increase"] else "")
                             for k, v in verdicts.items()}}

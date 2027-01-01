@@ -103,7 +103,20 @@ def sleeves(M: S.SMarket) -> dict:
     b = M.run(S.Design("x", cash="r3"), empty)["equity"]
     days = (M.cal[d0:] - M.cal[d0]) / np.timedelta64(1, "D")
     c = M.run(S.Design("x", cash="zero"), empty)["equity"]
-    return {"index_sleeve_vs_index_times_1_minus_cost_maxdiff": float(np.abs(a[1:] - idx[1:] * (1 - S.SLEEVE_COST)).max()),
+    # 지수가 200일 평균 이상일 때만 지수에: 날마다 손으로 굴린 값과 대조
+    e = M.run(S.Design("x", cash="index_ma"), empty)["equity"]
+    on, v, exp = M.regime.astype(bool), 1.0, [1.0]
+    if on[d0]:
+        v *= 1 - S.SLEEVE_COST
+    for d in range(d0 + 1, M.nd):
+        if on[d - 1]:
+            v *= M.bench[d] / M.bench[d - 1]
+        if on[d] != on[d - 1]:
+            v *= 1 - S.SLEEVE_COST
+        exp.append(v)
+    return {"index_ma_sleeve_vs_hand_rolled_maxdiff": float(np.abs(e - np.array(exp)).max()),
+            "index_ma_switches": int((on[d0 + 1:] != on[d0:-1]).sum()),
+            "index_sleeve_vs_index_times_1_minus_cost_maxdiff": float(np.abs(a[1:] - idx[1:] * (1 - S.SLEEVE_COST)).max()),
             "r3_sleeve_vs_compound_maxdiff": float(np.abs(b - 1.03 ** (days / 365.25)).max()),
             "zero_cash_flat": bool(np.all(c == 1.0))}
 

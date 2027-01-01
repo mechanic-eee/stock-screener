@@ -67,19 +67,19 @@ def rows_for(M: S.SMarket, name: str, xs: S.XSpec, groups: list[list[S.Cand]], u
     return pd.DataFrame(out)
 
 
-def boot_index(n: int) -> np.ndarray:
+def boot_index(n: int, block: int = BLOCK) -> np.ndarray:
     rng = np.random.default_rng(SEED)
-    nb = int(np.ceil(n / BLOCK))
+    nb = int(np.ceil(n / block))
     starts = rng.integers(0, n, size=(B, nb))
-    return ((starts[:, :, None] + np.arange(BLOCK)[None, None, :]) % n).reshape(B, -1)[:, :n]
+    return ((starts[:, :, None] + np.arange(block)[None, None, :]) % n).reshape(B, -1)[:, :n]
 
 
-def ci_mean(v: np.ndarray) -> tuple[float, float, float]:
-    """날짜별 값 v(날짜 순)의 평균, 12개월 블록 부트스트랩 95% 범위."""
+def ci_mean(v: np.ndarray, block: int = BLOCK) -> tuple[float, float, float]:
+    """날짜별 값 v(날짜 순)의 평균, 블록 부트스트랩 95% 범위(월말 날짜는 12개월 블록, 분기말 날짜는 4분기 블록)."""
     n = len(v)
     if n < 8:
         return float(v.mean()) if n else np.nan, np.nan, np.nan
-    m = v[boot_index(n)].mean(axis=1)
+    m = v[boot_index(n, block)].mean(axis=1)
     return float(v.mean()), float(np.quantile(m, 0.025)), float(np.quantile(m, 0.975))
 
 
@@ -174,7 +174,10 @@ def main() -> int:
     for mk in args.markets:
         M = S.SMarket(mk)
         split = pd.Timestamp(M.split)
-        tabs = {name: rows_for(M, name, xs, M.top, "top15") for name, xs in SD.POSITION_SPECS.items()}
+        tabs = {}
+        for name, xs in SD.POSITION_SPECS.items():
+            tabs[name] = rows_for(M, name, xs, M.top, "top15")
+            M._gp.clear()
         allpos = pd.concat(tabs.values(), ignore_index=True)
         (CACHE / mk).mkdir(parents=True, exist_ok=True)
         allpos.to_parquet(CACHE / f"positions_{mk}.parquet", index=False)
@@ -192,25 +195,37 @@ def main() -> int:
             print(f"[{mk}] {name:8s} 포지션 {len(df)} · 날짜 {df['date'].nunique()}", flush=True)
         # 재진입: 순위 상위 15 / 후보 풀 전체(탐색)
         reent += reentry(M, base, "top15")
+        # 후보 풀 전체(무작위 계좌가 뽑는 모집단)에 같은 규칙들 — 사전 등록에 없는 추가(계좌 결과와 어긋날 때 이유를 보기 위한 것)
         pool = rows_for(M, "S25", SD.POSITION_SPECS["S25"], M.pool, "pool")
+        M._gp.clear()
         reent += reentry(M, pool, "pool")
         levels.append({"market": mk, "spec": "S25", "subset": "pool_all", **level(pool, split)})
-        pool_ns = rows_for(M, "NOSTOP", SD.POSITION_SPECS["NOSTOP"], M.pool, "pool")
-        levels.append({"market": mk, "spec": "NOSTOP", "subset": "pool_all", **level(pool_ns, split)})
-        contrasts.append({"market": mk, "spec": "NOSTOP", "base": "S25", "subset": "pool_all", **contrast(pool_ns, pool, split)})
-        # 12-29 실험과의 대조: 분기말, 그 실험의 기간, 한 번에 전량 매수·비용 없음
+        for name, xs in SD.POSITION_SPECS.items():
+            if name == "S25":
+                continue
+            pv = rows_for(M, name, xs, M.pool, "pool")
+            M._gp.clear()
+            levels.append({"market": mk, "spec": name, "subset": "pool_all", **level(pv, split)})
+            contrasts.append({"market": mk, "spec": name, "base": "S25", "subset": "pool_all", **contrast(pv, pool, split)})
+            print(f"[{mk}] 풀 {name:8s} 포지션 {len(pv)}", flush=True)
+        # 12-29 실험과의 대조. (가) 그 실험의 날짜(분기말·그 기간)·방식(한 번에 전량 매수, 비용 없음)
+        #                     (나) 같은 기간의 모든 월말  (다) 이번 표본의 모든 월말 — 방식은 (가)와 같게 / 이번 방식(2트랜치·비용)으로
         lo, hi = (pd.Timestamp(x) for x in BRIDGE[mk])
-        for name in ("NOSTOP", "TP2H"):
-            a, b = tabs[name], base
-            keep = (a["date"].dt.month.isin([3, 6, 9, 12]) & (a["date"] >= lo) & (a["date"] <= hi)).to_numpy()
-            a, b = a[keep], b[keep]
-            da, db = a.groupby("date")["single"].mean(), b.groupby("date")["single"].mean()
-            d = (da - db).sort_index().to_numpy()
-            m, l_, h_ = ci_mean(d)
-            bridge.append({"market": mk, "contrast": f"{name} − S25", "n_dates": int(len(d)), "n_pos": int(len(a)),
-                           "base_mean": float(db.mean()), "variant_mean": float(da.mean()), "d_mean": m, "d_lo": l_, "d_hi": h_,
-                           "pos_dates": int((d > 0).sum()),
-                           "base_stop_within_250": float(b.groupby("date").apply(lambda g: (g["kind"] == "stop").mean()).mean())})
+        sets = {"12-29의 분기말": (base["date"].dt.month.isin([3, 6, 9, 12]) & (base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
+                "같은 기간의 모든 월말": ((base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
+                "이번 표본의 모든 월말": np.ones(len(base), dtype=bool)}
+        for sname, keep in sets.items():
+            block = 4 if sname == "12-29의 분기말" else BLOCK
+            for name in ("NOSTOP", "TP2H"):
+                for col, how in (("single", "한 번에 전량·비용 없음"), ("ret", "2트랜치·비용 포함")):
+                    a, b = tabs[name][keep], base[keep]
+                    da, db = a.groupby("date")[col].mean(), b.groupby("date")[col].mean()
+                    d = (da - db).sort_index().to_numpy()
+                    m, l_, h_ = ci_mean(d, block)
+                    bridge.append({"market": mk, "dates": sname, "how": how, "contrast": f"{name} − S25", "n_dates": int(len(d)),
+                                   "n_pos": int(len(a)), "base_mean": float(db.mean()), "variant_mean": float(da.mean()), "d_mean": m,
+                                   "d_lo": l_, "d_hi": h_, "pos_dates": int((d > 0).sum()),
+                                   "base_stop_share": float((b["kind"] == "stop").groupby(b["date"]).mean().mean())})
     pd.DataFrame(levels).round(5).to_csv(EXP / "struct_positions_levels.csv", index=False)
     pd.DataFrame(contrasts).round(5).to_csv(EXP / "struct_positions_contrasts.csv", index=False)
     pd.DataFrame(reent).round(5).to_csv(EXP / "struct_positions_reentry.csv", index=False)
