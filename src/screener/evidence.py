@@ -243,3 +243,16 @@ def thin_data(row: Mapping, weights_on: Mapping[str, float]) -> bool:
     total = sum(weights_on.values())
     lost = sum(w for k, w in weights_on.items() if get(k).label in set(row.get("_missing") or ()))
     return total > 0 and lost >= total / 2 - 1e-9
+
+
+# --------------------------------------------------------------------------- exit rules
+# What the account-level tests of 2027-01 said about the exit rules, shown as help texts next to the
+# stop, take-profit, trailing and account-heat controls (docs/분기-리뷰-검증-종합-2027-01-01.md §4, §6).
+# Wording only: no rule reads these. The bracket chart repeats the first two in its preset tooltips
+# (tests/test_bracket_chart.py compares the sentences).
+STOP_NOTE = ("2.5×ATR 손절은 1년 안에 열에 여덟이 발동했습니다(한국 80%, 미국 78%). "
+             "종목을 잘못 골라서가 아니라 손절 폭과 보유 기간의 산수입니다. 우연히 오르내리는 종목도 같은 비율로 닿습니다. "
+             "손절은 평균 수익을 높이지 않고 최악의 손실을 줄입니다.")
+HALF_TP_NOTE = "+2R에 절반을 파는 방식은 수익을 조금 낮추고 낙폭을 5~8%p 줄였습니다. 흔들림을 줄이는 장치입니다."
+TRAIL_NOTE = "+2R 뒤 트레일링은 검증에서 수익을 낮췄습니다(2027-01)."
+HEAT_NOTE = "오른 종목의 평가이익도 위험으로 잡힙니다. 손절가를 올리면 줄어듭니다."

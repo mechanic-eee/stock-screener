@@ -11,6 +11,7 @@ from typing import Optional
 
 import streamlit as st
 
+from screener import evidence
 from screener.trading import rules as R
 from screener.trading import service, ticks
 from screener.ui.bracket_chart import bracket_chart
@@ -269,7 +270,7 @@ def _tiles(pf: dict) -> None:
         f'<div><span>총자산</span><b>{money("US", t["account_usd"])}</b><small>약 {t["account_usd"] * fx / 1e4:,.0f}만원 · 환율 {fx:,.0f}</small></div>'
         f'<div><span>평가손익</span><b class="{tone(t["pnl_usd"])}">{money("US", t["pnl_usd"], sign=True)} ({pct(pnl_pct)})</b>'
         f'<small>보유 평가액 {money("US", t["value_usd"])}</small></div>'
-        f'<div><span>계좌 히트 (한도 {cap:g}%)</span><b class="{"dk-err" if over else ""}">{pct(heat, sign=False)}{" ⚠" if over else ""}</b>'
+        f'<div title="{esc(evidence.HEAT_NOTE)}"><span>계좌 히트 (한도 {cap:g}%)</span><b class="{"dk-err" if over else ""}">{pct(heat, sign=False)}{" ⚠" if over else ""}</b>'
         f'<small>잃을 수 있는 돈 {money("US", t["open_risk_usd"])}</small></div>'
         f'<div><span>현금</span><b>{money("US", t["cash_usd"] + t["cash_krw"] / fx)}</b><small>{" + ".join(cash)}</small></div>'
         "</div>")
@@ -968,7 +969,7 @@ def _inputs(p: dict, s: dict, locked: bool) -> None:
         w = f"desk.in.{lf}.{key}"
         ss[w] = None if value(p, lf) is None else float(value(p, lf))
         a.number_input(f"{ko}가" + ("(원)" if kr else "($)"), min_value=0.0, step=step, format=fmt, value=None, key=w, disabled=locked,
-                       placeholder="없음", on_change=_from_input, args=(key, lf))
+                       placeholder="없음", on_change=_from_input, args=(key, lf), help=evidence.STOP_NOTE if k == "stop" else None)
         w = f"desk.in.{bf}.{key}"
         ss[w] = value(p, bf)
         b.radio(f"{ko} 발동", ["close", "touch"] if k == "stop" else ["touch", "close"], key=w, format_func=BASIS.get, horizontal=True,
@@ -983,7 +984,8 @@ def _inputs(p: dict, s: dict, locked: bool) -> None:
             kind = ss.get(f"desk.tpkind.{key}") or ("전량" if cur is None else "절반" if cur == half else "직접")
             q, r, _ = st.columns([1.7, 1.1, 1.7], vertical_alignment="bottom")
             ss[f"desk.in.tpkind.{key}"] = kind
-            q.radio("익절 수량", ["전량", "절반", "직접"], key=f"desk.in.tpkind.{key}", horizontal=True, disabled=locked, on_change=_from_qty, args=(key,))
+            q.radio("익절 수량", ["전량", "절반", "직접"], key=f"desk.in.tpkind.{key}", horizontal=True, disabled=locked, on_change=_from_qty, args=(key,),
+                    help=evidence.HALF_TP_NOTE)
             if kind == "직접":
                 ss[f"desk.in.tpqty.{key}"] = min(int(cur or half), max(1, _whole(p)))      # 수량이 줄어 장부 값이 보유를 넘을 수 있다
                 r.number_input("몇 주", min_value=1, max_value=max(1, _whole(p)), step=1, key=f"desk.in.tpqty.{key}", disabled=locked, on_change=_from_qty, args=(key,))
@@ -991,7 +993,8 @@ def _inputs(p: dict, s: dict, locked: bool) -> None:
     cur = value(p, "trail_atr_mult")
     a, b = st.columns([3.4, 1.1], vertical_alignment="bottom")
     ss[f"desk.in.trail_on.{key}"] = bool(cur)
-    a.checkbox("트레일링: 종가 − 배수×ATR까지 손절가를 올리기만 함(매일 21시 점검)", key=f"desk.in.trail_on.{key}", disabled=locked, on_change=_from_trail, args=(key,))
+    a.checkbox("트레일링: 종가 − 배수×ATR까지 손절가를 올리기만 함(매일 21시 점검)", key=f"desk.in.trail_on.{key}", disabled=locked, on_change=_from_trail, args=(key,),
+               help=evidence.TRAIL_NOTE)
     if cur:
         ss[f"desk.in.trail.{key}"] = _mult(cur)
         b.number_input("배수", min_value=0.5, max_value=20.0, step=0.5, format="%.1f", key=f"desk.in.trail.{key}", disabled=locked, on_change=_from_trail, args=(key,))
