@@ -250,7 +250,7 @@ def thin_data(row: Mapping, weights_on: Mapping[str, float]) -> bool:
 # stop, take-profit, trailing and account-heat controls (docs/분기-리뷰-검증-종합-2027-01-01.md §4, §6).
 # Wording only: no rule reads these. The bracket chart repeats the first two in its preset tooltips
 # (tests/test_bracket_chart.py compares the sentences).
-STOP_NOTE = ("2.5×ATR 손절은 1년 안에 열에 여덟이 발동했습니다(한국 80%, 미국 78%). "
+STOP_NOTE = ("2.5×ATR 손절은 1년 안에 열에 여덟이 발동했습니다(두 시장 모두 77~80%). "
              "종목을 잘못 골라서가 아니라 손절 폭과 보유 기간의 산수입니다. 우연히 오르내리는 종목도 같은 비율로 닿습니다. "
              "손절은 평균 수익을 높이지 않고 최악의 손실을 줄입니다.")
 HALF_TP_NOTE = "+2R에 절반을 파는 방식은 수익을 조금 낮추고 낙폭을 5~8%p 줄였습니다. 흔들림을 줄이는 장치입니다."

@@ -103,12 +103,13 @@ if ($Telegram -and (Test-Path $led)) {
 
 # Paper arms (record only, 2027-01 quarterly review): save the ranking as of tonight, point in time, so that three
 # alternatives can be judged at the end of March. Not a step of the job: kept out of $codes/$fail, and
-# paper_arms.py always exits 0. No orders, no Telegram, no network. Its dated file lands in
+# paper_arms.py always exits 0. No orders, no Telegram. It reads the published snapshot (the same
+# three files the review step downloads; nothing is sent). Its dated file lands in
 # ..\stock-investing\data\paper_arms and rides the journal commit below.
 $pa = Join-Path $PSScriptRoot "paper_arms.py"
 if (Test-Path $pa) {
     Write-Host "`n=== PAPER ARMS (record only: the ranking as of tonight) ===" -ForegroundColor Cyan
-    try { & $py $pa 2>&1 | Out-Host } catch { Write-Host "paper arms: skipped - $_" }
+    try { & $py $pa --operating-source 2>&1 | Out-Host } catch { Write-Host "paper arms: skipped - $_" }
 }
 
 # Every step has returned: tell the outside monitor how it went (step names and exit codes only).

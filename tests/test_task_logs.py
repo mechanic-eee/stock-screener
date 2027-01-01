@@ -82,7 +82,7 @@ def test_daily_run_records_the_paper_arms_without_making_it_a_step():
     ok = "healthcheck ok --note review=0 trader=0 track=0 monitor=0"
     for args in ((), ("-Telegram",)):
         code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, *args, steps=steps, bodies={"healthcheck": echo, "paper_arms": pa})
-        at = [new.find(m) for m in ("monitor 단계 실행", "paper_arms 실행 끝", ok)]       # 인자 없이 부른다: 로컬 파일만 읽는 기본 동작
+        at = [new.find(m) for m in ("monitor 단계 실행", "paper_arms 실행 --operating-source 끝", ok)]   # 운영 스크립트와 같은 공개 스냅샷을 읽게 부른다
         assert code == 0 and -1 not in at and at == sorted(at), (code, at, new)
     code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps[:-1], bodies={"healthcheck": echo})
     assert code == 0 and ok in new and "PAPER ARMS" not in new, (code, new)       # paper_arms.py가 없는 옛 폴더에서도 그대로 돈다
