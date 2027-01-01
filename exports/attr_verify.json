@@ -1,0 +1,296 @@
+{
+ "KR": {
+  "load_s": 3.9,
+  "variants": {
+   "B0": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     38,
+     38
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "REG_OFF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     38,
+     38
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "REG_HALF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     45,
+     45
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "HEAT_OFF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     51,
+     51
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "MAX10": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     29,
+     29
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "MAX10_R06": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     59,
+     59
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "QTR": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     21,
+     21
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "NOSTOP": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     24,
+     24
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   }
+  },
+  "stored": {
+   "equity_rows": [
+    1096,
+    1096
+   ],
+   "equity_maxdiff_vs_csv": 4.99188011149343e-06,
+   "invested_maxdiff_vs_csv": 4.987823865820751e-06,
+   "dates_same": true,
+   "trades_rows": [
+    38,
+    38
+   ],
+   "trades_key_same": true,
+   "trades_ret_maxdiff": 4.7690979715075965e-06
+  },
+  "random": {
+   "seeds": 5,
+   "variants": 8,
+   "equity_maxdiff": 0.0,
+   "trade_mismatch": 0
+  },
+  "sleeves": {
+   "one_sleeve_end_minus_mean_ret": 1.1102230246251565e-16,
+   "one_sleeve_stop_end_minus_mean_ret": 2.3973878437999474e-15,
+   "flat_after_end": 0.0,
+   "invested_before_birth": 0.0,
+   "top15_nostop_invested_mean": 0.9929025318257397,
+   "top15_nostop_invested_min_after_day5": 0.9009826875685317
+  },
+  "position_stats": {
+   "compared": 799,
+   "mismatch": 0
+  },
+  "all_universe": {
+   "panel_rows": 18393,
+   "rows_with_series": 18393,
+   "rows_without_series": 0,
+   "signal_close_vs_panel_maxreldiff": 0.0,
+   "n_all": 18369,
+   "dropped_no_series": 4,
+   "dropped_stale": 7,
+   "dropped_no_entry": 13
+  },
+  "identity_gap": {
+   "W5": 2.220446049250313e-16,
+   "W5a": 2.220446049250313e-16,
+   "CASH_IDX": 2.220446049250313e-16,
+   "CASH_3": 0.0,
+   "NOREENTRY": 2.220446049250313e-16,
+   "S40": 2.220446049250313e-16,
+   "S70": 2.220446049250313e-16
+  },
+  "min_cash": {
+   "W5": -3.469446951953614e-18,
+   "W5a": -1.3877787807814457e-17,
+   "CASH_IDX": 0.29249882632271373,
+   "CASH_3": 0.27107426024032966,
+   "NOREENTRY": 0.23880173160586152,
+   "S40": 0.4999467893762294,
+   "S70": 0.6856601386052045
+  },
+  "total_s": 4.8
+ },
+ "US": {
+  "load_s": 24.3,
+  "variants": {
+   "B0": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     88,
+     88
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "REG_OFF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     82,
+     82
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "REG_HALF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     93,
+     93
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "HEAT_OFF": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     144,
+     144
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "MAX10": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     86,
+     86
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "MAX10_R06": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     144,
+     144
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "QTR": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     79,
+     79
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   },
+   "NOSTOP": {
+    "equity_maxdiff": 0.0,
+    "equity_identical": true,
+    "n_pos": [
+     54,
+     54
+    ],
+    "trade_mismatch": 0,
+    "trace_same": true
+   }
+  },
+  "stored": {
+   "equity_rows": [
+    2382,
+    2382
+   ],
+   "equity_maxdiff_vs_csv": 4.996131472090326e-06,
+   "invested_maxdiff_vs_csv": 4.998803195821466e-06,
+   "dates_same": true,
+   "trades_rows": [
+    88,
+    88
+   ],
+   "trades_key_same": true,
+   "trades_ret_maxdiff": 4.9785403289370755e-06
+  },
+  "random": {
+   "seeds": 5,
+   "variants": 8,
+   "equity_maxdiff": 0.0,
+   "trade_mismatch": 0
+  },
+  "sleeves": {
+   "one_sleeve_end_minus_mean_ret": -2.7755575615628914e-15,
+   "one_sleeve_stop_end_minus_mean_ret": -2.886579864025407e-15,
+   "flat_after_end": 0.0,
+   "invested_before_birth": 0.0,
+   "top15_nostop_invested_mean": 0.9949336835895368,
+   "top15_nostop_invested_min_after_day5": 0.8853374201169278
+  },
+  "position_stats": {
+   "compared": 1650,
+   "mismatch": 0
+  },
+  "all_universe": {
+   "panel_rows": 77436,
+   "rows_with_series": 77436,
+   "rows_without_series": 0,
+   "signal_close_vs_panel_maxreldiff": 0.0,
+   "n_all": 77389,
+   "dropped_no_series": 0,
+   "dropped_stale": 0,
+   "dropped_no_entry": 47
+  },
+  "identity_gap": {
+   "W5": 1.1102230246251565e-15,
+   "W5a": 2.220446049250313e-16,
+   "CASH_IDX": 2.220446049250313e-15,
+   "CASH_3": 1.3322676295501878e-15,
+   "NOREENTRY": 1.3322676295501878e-15,
+   "S40": 1.1102230246251565e-15,
+   "S70": 2.220446049250313e-16
+  },
+  "min_cash": {
+   "W5": -6.938893903907228e-18,
+   "W5a": -1.3877787807814457e-17,
+   "CASH_IDX": 0.5274994993603089,
+   "CASH_3": 0.30791579283046455,
+   "NOREENTRY": 0.3859502218947988,
+   "S40": 0.6260206194826476,
+   "S70": 0.7879153459399569
+  },
+  "total_s": 32.7
+ }
+}

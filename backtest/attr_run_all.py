@@ -5,7 +5,7 @@
   python backtest/attr_run_all.py                                        # 보조 OHLC가 이미 있으면 DB 없이 (약 35분)
   python backtest/attr_run_all.py --seeds 200                            # 무작위 시드를 줄여 빠르게
 
-순서: (attr_ohlc) → attr_verify → attr_positions → attr_premise → attr_market_ew → attr_waterfall → attr_stops → attr_profit → attr_tables
+순서: (attr_ohlc) → attr_verify → attr_positions → attr_premise → attr_market_ew → attr_waterfall → attr_invested → attr_stops → attr_profit → attr_tables
 입력: exports/exit_ohlc_cache/tmsim/{panel,ohlc}_{KR,US}.parquet(계좌 연구가 만든 것), 12-29 캐시(entries.parquet, ohlc_*.parquet),
       exports/prices_*.parquet, wopt_px_ext_*.parquet, wopt_bench.parquet, options_panel_*.parquet. 네트워크는 쓰지 않는다.
 시뮬레이터(tmsim_*.py)가 고쳐지면 이 한 줄로 전부 다시 나온다. attr_verify 가 불일치를 내면 거기서 멈춘다.
@@ -46,6 +46,7 @@ def main() -> int:
     run(["attr_premise.py"])
     run(["attr_market_ew.py"])
     run(["attr_waterfall.py", "--seeds", str(a.seeds)])
+    run(["attr_invested.py"])
     run(["attr_stops.py"])
     run(["attr_profit.py"])
     run(["attr_tables.py"])

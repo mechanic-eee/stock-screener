@@ -255,6 +255,26 @@ def waterfall() -> None:
         rows.append([MK[c.market], c.period, pct(c.index_sum), pct(c.account_sum), pp(c.gap), pp(c.idle_cash_part), pp(c.invested_part),
                      pc0(c.idle_cash_part / c.gap) if abs(c.gap) > 1e-9 else "—", pc0(c.avg_w), pct(c.invested_money_ret_ann), pct(c.index_on_same_days_ann)])
     table(["시장", "구간", "지수", "운영 계좌", "차이", "쉬는 돈 몫", "투자된 돈 몫", "쉬는 돈의 비중", "평균 투자 비중", "투자된 돈 1원의 연 수익", "같은 날·같은 비중의 지수"], rows, "ll" + "r" * 9)
+    p = EXP / "attr_invested.csv"
+    if p.exists():
+        iv = pd.read_csv(p)
+        w("## 투자된 돈 1원이 1년에 번 것 (산술: Σ그날 손익 ÷ Σ그날 일한 돈 × 252)")
+        w()
+        for mk in ("KR", "US"):
+            g = iv[(iv["market"] == mk) & (iv["label"] != "차이")]
+            pn = [x for x in dict.fromkeys(g["period"]) if x != "전체"]
+            rows = []
+            for a, x in g.groupby("account", sort=False):
+                t = x[x["period"] == "전체"].iloc[0]
+                rows.append([f"{a} {t['label']}", pc0(t["invested_share"]), ppr(t["ret_per_invested"], t["lo"], t["hi"]).replace("%p", "%"), pct(t["index_same_exposure"]),
+                             ppr(t["excess_vs_index"], t["excess_lo"], t["excess_hi"])]
+                            + [pct(x[x["period"] == q]["ret_per_invested"].iloc[0]) for q in pn])
+            w(f"**{MK[mk]}**")
+            w()
+            table(["계좌", "평균 투자 비중", "투자된 돈 1원의 연 수익 [범위]", "같은 날·같은 비중의 지수", "지수 대비 [범위]"] + pn, rows)
+            d = iv[(iv["market"] == mk) & (iv["label"] == "차이")]
+            rows = [[r.account, ppr(r.ret_per_invested, r.lo, r.hi)] + [pp(getattr(r, f"p{j}")) for j in range(len(pn))] for r in d.itertuples()]
+            table(["차이(투자된 돈 1원당)", "전체 [범위]"] + pn, rows)
 
 
 # ---------------------------------------------------------------------- §4 손절 검시 · §7 재진입
@@ -297,6 +317,19 @@ def stops() -> None:
                          " / ".join(pc0(get(mk, st, f"stopped_within_{x}")["value"]) for x in (5, 10, 20, 60))])
         table(["집합", "포지션 수(코호트 수)", "창이 끝난 것", "250거래일 안 손절 발동률 [범위]", "손절 1회의 평균 손실", "R 단위",
                "발동까지 봉 수 10/25/50/75/90% 자리", "5 / 10 / 20 / 60봉 안에 발동한 몫"], rows)
+        w(f"### {MK[mk]} — 잡음 기준선: 추세가 0인 무작위 행보(그 종목의 실제 일간 변동성)라면 얼마나 나오나")
+        w()
+        rows = []
+        for st in ("A", "M", "P", "D"):
+            if get(mk, st, "stop_rate_random_walk") is None:
+                continue
+            rows.append([SETN[st], pc0(get(mk, st, "sigma_daily_mean")["value"], 1), v(mk, st, "stop_trigger_rate", rng=False), v(mk, st, "stop_rate_random_walk", rng=False),
+                         v(mk, st, "stop_minus_random_walk", f=pp), v(mk, st, "winner_share", rng=False), v(mk, st, "winner_share_random_walk", rng=False),
+                         v(mk, st, "winner_minus_random_walk", f=pp)]
+                        + [x for nm in ("e", "1r", "2r") for x in (v(mk, st, f"back_{nm}_cl_by_time_exit", rng=False), v(mk, st, f"back_{nm}_random_walk", rng=False),
+                                                                    v(mk, st, f"back_{nm}_cl_minus_random_walk", f=pp))])
+        table(["집합", "일간 변동성(평균)", "손절 발동: 실제", "무작위 행보", "차이 [범위]", "+30% 승자: 실제", "무작위 행보", "차이 [범위]",
+               "손절 뒤 진입가 회복(종가): 실제", "무작위 행보", "차이 [범위]", "+1R 회복: 실제", "무작위 행보", "차이 [범위]", "+2R 회복: 실제", "무작위 행보", "차이 [범위]"], rows)
         w(f"### {MK[mk]} — 손절된 뒤의 수익 (체결가 기준)")
         w()
         rows = []
@@ -425,6 +458,23 @@ def profit() -> None:
                      (f"{r.sum_all:+.3f} = {r.sum_top10:+.3f} + {r.sum_rest:+.3f}" if isamt else "—")])
     table(["시장", "집합", "잰 것", "포지션", "평균", "중앙", "이긴 비율", "상위 10% 개수", "상위 10%가 이익 합계에서 차지하는 몫", "상위 10%의 평균", "나머지 90%의 평균 [범위]",
            "손익 합 = 상위 10% + 나머지"], rows, "lll" + "r" * 9)
+    p = EXP / "attr_r_stats.csv"
+    if p.exists():
+        rs = pd.read_csv(p)
+        lv = pd.read_csv(EXP / "attr_waterfall_levels.csv")
+        meta = json.loads((EXP / "attr_waterfall.json").read_text(encoding="utf-8"))["meta"]
+        w("**R배수(수익 ÷ 처음 건 위험)의 분포와 계좌의 산수** — 기대 연 수익 ≈ 연 포지션 수 × 포지션당 위험 1% × 평균 R, 한 해의 흔들림 ≈ √연 포지션 수 × 1% × R의 표준편차")
+        w()
+        rows = []
+        for r in rs.itertuples():
+            ppy = float(lv[(lv["market"] == r.market) & (lv["account"] == "W8")]["n_pos"].iloc[0]) / meta[r.market]["years"]
+            rows.append([MK[r.market], {"A": "A 계좌", "M": "M 상위 15", "P": "P 풀"}[r.set], r.measure, f"{int(r.n):,}",
+                         numr(r.r_mean, r.r_mean_lo, r.r_mean_hi), num(r.r_sd), num(r.r_median), f"{r.r_p05:+.2f} / {r.r_p95:+.2f}", f"{r.r_max:+.1f}",
+                         pc0(r.share_pos), pc0(r.share_above_2r), f"{r.n_for_2se:,.0f}" if ok(r.n_for_2se) else "—", f"{ppy:.1f}",
+                         pct(ppy * 0.01 * r.r_mean), f"±{np.sqrt(ppy) * 0.01 * r.r_sd * 100:.1f}%p",
+                         f"{r.n_for_2se / ppy:,.0f}년" if ok(r.n_for_2se) else "—"])
+        table(["시장", "집합", "잰 것", "포지션", "평균 R [범위]", "표준편차", "중앙", "하위 5% / 상위 5%", "최대", "이긴 비율", "+2R 이상", "평균이 0과 구분되는 데 필요한 포지션 수",
+               "운영 계좌의 연 포지션 수", "→ 기대 연 수익", "한 해의 흔들림(1 표준편차)", "구분에 걸리는 햇수"], rows, "lll" + "r" * 13)
     for con in list(dict.fromkeys(ft["contrast"])):
         g = ft[ft["contrast"] == con]
         a, b = g[g["market"] == "KR"].set_index("feature"), g[g["market"] == "US"].set_index("feature")

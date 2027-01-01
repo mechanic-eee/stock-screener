@@ -69,6 +69,16 @@ def forensics(mk: str, st: str, df: pd.DataFrame, block: int) -> tuple[list, lis
     out.append(rec(mk, st, "n_positions", {"mean": len(df), "n": df["k"].nunique(), "n_pos": len(df)}))
     out.append(rec(mk, st, "n_complete", {"mean": len(comp), "n": comp["k"].nunique(), "n_pos": len(comp)}))
     out.append(rec(mk, st, "stop_rate_250", A.cluster_mean(fl(comp, "stop_2.5"), "_x", block=block)))
+    d = comp[comp["rw_stop"].notna()]
+    if len(d):
+        trg = d.assign(_t=(d["trig_2.5"] >= 0).astype(float))            # 발동(체결 여부와 무관) — 기준선과 같은 정의
+        out.append(rec(mk, st, "stop_trigger_rate", A.cluster_mean(trg, "_t", block=block)))
+        out.append(rec(mk, st, "stop_rate_random_walk", A.cluster_mean(d, "rw_stop", block=block)))
+        out.append(rec(mk, st, "stop_minus_random_walk", A.cluster_mean(trg.assign(_x=trg["_t"] - trg["rw_stop"]), "_x", block=block)))
+        out.append(rec(mk, st, "winner_share_random_walk", A.cluster_mean(d, "rw_win", block=block)))
+        out.append(rec(mk, st, "winner_minus_random_walk",
+                       A.cluster_mean(d.assign(_x=d["winner"].astype(float) - d["rw_win"]), "_x", block=block)))
+        out.append(rec(mk, st, "sigma_daily_mean", A.cluster_mean(d, "sigma_daily", block=block)))
     # 손절까지 걸린 시간
     if len(stp):
         t = stp["trig_2.5"].to_numpy(dtype=float)
@@ -93,10 +103,15 @@ def forensics(mk: str, st: str, df: pd.DataFrame, block: int) -> tuple[list, lis
             # 코호트 평균의 평균(코호트마다 같은 무게)
             cm = d.groupby("k")["_rel"].mean().sort_index()
             out.append(rec(mk, st, "post_rel_cohort_mean", {**A.boot_mean(cm.to_numpy(), block=block), "n_pos": len(d)}, h=h))
-        # 되돌아온 비율
+        # 되돌아온 비율 (+ 무작위 행보 기준선: 같은 변동성·같은 남은 기간에 추세가 0이라면)
         for nm in ("e", "1r", "2r"):
             for basis in ("hi", "cl"):
                 out.append(rec(mk, st, f"back_{nm}_{basis}_by_time_exit", A.cluster_mean(fl(stc, f"back_{nm}_{basis}"), "_x", block=block)))
+            d = stc[stc[f"rw_{nm}"].notna()]
+            if len(d):
+                out.append(rec(mk, st, f"back_{nm}_random_walk", A.cluster_mean(d, f"rw_{nm}", block=block)))
+                out.append(rec(mk, st, f"back_{nm}_cl_minus_random_walk",
+                               A.cluster_mean(d.assign(_x=d[f"back_{nm}_cl"].astype(float) - d[f"rw_{nm}"]), "_x", block=block)))
             d = stp[stp[f"back250_{nm}_hi"].notna()]
             if len(d):
                 out.append(rec(mk, st, f"back_{nm}_hi_within_250_after", A.cluster_mean(fl(d, f"back250_{nm}_hi"), "_x", block=block)))

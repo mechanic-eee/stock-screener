@@ -1,0 +1,63 @@
+{
+ "generated": "2027-01-01",
+ "plan": "exports/attr_plan_2027-01-01.md",
+ "bootstrap": {
+  "B": 5000,
+  "block_months": 12,
+  "seed": 20270101
+ },
+ "meta": {
+  "KR": {
+   "market": "KR",
+   "years": 4.479123887748118,
+   "n_days": 1096,
+   "n_months": 54,
+   "seeds": 1000,
+   "start": "2022-06-30",
+   "end": "2026-12-22",
+   "periods": [
+    "앞(2022-07~2024-12)",
+    "뒤(2025-01~)"
+   ],
+   "period_months": [
+    30,
+    24
+   ],
+   "all_audit": {
+    "n_panel": 18393,
+    "n_all": 18369,
+    "no_series": 4,
+    "stale": 7,
+    "no_entry": 13
+   },
+   "b0_trades": 38
+  },
+  "US": {
+   "market": "US",
+   "years": 9.475701574264203,
+   "n_days": 2382,
+   "n_months": 114,
+   "seeds": 1000,
+   "start": "2017-06-30",
+   "end": "2026-12-21",
+   "periods": [
+    "2017-07~2020-12",
+    "2021-01~2024-12",
+    "2025-01~"
+   ],
+   "period_months": [
+    42,
+    48,
+    24
+   ],
+   "all_audit": {
+    "n_panel": 77436,
+    "n_all": 77389,
+    "no_series": 0,
+    "stale": 0,
+    "no_entry": 47
+   },
+   "b0_trades": 88
+  }
+ }
+}

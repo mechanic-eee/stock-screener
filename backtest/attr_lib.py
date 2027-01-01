@@ -12,6 +12,7 @@ tmsim_core.Market 을 **상속**해 스위치를 단다(tmsim_*.py 는 고치지
 """
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -399,6 +400,7 @@ class AMarket(C.Market):
         eq = np.ones(N)
         invd = np.zeros(N)
         r_inv = np.zeros(N)                          # 투자된 돈 1원당 그날 수익(참고: 판 돈을 남은 보유분에 비례해 다시 넣은 셈)
+        pnl_arr, base_arr = np.zeros(N), np.zeros(N)  # 그날 손익과 그날 일한 돈(둘 다 전날 자산 대비) — 산술 평균용
         D_: dict[int, float] = {}
         starts = {v[0]: k for k, v in vals.items()}
         ends: dict[int, list[int]] = {}
@@ -417,6 +419,7 @@ class AMarket(C.Market):
                 D_[k] *= val[i] / val[i - 1]
             tot = free + sum(D_.values())
             eq[d - d0] = tot
+            pnl_arr[d - d0], base_arr[d - d0] = (tot - prev_tot) / prev_tot, base / prev_tot
             if base > 1e-12:
                 r_inv[d - d0] = (tot - prev_tot) / base
             cash_amt = free + sum(D_[k] * vals[k][3][d - vals[k][0]] / vals[k][2][d - vals[k][0]] for k in D_)
@@ -433,7 +436,7 @@ class AMarket(C.Market):
                     D_, free = {}, tot
             prev_tot = tot
         return {"equity": eq, "invested": invd, "n_pos": n_pos, "n_sleeves": len(vals),
-                "equity_invested_only": np.cumprod(1.0 + r_inv)}
+                "equity_invested_only": np.cumprod(1.0 + r_inv), "pnl": pnl_arr, "base": base_arr}
 
 
 # ---------------------------------------------------------------------- 포지션 하나의 통계
@@ -493,6 +496,17 @@ def position_stats(s, ei: int, atr: float, cp: int, cal: np.ndarray, bench: np.n
         out["mae_win_low_atr"] = float(max(0.0, ((entry - lows) / atr).max()))
     else:
         out["win_first"], out["mae_win_close_atr"], out["mae_win_low_atr"] = -1, np.nan, np.nan
+    # ---- 기준선: 추세가 0인 무작위 행보(그 종목이 창 안에서 실제로 보인 일간 변동성)라면 손절·+30%에 닿을 확률
+    if n >= 6:
+        lr = np.diff(np.log(np.concatenate([[entry], closes])))
+        sg = float(lr.std(ddof=1)) * np.sqrt(len(lr))
+        stop25 = entry - 2.5 * atr
+        ph = lambda z: 2.0 * (1.0 - 0.5 * (1.0 + math.erf(z / math.sqrt(2.0))))      # noqa: E731
+        out["rw_stop"] = float(ph(np.log(entry / stop25) / sg)) if (sg > 0 and stop25 > 0) else np.nan
+        out["rw_win"] = float(ph(np.log(1.0 + WIN_LEVEL) / sg)) if sg > 0 else np.nan
+        out["sigma_daily"] = float(lr.std(ddof=1))
+    else:
+        out["rw_stop"], out["rw_win"], out["sigma_daily"] = np.nan, np.nan, np.nan
     # ---- 진입 뒤 20봉의 실제 변동폭 ÷ 진입 때의 ATR (1보다 크면 진입 뒤에 변동성이 커졌다 — 결과 변수, 설명용)
     m = min(20, n)
     if m >= 5:
@@ -522,6 +536,23 @@ def position_stats(s, ei: int, atr: float, cp: int, cal: np.ndarray, bench: np.n
         for nm, lv in (("e", entry), ("1r", entry + R), ("2r", entry + 2 * R)):
             out[f"back_{nm}_hi"] = bool(len(hi) and hi.max() >= lv)
             out[f"back_{nm}_cl"] = bool(len(cl) and cl.max() >= lv)
+        # 기준선: 추세가 0인 무작위 행보라면(손절 뒤 그 종목의 실제 일간 변동성, 남은 봉 수) 원래 청산일까지
+        # 그 수준의 종가를 한 번이라도 볼 확률 = 2 × (1 − Φ(ln(수준 ÷ 체결가) ÷ (σ√n)))  — 반사 원리
+        seg = s.close[xb:last + 1]
+        if len(seg) >= 6:
+            lr = np.diff(np.log(np.concatenate([[px], seg])))
+            sg = float(lr.std(ddof=1)) * np.sqrt(len(lr))
+            for nm, lv in (("e", entry), ("1r", entry + R), ("2r", entry + 2 * R)):
+                if lv <= px:
+                    out[f"rw_{nm}"] = 1.0
+                elif sg > 0:
+                    z = np.log(lv / px) / sg
+                    out[f"rw_{nm}"] = float(2.0 * (1.0 - 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))))
+                else:
+                    out[f"rw_{nm}"] = 0.0
+        else:
+            for nm in ("e", "1r", "2r"):
+                out[f"rw_{nm}"] = np.nan
         # ② 체결 뒤 250거래일 안(창이 끝난 것만)
         if x + 250 <= nd - 1:
             j2 = int(np.searchsorted(s.dates, cal[x + 250], side="right")) - 1
