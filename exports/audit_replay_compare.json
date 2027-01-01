@@ -1,0 +1,625 @@
+{
+ "intermediates": "tmsim_shipped",
+ "KR": {
+  "B0": {
+   "mine": {
+    "cagr": -0.06557250162839623,
+    "mdd": 0.3153789579240125,
+    "vol": 0.10915017185041283,
+    "n_pos": 38,
+    "invested_mean": 0.2700009983800211,
+    "stop_share": 0.9142857142857143,
+    "min_cash": 0.2638735475180084,
+    "identity_gap": -2.220446049250313e-16,
+    "kinds": {
+     "stop": 32,
+     "time": 3,
+     "open": 3
+    },
+    "cost_per_year": 0.002954060757555159,
+    "t2_share": 0.7894736842105263
+   },
+   "theirs": {
+    "cagr": -0.06557,
+    "mdd": 0.31538,
+    "vol": 0.10915,
+    "n_pos": 38.0,
+    "invested_mean": 0.27,
+    "stop_share": 0.91429,
+    "t2_share": 0.78947,
+    "cost_per_year": 0.00295
+   },
+   "equity_max_abs_diff": 4.991880111937519e-06,
+   "equity_end_mine": 0.7380234135828165,
+   "equity_end_theirs": 0.73802
+  },
+  "REG_OFF": {
+   "mine": {
+    "cagr": -0.0028472272965673895,
+    "mdd": 0.2670667007604126,
+    "vol": 0.16139466950946899,
+    "n_pos": 38,
+    "invested_mean": 0.39908135013396073,
+    "stop_share": 0.7272727272727273,
+    "min_cash": 0.38172097346208933,
+    "identity_gap": 3.3306690738754696e-16,
+    "kinds": {
+     "stop": 24,
+     "time": 9,
+     "open": 5
+    },
+    "cost_per_year": 0.0030924414911473993,
+    "t2_share": 0.8421052631578947
+   },
+   "theirs": {
+    "cagr": -0.00285,
+    "mdd": 0.26707,
+    "vol": 0.16139,
+    "n_pos": 38.0,
+    "invested_mean": 0.39908,
+    "stop_share": 0.72727,
+    "t2_share": 0.84211,
+    "cost_per_year": 0.00309
+   },
+   "equity_max_abs_diff": 4.98920674929515e-06,
+   "equity_end_mine": 0.9873099328478593,
+   "equity_end_theirs": 0.98731
+  },
+  "REG_HALF": {
+   "mine": {
+    "cagr": -0.010101940064222936,
+    "mdd": 0.23652443435092918,
+    "vol": 0.11259513152906737,
+    "n_pos": 45,
+    "invested_mean": 0.29255386062575967,
+    "stop_share": 0.725,
+    "min_cash": 0.5525815557834132,
+    "identity_gap": -3.3306690738754696e-16,
+    "kinds": {
+     "stop": 29,
+     "time": 11,
+     "open": 5
+    },
+    "cost_per_year": 0.0024431392032531886,
+    "t2_share": 0.8444444444444444
+   },
+   "theirs": {
+    "cagr": -0.0101,
+    "mdd": 0.23652,
+    "vol": 0.1126,
+    "n_pos": 45.0,
+    "invested_mean": 0.29255,
+    "stop_share": 0.725,
+    "t2_share": 0.84444,
+    "cost_per_year": 0.00244
+   },
+   "equity_max_abs_diff": 4.999239698100233e-06,
+   "equity_end_mine": 0.9555406839858548,
+   "equity_end_theirs": 0.95554
+  },
+  "HEAT_OFF": {
+   "mine": {
+    "cagr": -0.09664331306852225,
+    "mdd": 0.4337707097290522,
+    "vol": 0.1728605926931538,
+    "n_pos": 51,
+    "invested_mean": 0.44798421763672797,
+    "stop_share": 0.8936170212765957,
+    "min_cash": 0.1283427120147198,
+    "identity_gap": -3.3306690738754696e-16,
+    "kinds": {
+     "stop": 42,
+     "time": 5,
+     "open": 4
+    },
+    "cost_per_year": 0.004080206311874343,
+    "t2_share": 0.8235294117647058
+   },
+   "theirs": {
+    "cagr": -0.09664,
+    "mdd": 0.43377,
+    "vol": 0.17286,
+    "n_pos": 51.0,
+    "invested_mean": 0.44798,
+    "stop_share": 0.89362,
+    "t2_share": 0.82353,
+    "cost_per_year": 0.00408
+   },
+   "equity_max_abs_diff": 4.992327057862234e-06,
+   "equity_end_mine": 0.6342904513883236,
+   "equity_end_theirs": 0.63429
+  },
+  "MAX10": {
+   "mine": {
+    "cagr": -0.021867448306940762,
+    "mdd": 0.19100780567925757,
+    "vol": 0.11985035739280639,
+    "n_pos": 29,
+    "invested_mean": 0.2892146454175355,
+    "stop_share": 0.8,
+    "min_cash": 0.19245329963695132,
+    "identity_gap": -1.1102230246251565e-16,
+    "kinds": {
+     "stop": 20,
+     "time": 5,
+     "open": 4
+    },
+    "cost_per_year": 0.0022668118444584976,
+    "t2_share": 0.7931034482758621
+   },
+   "theirs": {
+    "cagr": -0.02187,
+    "mdd": 0.19101,
+    "vol": 0.11985,
+    "n_pos": 29.0,
+    "invested_mean": 0.28921,
+    "stop_share": 0.8,
+    "t2_share": 0.7931,
+    "cost_per_year": 0.00227
+   },
+   "equity_max_abs_diff": 4.981484689192683e-06,
+   "equity_end_mine": 0.9057120866919078,
+   "equity_end_theirs": 0.90571
+  },
+  "MAX10_R06": {
+   "mine": {
+    "cagr": -0.03127028651459285,
+    "mdd": 0.2755015508315676,
+    "vol": 0.11325334043817516,
+    "n_pos": 59,
+    "invested_mean": 0.2612365790570643,
+    "stop_share": 0.8679245283018868,
+    "min_cash": 0.31596466144753316,
+    "identity_gap": -1.1102230246251565e-16,
+    "kinds": {
+     "stop": 46,
+     "time": 7,
+     "open": 6
+    },
+    "cost_per_year": 0.002696131070051818,
+    "t2_share": 0.6610169491525424
+   },
+   "theirs": {
+    "cagr": -0.03127,
+    "mdd": 0.2755,
+    "vol": 0.11325,
+    "n_pos": 59.0,
+    "invested_mean": 0.26124,
+    "stop_share": 0.86792,
+    "t2_share": 0.66102,
+    "cost_per_year": 0.0027
+   },
+   "equity_max_abs_diff": 4.99931036379575e-06,
+   "equity_end_mine": 0.867360878198031,
+   "equity_end_theirs": 0.86736
+  },
+  "QTR": {
+   "mine": {
+    "cagr": -0.0299426214831624,
+    "mdd": 0.2690498857234299,
+    "vol": 0.12975763860837342,
+    "n_pos": 21,
+    "invested_mean": 0.21607351312441297,
+    "stop_share": 0.8571428571428571,
+    "min_cash": 0.2529460094505774,
+    "identity_gap": 1.1102230246251565e-16,
+    "kinds": {
+     "stop": 18,
+     "time": 3
+    },
+    "cost_per_year": 0.0021769393516791417,
+    "t2_share": 0.8571428571428571
+   },
+   "theirs": {
+    "cagr": -0.02994,
+    "mdd": 0.26905,
+    "vol": 0.12976,
+    "n_pos": 21.0,
+    "invested_mean": 0.21607,
+    "stop_share": 0.85714,
+    "t2_share": 0.85714,
+    "cost_per_year": 0.00218
+   },
+   "equity_max_abs_diff": 4.998865361871552e-06,
+   "equity_end_mine": 0.8726980863793876,
+   "equity_end_theirs": 0.8727
+  },
+  "NOSTOP": {
+   "mine": {
+    "cagr": 0.004296103575045729,
+    "mdd": 0.28536689935928494,
+    "vol": 0.19563094581034177,
+    "n_pos": 24,
+    "invested_mean": 0.5139392365966609,
+    "stop_share": 0.0,
+    "min_cash": 0.22008799425012082,
+    "identity_gap": -4.440892098500626e-16,
+    "kinds": {
+     "time": 18,
+     "open": 5,
+     "delist": 1
+    },
+    "cost_per_year": 0.002274809976067601,
+    "t2_share": 1.0
+   },
+   "theirs": {
+    "cagr": 0.0043,
+    "mdd": 0.28537,
+    "vol": 0.19563,
+    "n_pos": 24.0,
+    "invested_mean": 0.51394,
+    "stop_share": 0.0,
+    "t2_share": 1.0,
+    "cost_per_year": 0.00227
+   },
+   "equity_max_abs_diff": 4.992447709462056e-06,
+   "equity_end_mine": 1.0193870993094039,
+   "equity_end_theirs": 1.01939
+  },
+  "B0_trades": {
+   "theirs": 38,
+   "mine": 38,
+   "only_theirs": 0,
+   "only_mine": 0,
+   "identical_all_fields": 38
+  },
+  "B0_signal_days": {
+   "n": 54,
+   "mismatch": 0
+  },
+  "invested_max_abs_diff": 4.987823865543195e-06,
+  "regime_mismatch_days": 0,
+  "index_curve_max_abs_diff": 4.99691336841579e-06,
+  "index": {
+   "cagr": 0.19444149244874054,
+   "mdd": 0.48461416087464537
+  },
+  "random_B0": {
+   "seeds": 1000,
+   "mine": {
+    "cagr_p05": -0.07937562861007007,
+    "cagr_p50": -0.005087287022790321,
+    "cagr_p95": 0.14907926019902548,
+    "cagr_mean": 0.008698592091235685,
+    "mdd_p05": 0.17973185819228235,
+    "mdd_p50": 0.27651742530887286,
+    "mdd_p95": 0.39417765711161123,
+    "ranked_pctile": 0.102,
+    "ranked_pctile_le": 0.102,
+    "n_pos_mean": 36.918,
+    "stop_share_mean": 0.8553500003446305,
+    "invested_mean": 0.28418825851608404,
+    "share_random_negative": 0.54
+   },
+   "theirs": {
+    "cagr_p05": -0.07938,
+    "cagr_p50": -0.00509,
+    "cagr_p95": 0.14908,
+    "cagr_mean": 0.0087,
+    "mdd_p05": 0.17973,
+    "mdd_p50": 0.27652,
+    "mdd_p95": 0.39418,
+    "ranked_pctile": 0.102,
+    "rand_n_pos_mean": 36.918,
+    "rand_stop_share_mean": 0.85535,
+    "rand_invested_mean": 0.28419
+   },
+   "quantile_curve_max_abs_diff": {
+    "RAND_p05": 4.998027702485253e-06,
+    "RAND_p50": 4.9967946772477845e-06,
+    "RAND_p95": 4.9999296463099085e-06
+   }
+  }
+ },
+ "US": {
+  "B0": {
+   "mine": {
+    "cagr": 0.03263161586185803,
+    "mdd": 0.39584765008423206,
+    "vol": 0.1218980468937288,
+    "n_pos": 88,
+    "invested_mean": 0.3313429198031405,
+    "stop_share": 0.8235294117647058,
+    "min_cash": 0.2903028960286741,
+    "identity_gap": -1.1102230246251565e-15,
+    "kinds": {
+     "stop": 70,
+     "time": 15,
+     "open": 3
+    },
+    "cost_per_year": 0.003271654079726083,
+    "t2_share": 0.7954545454545454
+   },
+   "theirs": {
+    "cagr": 0.03263,
+    "mdd": 0.39585,
+    "vol": 0.1219,
+    "n_pos": 88.0,
+    "invested_mean": 0.33134,
+    "stop_share": 0.82353,
+    "t2_share": 0.79545,
+    "cost_per_year": 0.00327
+   },
+   "equity_max_abs_diff": 4.9961314718682814e-06,
+   "equity_end_mine": 1.3556345088874733,
+   "equity_end_theirs": 1.35563
+  },
+  "REG_OFF": {
+   "mine": {
+    "cagr": 0.02378864929910307,
+    "mdd": 0.2578082230741767,
+    "vol": 0.12858258068667366,
+    "n_pos": 82,
+    "invested_mean": 0.37035036146592654,
+    "stop_share": 0.7341772151898734,
+    "min_cash": 0.19061702762795402,
+    "identity_gap": -2.220446049250313e-16,
+    "kinds": {
+     "stop": 58,
+     "time": 21,
+     "open": 3
+    },
+    "cost_per_year": 0.0026348876045983773,
+    "t2_share": 0.7195121951219512
+   },
+   "theirs": {
+    "cagr": 0.02379,
+    "mdd": 0.25781,
+    "vol": 0.12858,
+    "n_pos": 82.0,
+    "invested_mean": 0.37035,
+    "stop_share": 0.73418,
+    "t2_share": 0.71951,
+    "cost_per_year": 0.00263
+   },
+   "equity_max_abs_diff": 4.999042283682087e-06,
+   "equity_end_mine": 1.24953910680565,
+   "equity_end_theirs": 1.24954
+  },
+  "REG_HALF": {
+   "mine": {
+    "cagr": 0.02224214130744584,
+    "mdd": 0.22167674504539248,
+    "vol": 0.1121628864288221,
+    "n_pos": 93,
+    "invested_mean": 0.32420046119705054,
+    "stop_share": 0.7444444444444445,
+    "min_cash": 0.18790598514679402,
+    "identity_gap": 0.0,
+    "kinds": {
+     "stop": 67,
+     "time": 23,
+     "open": 3
+    },
+    "cost_per_year": 0.002324840278878073,
+    "t2_share": 0.7204301075268817
+   },
+   "theirs": {
+    "cagr": 0.02224,
+    "mdd": 0.22168,
+    "vol": 0.11216,
+    "n_pos": 93.0,
+    "invested_mean": 0.3242,
+    "stop_share": 0.74444,
+    "t2_share": 0.72043,
+    "cost_per_year": 0.00232
+   },
+   "equity_max_abs_diff": 4.9991175405939e-06,
+   "equity_end_mine": 1.2317675905745158,
+   "equity_end_theirs": 1.23177
+  },
+  "HEAT_OFF": {
+   "mine": {
+    "cagr": 0.01648572824904737,
+    "mdd": 0.5459578231931211,
+    "vol": 0.16335506327052532,
+    "n_pos": 144,
+    "invested_mean": 0.4875527076729524,
+    "stop_share": 0.8428571428571429,
+    "min_cash": 0.19855423249340834,
+    "identity_gap": -1.5543122344752192e-15,
+    "kinds": {
+     "stop": 118,
+     "time": 22,
+     "open": 4
+    },
+    "cost_per_year": 0.0048825421811876804,
+    "t2_share": 0.7708333333333334
+   },
+   "theirs": {
+    "cagr": 0.01649,
+    "mdd": 0.54596,
+    "vol": 0.16336,
+    "n_pos": 144.0,
+    "invested_mean": 0.48755,
+    "stop_share": 0.84286,
+    "t2_share": 0.77083,
+    "cost_per_year": 0.00488
+   },
+   "equity_max_abs_diff": 4.99977721424294e-06,
+   "equity_end_mine": 1.1675881032077573,
+   "equity_end_theirs": 1.16759
+  },
+  "MAX10": {
+   "mine": {
+    "cagr": 0.0292069116726017,
+    "mdd": 0.3550098339627722,
+    "vol": 0.12707084385436504,
+    "n_pos": 86,
+    "invested_mean": 0.33914657272237847,
+    "stop_share": 0.8313253012048193,
+    "min_cash": 0.15984865027411357,
+    "identity_gap": -2.220446049250313e-16,
+    "kinds": {
+     "stop": 69,
+     "time": 14,
+     "open": 3
+    },
+    "cost_per_year": 0.0031758659123686177,
+    "t2_share": 0.7790697674418605
+   },
+   "theirs": {
+    "cagr": 0.02921,
+    "mdd": 0.35501,
+    "vol": 0.12707,
+    "n_pos": 86.0,
+    "invested_mean": 0.33915,
+    "stop_share": 0.83133,
+    "t2_share": 0.77907,
+    "cost_per_year": 0.00318
+   },
+   "equity_max_abs_diff": 4.999723423937397e-06,
+   "equity_end_mine": 1.3136261881356064,
+   "equity_end_theirs": 1.31363
+  },
+  "MAX10_R06": {
+   "mine": {
+    "cagr": 0.023981465902365162,
+    "mdd": 0.29110730718861744,
+    "vol": 0.10418531787541585,
+    "n_pos": 144,
+    "invested_mean": 0.3223904742067053,
+    "stop_share": 0.8478260869565217,
+    "min_cash": 0.37497587912495206,
+    "identity_gap": -6.661338147750939e-16,
+    "kinds": {
+     "stop": 117,
+     "time": 21,
+     "open": 6
+    },
+    "cost_per_year": 0.002809833838984347,
+    "t2_share": 0.7986111111111112
+   },
+   "theirs": {
+    "cagr": 0.02398,
+    "mdd": 0.29111,
+    "vol": 0.10419,
+    "n_pos": 144.0,
+    "invested_mean": 0.32239,
+    "stop_share": 0.84783,
+    "t2_share": 0.79861,
+    "cost_per_year": 0.00281
+   },
+   "equity_max_abs_diff": 4.998835968050841e-06,
+   "equity_end_mine": 1.2517708385854502,
+   "equity_end_theirs": 1.25177
+  },
+  "QTR": {
+   "mine": {
+    "cagr": 0.030003606363106616,
+    "mdd": 0.42051698342040666,
+    "vol": 0.12077230284425505,
+    "n_pos": 79,
+    "invested_mean": 0.2933436889143376,
+    "stop_share": 0.8552631578947368,
+    "min_cash": 0.34109784093071793,
+    "identity_gap": -1.3322676295501878e-15,
+    "kinds": {
+     "stop": 65,
+     "time": 11,
+     "open": 3
+    },
+    "cost_per_year": 0.003028400438539401,
+    "t2_share": 0.7088607594936709
+   },
+   "theirs": {
+    "cagr": 0.03,
+    "mdd": 0.42052,
+    "vol": 0.12077,
+    "n_pos": 79.0,
+    "invested_mean": 0.29334,
+    "stop_share": 0.85526,
+    "t2_share": 0.70886,
+    "cost_per_year": 0.00303
+   },
+   "equity_max_abs_diff": 4.994786303891274e-06,
+   "equity_end_mine": 1.3232933167885643,
+   "equity_end_theirs": 1.32329
+  },
+  "NOSTOP": {
+   "mine": {
+    "cagr": 0.02692455572957031,
+    "mdd": 0.5706937034273292,
+    "vol": 0.18660382701543213,
+    "n_pos": 54,
+    "invested_mean": 0.5635937923414543,
+    "stop_share": 0.0,
+    "min_cash": 0.2982828128119291,
+    "identity_gap": 4.440892098500626e-16,
+    "kinds": {
+     "time": 48,
+     "open": 6
+    },
+    "cost_per_year": 0.0027958285570972995,
+    "t2_share": 1.0
+   },
+   "theirs": {
+    "cagr": 0.02692,
+    "mdd": 0.57069,
+    "vol": 0.1866,
+    "n_pos": 54.0,
+    "invested_mean": 0.56359,
+    "stop_share": 0.0,
+    "t2_share": 1.0,
+    "cost_per_year": 0.0028
+   },
+   "equity_max_abs_diff": 4.9991961861284295e-06,
+   "equity_end_mine": 1.2862806907941728,
+   "equity_end_theirs": 1.28628
+  },
+  "B0_trades": {
+   "theirs": 88,
+   "mine": 88,
+   "only_theirs": 0,
+   "only_mine": 0,
+   "identical_all_fields": 87
+  },
+  "B0_signal_days": {
+   "n": 114,
+   "mismatch": 0
+  },
+  "invested_max_abs_diff": 4.998803195710444e-06,
+  "regime_mismatch_days": 0,
+  "index_curve_max_abs_diff": 4.997933265471488e-06,
+  "index": {
+   "cagr": 0.12420880510398402,
+   "mdd": 0.3392496000265327
+  },
+  "random_B0": {
+   "seeds": 1000,
+   "mine": {
+    "cagr_p05": -0.02045509348338761,
+    "cagr_p50": 0.03517432855225944,
+    "cagr_p95": 0.0982703030039255,
+    "cagr_mean": 0.03615770563634003,
+    "mdd_p05": 0.19217979580485758,
+    "mdd_p50": 0.2980318600392029,
+    "mdd_p95": 0.4662163325955576,
+    "ranked_pctile": 0.472,
+    "ranked_pctile_le": 0.472,
+    "n_pos_mean": 86.377,
+    "stop_share_mean": 0.808227592137459,
+    "invested_mean": 0.30529175280656534,
+    "share_random_negative": 0.17
+   },
+   "theirs": {
+    "cagr_p05": -0.02046,
+    "cagr_p50": 0.03517,
+    "cagr_p95": 0.09827,
+    "cagr_mean": 0.03616,
+    "mdd_p05": 0.19218,
+    "mdd_p50": 0.29803,
+    "mdd_p95": 0.46622,
+    "ranked_pctile": 0.472,
+    "rand_n_pos_mean": 86.377,
+    "rand_stop_share_mean": 0.80823,
+    "rand_invested_mean": 0.30529
+   },
+   "quantile_curve_max_abs_diff": {
+    "RAND_p05": 4.998061652106145e-06,
+    "RAND_p50": 4.996032275883522e-06,
+    "RAND_p95": 5.009905670316783e-06
+   }
+  }
+ }
+}

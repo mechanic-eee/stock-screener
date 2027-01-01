@@ -1,0 +1,191 @@
+{
+ "generated": "2027-01-01",
+ "prereg": [
+  "exports/struct_prereg_2027-01-01.md",
+  "exports/struct_prereg_addendum_2027-01-01.md",
+  "exports/struct_prereg_amendment_2027-01-01.md"
+ ],
+ "lines": {
+  "KR": [
+   "me_ohlc",
+   "me_study",
+   "d08_ohlc",
+   "d08_study",
+   "d15_ohlc",
+   "d15_study",
+   "d22_ohlc",
+   "d22_study"
+  ],
+  "US": [
+   "me_ohlc",
+   "me_study",
+   "d15_ohlc",
+   "d15_study"
+  ]
+ },
+ "primary_line": "me_ohlc",
+ "designs": [
+  "B0",
+  "CASH_R3",
+  "CASH_IDX",
+  "NOSTOP",
+  "NS_EQ10",
+  "NS_EQ20",
+  "DS6",
+  "DS35",
+  "WT6_BE1",
+  "TS60",
+  "TS120",
+  "NORE60",
+  "NORE120",
+  "HEAT_OFF",
+  "HEAT_DOC",
+  "BE1",
+  "BE1_HINIT",
+  "TP2H_BE",
+  "TRAIL2R",
+  "T120",
+  "T500",
+  "RANKX",
+  "EQW10",
+  "R05_N12",
+  "REG_OFF",
+  "REG_HALF",
+  "REG_REV",
+  "C3",
+  "C4",
+  "NS_EQ10_REGOFF",
+  "NS_EQ10_REGHALF",
+  "NS_EQ10_REGREV",
+  "R05_N12_REGOFF",
+  "R05_N12_REGHALF",
+  "R05_N12_REGREV",
+  "CASH_IDX_REGOFF",
+  "CASH_IDX_REGHALF",
+  "CASH_IDX_REGREV",
+  "CASH_IDX_MA"
+ ],
+ "bootstrap": {
+  "B": 5000,
+  "block_months": 12,
+  "seed": 20270101,
+  "lines": [
+   "me_ohlc",
+   "me_study"
+  ]
+ },
+ "checks": {
+  "KR/me_ohlc": {
+   "identity_max_gap": 1.3322676295501878e-15,
+   "min_cash": -6.938893903907228e-18,
+   "fast_bootstrap_vs_tmsim_maxdiff": 1.1102230246251565e-16
+  },
+  "KR/me_study": {
+   "identity_max_gap": 1.5543122344752192e-15,
+   "min_cash": -1.3877787807814457e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": 2.220446049250313e-16
+  },
+  "KR/d08_ohlc": {
+   "identity_max_gap": 1.5543122344752192e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "KR/d08_study": {
+   "identity_max_gap": 2.220446049250313e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "KR/d15_ohlc": {
+   "identity_max_gap": 1.1102230246251565e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "KR/d15_study": {
+   "identity_max_gap": 1.9984014443252818e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "KR/d22_ohlc": {
+   "identity_max_gap": 1.9984014443252818e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "KR/d22_study": {
+   "identity_max_gap": 1.3322676295501878e-15,
+   "min_cash": -2.7755575615628914e-17,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "US/me_ohlc": {
+   "identity_max_gap": 2.6645352591003757e-15,
+   "min_cash": -6.938893903907228e-18,
+   "fast_bootstrap_vs_tmsim_maxdiff": 2.7755575615628914e-17
+  },
+  "US/me_study": {
+   "identity_max_gap": 2.6645352591003757e-15,
+   "min_cash": 0.0,
+   "fast_bootstrap_vs_tmsim_maxdiff": 5.551115123125783e-17
+  },
+  "US/d15_ohlc": {
+   "identity_max_gap": 4.884981308350689e-15,
+   "min_cash": -3.469446951953614e-18,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  },
+  "US/d15_study": {
+   "identity_max_gap": 3.774758283725532e-15,
+   "min_cash": -3.469446951953614e-18,
+   "fast_bootstrap_vs_tmsim_maxdiff": NaN
+  }
+ },
+ "verdicts": {
+  "CASH_R3|vs_b0|B0": "도움이 된다(근거 강함)",
+  "CASH_IDX|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "NOSTOP|vs_b0|B0": "못 가렸다",
+  "NS_EQ10|vs_b0|B0": "못 가렸다",
+  "NS_EQ20|vs_b0|B0": "못 가렸다",
+  "DS6|vs_b0|B0": "못 가렸다",
+  "DS35|vs_b0|B0": "못 가렸다",
+  "WT6_BE1|vs_b0|B0": "못 가렸다",
+  "TS60|vs_b0|B0": "못 가렸다",
+  "TS120|vs_b0|B0": "못 가렸다",
+  "NORE60|vs_b0|B0": "못 가렸다",
+  "NORE120|vs_b0|B0": "못 가렸다",
+  "HEAT_OFF|vs_b0|B0": "못 가렸다 · 낙폭을 키운다",
+  "HEAT_DOC|vs_b0|B0": "못 가렸다",
+  "BE1|vs_b0|B0": "못 가렸다",
+  "BE1_HINIT|vs_b0|B0": "못 가렸다",
+  "TP2H_BE|vs_b0|B0": "못 가렸다",
+  "TRAIL2R|vs_b0|B0": "해로운 쪽(근거 약함)",
+  "T120|vs_b0|B0": "못 가렸다",
+  "T500|vs_b0|B0": "못 가렸다",
+  "RANKX|vs_b0|B0": "못 가렸다",
+  "EQW10|vs_b0|B0": "못 가렸다",
+  "R05_N12|vs_b0|B0": "못 가렸다",
+  "REG_OFF|vs_b0|B0": "못 가렸다",
+  "REG_HALF|vs_b0|B0": "못 가렸다",
+  "REG_REV|vs_b0|B0": "못 가렸다",
+  "C3|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "C3|vs_base|CASH_IDX": "못 가렸다",
+  "C4|vs_b0|B0": "못 가렸다",
+  "C4|vs_base|CASH_R3": "못 가렸다",
+  "NS_EQ10_REGOFF|vs_b0|B0": "못 가렸다",
+  "NS_EQ10_REGOFF|vs_base|NS_EQ10": "못 가렸다",
+  "NS_EQ10_REGHALF|vs_b0|B0": "못 가렸다",
+  "NS_EQ10_REGHALF|vs_base|NS_EQ10": "못 가렸다",
+  "NS_EQ10_REGREV|vs_b0|B0": "못 가렸다",
+  "NS_EQ10_REGREV|vs_base|NS_EQ10": "못 가렸다",
+  "R05_N12_REGOFF|vs_b0|B0": "못 가렸다",
+  "R05_N12_REGOFF|vs_base|R05_N12": "못 가렸다",
+  "R05_N12_REGHALF|vs_b0|B0": "못 가렸다",
+  "R05_N12_REGHALF|vs_base|R05_N12": "못 가렸다",
+  "R05_N12_REGREV|vs_b0|B0": "못 가렸다",
+  "R05_N12_REGREV|vs_base|R05_N12": "못 가렸다",
+  "CASH_IDX_REGOFF|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "CASH_IDX_REGOFF|vs_base|CASH_IDX": "못 가렸다",
+  "CASH_IDX_REGHALF|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "CASH_IDX_REGHALF|vs_base|CASH_IDX": "못 가렸다",
+  "CASH_IDX_REGREV|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "CASH_IDX_REGREV|vs_base|CASH_IDX": "못 가렸다",
+  "CASH_IDX_MA|vs_b0|B0": "수익과 낙폭을 맞바꾼다",
+  "CASH_IDX_MA|vs_base|CASH_IDX": "해롭다(근거 강함)"
+ }
+}

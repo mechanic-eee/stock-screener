@@ -1,0 +1,192 @@
+{
+ "KR": {
+  "fund_coverage_by_delisted_file": {
+   "False": {
+    "rows": 18032,
+    "tickers": 1169,
+    "fund_available": 0.9384982253771074,
+    "fund4": 0.7941992014196984
+   },
+   "True": {
+    "rows": 361,
+    "tickers": 55,
+    "fund_available": 0.9418282548476454,
+    "fund4": 0.8060941828254847
+   }
+  },
+  "fund_coverage_by_ended": {
+   "False": {
+    "rows": 17951,
+    "tickers": 1163,
+    "fund_available": 0.9382207119380536,
+    "fund4": 0.7934376914935101
+   },
+   "True": {
+    "rows": 442,
+    "tickers": 61,
+    "fund_available": 0.9524886877828054,
+    "fund4": 0.834841628959276
+   }
+  },
+  "corp_code_in_map": {
+   "delisted_file": 0.9454545454545454,
+   "ended_not_delisted_file": 1.0,
+   "listed": 0.9621668099742047,
+   "n_delisted_file_tickers": 55,
+   "n_ended_tickers": 61
+  },
+  "pool_paths": 12386,
+  "pool_unique_tickers": 893,
+  "pool_share_delisted_file": 0.01429032778943969,
+  "pool_share_ended": 0.020103342483449055,
+  "pool": {
+   "n": 12386,
+   "kinds": {
+    "stop": 9824,
+    "time": 2000,
+    "open": 530,
+    "delist": 32
+   },
+   "stop_share_of_closed": 0.8286099865047234,
+   "mean_ret": 0.03167931363099203,
+   "median_ret": -0.10994764397905754,
+   "entry_on_zero_volume_bar": 1,
+   "exit_on_zero_volume_bar": 9,
+   "paths_with_gap_over_10_days": 44,
+   "paths_with_gap_over_30_days": 15,
+   "stop_fill_vs_stop_level_mean": -0.021284480510601295,
+   "stop_fill_worse_than_5pct_below_stop": 0.09962861295010496
+  },
+  "top15": {
+   "n": 799,
+   "kinds": {
+    "stop": 614,
+    "time": 134,
+    "open": 49,
+    "delist": 2
+   },
+   "stop_share_of_closed": 0.8186666666666667,
+   "mean_ret": -0.0007267426265722902,
+   "median_ret": -0.09705372616984398,
+   "entry_on_zero_volume_bar": 0,
+   "exit_on_zero_volume_bar": 1,
+   "paths_with_gap_over_10_days": 1,
+   "paths_with_gap_over_30_days": 0,
+   "stop_fill_vs_stop_level_mean": -0.02058929942041337,
+   "stop_fill_worse_than_5pct_below_stop": 0.08260325406758448
+  },
+  "delist_exits": {
+   "n": 32,
+   "unique_tickers": 11,
+   "mean_ret": 0.4808188285922549,
+   "median_ret": 0.27710149439601495,
+   "share_ret_below_-50pct": 0.0,
+   "share_ret_positive": 0.90625
+  },
+  "long_gap_paths": {
+   "n": 15,
+   "kinds": {
+    "time": 8,
+    "stop": 7
+   },
+   "mean_ret": 1.7769128999180266
+  },
+  "paths_of_names_that_later_vanished": {
+   "n": 249,
+   "kinds": {
+    "stop": 192,
+    "time": 30,
+    "delist": 27
+   },
+   "mean_ret": 0.006305806900524588,
+   "median_ret": -0.10729927007299267
+  }
+ },
+ "US": {
+  "fund_coverage_by_delisted_file": {
+   "False": {
+    "rows": 77436,
+    "tickers": 3341,
+    "fund_available": 0.8101658143499147,
+    "fund4": 0.4057544294643318
+   }
+  },
+  "fund_coverage_by_ended": {
+   "False": {
+    "rows": 74009,
+    "tickers": 3171,
+    "fund_available": 0.8114013160561553,
+    "fund4": 0.40849085921982464
+   },
+   "True": {
+    "rows": 3427,
+    "tickers": 170,
+    "fund_available": 0.7834840968777357,
+    "fund4": 0.34665888532243944
+   }
+  },
+  "pool_paths": 24082,
+  "pool_unique_tickers": 1130,
+  "pool_share_delisted_file": 0.0,
+  "pool_share_ended": 0.036043517980234197,
+  "pool": {
+   "n": 24082,
+   "kinds": {
+    "stop": 18528,
+    "time": 4029,
+    "open": 1453,
+    "delist": 72
+   },
+   "stop_share_of_closed": 0.8187723717353838,
+   "mean_ret": 0.04987693485702519,
+   "median_ret": -0.1250695329870261,
+   "entry_on_zero_volume_bar": 3,
+   "exit_on_zero_volume_bar": 0,
+   "paths_with_gap_over_10_days": 0,
+   "paths_with_gap_over_30_days": 0,
+   "stop_fill_vs_stop_level_mean": -0.035491689064481365,
+   "stop_fill_worse_than_5pct_below_stop": 0.16805082634332696
+  },
+  "top15": {
+   "n": 1650,
+   "kinds": {
+    "stop": 1253,
+    "time": 326,
+    "open": 69,
+    "delist": 2
+   },
+   "stop_share_of_closed": 0.7925363693864642,
+   "mean_ret": 0.03768770300783256,
+   "median_ret": -0.10791655677224837,
+   "entry_on_zero_volume_bar": 1,
+   "exit_on_zero_volume_bar": 0,
+   "paths_with_gap_over_10_days": 0,
+   "paths_with_gap_over_30_days": 0,
+   "stop_fill_vs_stop_level_mean": -0.03550522197316443,
+   "stop_fill_worse_than_5pct_below_stop": 0.16121212121212122
+  },
+  "delist_exits": {
+   "n": 72,
+   "unique_tickers": 22,
+   "mean_ret": 0.5214338964213735,
+   "median_ret": 0.3878801319767222,
+   "share_ret_below_-50pct": 0.0,
+   "share_ret_positive": 0.9444444444444444
+  },
+  "long_gap_paths": {
+   "n": 0,
+   "kinds": {},
+   "mean_ret": null
+  },
+  "paths_of_names_that_later_vanished": {
+   "n": 868,
+   "kinds": {
+    "stop": 682,
+    "time": 114,
+    "delist": 72
+   },
+   "mean_ret": 0.010085799404868931,
+   "median_ret": -0.12846797417347183
+  }
+ }
+}

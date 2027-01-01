@@ -1,0 +1,105 @@
+{
+ "KR": {
+  "A": true,
+  "A_horizons_lo_gt0": 3,
+  "E": true,
+  "C1": true,
+  "C2": true,
+  "D": true,
+  "D_by_sample": {
+   "in": true,
+   "oos": true
+  },
+  "D_strict_by_sample": {
+   "in": false,
+   "oos": true
+  },
+  "R": true,
+  "R1_dose": true,
+  "R2_singles": true,
+  "R3_complete_case": true,
+  "R4_leave_one_out": true,
+  "in_head": 0.018073331236782657,
+  "in_head_ci": [
+   0.01258685701515015,
+   0.023220580804187582
+  ],
+  "in_head_ci_block2": [
+   0.01049264552212701,
+   0.025315906683978772
+  ],
+  "oos_head": 0.022945135510473984,
+  "fresh_cells": [
+   -0.013691564591041108,
+   0.014419404125286472,
+   0.05098445174515043
+  ],
+  "fresh_mean": 0.017237430426465264,
+  "complete_case_head": 0.019231622887292993,
+  "loo_min": 0.01594345112715693,
+  "shape_delta": {
+   "in": {
+    "top15": 0.6178104870616775,
+    "top30": -0.1536093794222587,
+    "botD10": -0.8316523662267946
+   },
+   "oos": {
+    "top15": 4.52052926864943,
+    "top30": 4.184376606167991,
+    "botD10": -2.760381105214052
+   }
+  },
+  "result": "변경 권고"
+ },
+ "US": {
+  "A": true,
+  "A_horizons_lo_gt0": 2,
+  "E": true,
+  "C1": false,
+  "C2": false,
+  "D": false,
+  "D_by_sample": {
+   "in": true,
+   "oos": false
+  },
+  "D_strict_by_sample": {
+   "in": false,
+   "oos": false
+  },
+  "R": true,
+  "R1_dose": true,
+  "R2_singles": true,
+  "R3_complete_case": true,
+  "R4_leave_one_out": true,
+  "in_head": 0.012422557535771109,
+  "in_head_ci": [
+   0.0010023642753080263,
+   0.02361517057260872
+  ],
+  "in_head_ci_block2": [
+   0.001809721238201573,
+   0.022632264662224632
+  ],
+  "oos_head": -0.007883435234133573,
+  "fresh_cells": [
+   0.009492049876266673,
+   -0.005504605792612638
+  ],
+  "fresh_mean": 0.0019937220418270174,
+  "complete_case_head": 0.02157492557731397,
+  "loo_min": 0.01088311373023532,
+  "shape_delta": {
+   "in": {
+    "top15": -0.22625795632126003,
+    "top30": -0.25862402498375453,
+    "botD10": -0.061889441036323954
+   },
+   "oos": {
+    "top15": 1.2903373803739415,
+    "top30": 0.31791657207631835,
+    "botD10": 3.030444436122893
+   }
+  },
+  "result": "판단 불가(계속 관찰)"
+ }
+}

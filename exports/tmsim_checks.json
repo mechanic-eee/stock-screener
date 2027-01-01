@@ -1,0 +1,442 @@
+{
+ "KR": {
+  "december": {
+   "n_dates": 11,
+   "n_positions": 330,
+   "stop_within_250": 0.7666666666666668,
+   "mean_ret_stop": 0.053856763431343574,
+   "mean_ret_nostop": 0.10973622021483714,
+   "fast_vs_rules_mismatch": 0
+  },
+  "paths_stop": {
+   "compared": 799,
+   "mismatch": 0
+  },
+  "paths_nostop": {
+   "compared": 799,
+   "mismatch": 0
+  },
+  "overlap": {
+   "n_dates": 17,
+   "top15_common_mean": 15.0,
+   "top15_common_min": 15,
+   "dates_identical_top15": 17,
+   "L_maxdiff_median": 0.0,
+   "by_date": [
+    {
+     "date": "2022-06-30",
+     "top15_common": 15,
+     "n_old": 203,
+     "n_new": 203,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-09-30",
+     "top15_common": 15,
+     "n_old": 322,
+     "n_new": 322,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-12-31",
+     "top15_common": 15,
+     "n_old": 259,
+     "n_new": 259,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-03-31",
+     "top15_common": 15,
+     "n_old": 188,
+     "n_new": 188,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-06-30",
+     "top15_common": 15,
+     "n_old": 204,
+     "n_new": 204,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-09-30",
+     "top15_common": 15,
+     "n_old": 291,
+     "n_new": 291,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-12-31",
+     "top15_common": 15,
+     "n_old": 235,
+     "n_new": 235,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-03-31",
+     "top15_common": 15,
+     "n_old": 249,
+     "n_new": 249,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-06-30",
+     "top15_common": 15,
+     "n_old": 269,
+     "n_new": 269,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-09-30",
+     "top15_common": 15,
+     "n_old": 284,
+     "n_new": 284,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-12-31",
+     "top15_common": 15,
+     "n_old": 361,
+     "n_new": 361,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-03-31",
+     "top15_common": 15,
+     "n_old": 344,
+     "n_new": 344,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-06-30",
+     "top15_common": 15,
+     "n_old": 365,
+     "n_new": 365,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-09-30",
+     "top15_common": 15,
+     "n_old": 291,
+     "n_new": 291,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-12-31",
+     "top15_common": 15,
+     "n_old": 296,
+     "n_new": 296,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2026-03-31",
+     "top15_common": 15,
+     "n_old": 337,
+     "n_new": 337,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2026-06-30",
+     "top15_common": 15,
+     "n_old": 491,
+     "n_new": 491,
+     "L_maxdiff": 0.0
+    }
+   ]
+  },
+  "identity_max_gap": 6.661338147750939e-16,
+  "min_cash": 0.12834271201472008,
+  "random_identity_max_gap": 1.7763568394002505e-15,
+  "random_min_cash": 0.09767228145939993
+ },
+ "US": {
+  "december": {
+   "n_dates": 25,
+   "n_positions": 750,
+   "stop_within_250": 0.8,
+   "mean_ret_stop": 0.033773370295494425,
+   "mean_ret_nostop": 0.022548033114360693,
+   "fast_vs_rules_mismatch": 0
+  },
+  "paths_stop": {
+   "compared": 1650,
+   "mismatch": 0
+  },
+  "paths_nostop": {
+   "compared": 1650,
+   "mismatch": 0
+  },
+  "overlap": {
+   "n_dates": 37,
+   "top15_common_mean": 14.891891891891891,
+   "top15_common_min": 14,
+   "dates_identical_top15": 33,
+   "L_maxdiff_median": 0.0,
+   "by_date": [
+    {
+     "date": "2017-06-30",
+     "top15_common": 14,
+     "n_old": 14,
+     "n_new": 14,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2017-09-30",
+     "top15_common": 14,
+     "n_old": 14,
+     "n_new": 14,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2017-12-31",
+     "top15_common": 15,
+     "n_old": 25,
+     "n_new": 25,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2018-03-31",
+     "top15_common": 15,
+     "n_old": 34,
+     "n_new": 33,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2018-06-30",
+     "top15_common": 15,
+     "n_old": 38,
+     "n_new": 37,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2018-09-30",
+     "top15_common": 15,
+     "n_old": 34,
+     "n_new": 34,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2018-12-31",
+     "top15_common": 15,
+     "n_old": 103,
+     "n_new": 101,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2019-03-31",
+     "top15_common": 15,
+     "n_old": 87,
+     "n_new": 85,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2019-06-30",
+     "top15_common": 15,
+     "n_old": 110,
+     "n_new": 108,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2019-09-30",
+     "top15_common": 15,
+     "n_old": 140,
+     "n_new": 138,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2019-12-31",
+     "top15_common": 15,
+     "n_old": 114,
+     "n_new": 113,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2020-03-31",
+     "top15_common": 15,
+     "n_old": 349,
+     "n_new": 345,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2020-06-30",
+     "top15_common": 15,
+     "n_old": 245,
+     "n_new": 242,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2020-09-30",
+     "top15_common": 14,
+     "n_old": 209,
+     "n_new": 206,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2020-12-31",
+     "top15_common": 14,
+     "n_old": 158,
+     "n_new": 154,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2021-03-31",
+     "top15_common": 15,
+     "n_old": 138,
+     "n_new": 136,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2021-06-30",
+     "top15_common": 15,
+     "n_old": 137,
+     "n_new": 136,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2021-09-30",
+     "top15_common": 15,
+     "n_old": 164,
+     "n_new": 163,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2021-12-31",
+     "top15_common": 15,
+     "n_old": 197,
+     "n_new": 196,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-03-31",
+     "top15_common": 15,
+     "n_old": 291,
+     "n_new": 291,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-06-30",
+     "top15_common": 15,
+     "n_old": 440,
+     "n_new": 441,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-09-30",
+     "top15_common": 15,
+     "n_old": 470,
+     "n_new": 470,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2022-12-31",
+     "top15_common": 15,
+     "n_old": 432,
+     "n_new": 431,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-03-31",
+     "top15_common": 15,
+     "n_old": 387,
+     "n_new": 386,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-06-30",
+     "top15_common": 15,
+     "n_old": 401,
+     "n_new": 400,
+     "L_maxdiff": 1.4210854715202004e-14
+    },
+    {
+     "date": "2023-09-30",
+     "top15_common": 15,
+     "n_old": 410,
+     "n_new": 408,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2023-12-31",
+     "top15_common": 15,
+     "n_old": 374,
+     "n_new": 372,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-03-31",
+     "top15_common": 15,
+     "n_old": 397,
+     "n_new": 395,
+     "L_maxdiff": 1.4210854715202004e-14
+    },
+    {
+     "date": "2024-06-30",
+     "top15_common": 15,
+     "n_old": 411,
+     "n_new": 409,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-09-30",
+     "top15_common": 15,
+     "n_old": 392,
+     "n_new": 391,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2024-12-31",
+     "top15_common": 15,
+     "n_old": 451,
+     "n_new": 450,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-03-31",
+     "top15_common": 15,
+     "n_old": 531,
+     "n_new": 531,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-06-30",
+     "top15_common": 15,
+     "n_old": 492,
+     "n_new": 492,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-09-30",
+     "top15_common": 15,
+     "n_old": 491,
+     "n_new": 491,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2025-12-31",
+     "top15_common": 15,
+     "n_old": 524,
+     "n_new": 524,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2026-03-31",
+     "top15_common": 15,
+     "n_old": 544,
+     "n_new": 544,
+     "L_maxdiff": 0.0
+    },
+    {
+     "date": "2026-06-30",
+     "top15_common": 15,
+     "n_old": 495,
+     "n_new": 495,
+     "L_maxdiff": 0.0
+    }
+   ]
+  },
+  "identity_max_gap": 1.1102230246251565e-15,
+  "min_cash": 0.15984865027411368,
+  "random_identity_max_gap": 2.6645352591003757e-15,
+  "random_min_cash": 0.1144050951760448
+ }
+}

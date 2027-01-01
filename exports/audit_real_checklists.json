@@ -1,0 +1,267 @@
+{
+ "files": {
+  "recommend-2026-07-17.md": {
+   "asof": null,
+   "finalists": 24,
+   "dropped": 6,
+   "drop_kinds": {
+    "fund_missing": 4,
+    "atr": 2
+   }
+  },
+  "recommend-2026-07-18.md": {
+   "asof": null,
+   "finalists": 24,
+   "dropped": 6,
+   "drop_kinds": {
+    "fund_missing": 4,
+    "atr": 2
+   }
+  },
+  "recommend-2026-07-19.md": {
+   "asof": "2026-07-17",
+   "finalists": 23,
+   "dropped": 7,
+   "drop_kinds": {
+    "fund_missing": 5,
+    "atr": 2
+   }
+  },
+  "recommend-2026-08-07.md": {
+   "asof": "2026-08-05",
+   "finalists": 21,
+   "dropped": 9,
+   "drop_kinds": {
+    "fund_missing": 6,
+    "atr": 3
+   }
+  },
+  "recommend-2026-08-14.md": {
+   "asof": "2026-08-13",
+   "finalists": 24,
+   "dropped": 6,
+   "drop_kinds": {
+    "fund_missing": 6
+   }
+  },
+  "recommend-2026-08-21.md": {
+   "asof": "2026-08-20",
+   "finalists": 23,
+   "dropped": 7,
+   "drop_kinds": {
+    "fund_missing": 7
+   }
+  },
+  "recommend-2026-09-05.md": {
+   "asof": "2026-09-04",
+   "finalists": 21,
+   "dropped": 9,
+   "drop_kinds": {
+    "fund_missing": 8,
+    "atr": 1
+   }
+  },
+  "recommend-2026-09-06.md": {
+   "asof": "2026-09-04",
+   "finalists": 11,
+   "dropped": 4,
+   "drop_kinds": {
+    "fund_missing": 4
+   }
+  },
+  "recommend-2026-09-12.md": {
+   "asof": "2026-09-11",
+   "finalists": 12,
+   "dropped": 3,
+   "drop_kinds": {
+    "fund_missing": 3
+   }
+  },
+  "recommend-2026-09-18.md": {
+   "asof": "2026-09-18",
+   "finalists": 10,
+   "dropped": 5,
+   "drop_kinds": {
+    "fund_missing": 5
+   }
+  },
+  "recommend-2026-09-24.md": {
+   "asof": "2026-09-23",
+   "finalists": 10,
+   "dropped": 5,
+   "drop_kinds": {
+    "fund_missing": 5
+   }
+  }
+ },
+ "atr_definition": {
+  "KR": {
+   "n": 47,
+   "ops_over_ohlc_median": 1.0012419983409835,
+   "ops_over_closeonly_median": 1.9797604675391622,
+   "abs_diff_vs_ohlc_median": 0.025969961821441068,
+   "abs_diff_vs_closeonly_median": 2.9250432684007253
+  },
+  "US": {
+   "n": 49,
+   "ops_over_ohlc_median": 1.0059232134398723,
+   "ops_over_closeonly_median": 1.9953629816121001,
+   "abs_diff_vs_ohlc_median": 0.06967713359771333,
+   "abs_diff_vs_closeonly_median": 1.934110616212916
+  }
+ },
+ "overlap": [
+  {
+   "file": "recommend-2026-07-19.md",
+   "market": "KR",
+   "asof": "2026-07-17",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 2,
+   "real_in_ohlc_cache": 11
+  },
+  {
+   "file": "recommend-2026-07-19.md",
+   "market": "US",
+   "asof": "2026-07-17",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 8
+  },
+  {
+   "file": "recommend-2026-08-07.md",
+   "market": "KR",
+   "asof": "2026-08-05",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 13
+  },
+  {
+   "file": "recommend-2026-08-07.md",
+   "market": "US",
+   "asof": "2026-08-05",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 7
+  },
+  {
+   "file": "recommend-2026-08-14.md",
+   "market": "KR",
+   "asof": "2026-08-13",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 4,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 11
+  },
+  {
+   "file": "recommend-2026-08-14.md",
+   "market": "US",
+   "asof": "2026-08-13",
+   "panel_month": "2026-07-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 2,
+   "common_with_ohlc_rank": 2,
+   "real_in_ohlc_cache": 6
+  },
+  {
+   "file": "recommend-2026-08-21.md",
+   "market": "KR",
+   "asof": "2026-08-20",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 6,
+   "common_with_ohlc_rank": 5,
+   "real_in_ohlc_cache": 10
+  },
+  {
+   "file": "recommend-2026-08-21.md",
+   "market": "US",
+   "asof": "2026-08-20",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 2,
+   "common_with_ohlc_rank": 2,
+   "real_in_ohlc_cache": 7
+  },
+  {
+   "file": "recommend-2026-09-05.md",
+   "market": "KR",
+   "asof": "2026-09-04",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 6,
+   "common_with_ohlc_rank": 5,
+   "real_in_ohlc_cache": 9
+  },
+  {
+   "file": "recommend-2026-09-05.md",
+   "market": "US",
+   "asof": "2026-09-04",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 7
+  },
+  {
+   "file": "recommend-2026-09-06.md",
+   "market": "US",
+   "asof": "2026-09-04",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 3,
+   "common_with_ohlc_rank": 3,
+   "real_in_ohlc_cache": 7
+  },
+  {
+   "file": "recommend-2026-09-12.md",
+   "market": "US",
+   "asof": "2026-09-11",
+   "panel_month": "2026-08-31",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 1,
+   "common_with_ohlc_rank": 2,
+   "real_in_ohlc_cache": 9
+  },
+  {
+   "file": "recommend-2026-09-18.md",
+   "market": "US",
+   "asof": "2026-09-18",
+   "panel_month": "2026-09-30",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 0,
+   "common_with_ohlc_rank": 1,
+   "real_in_ohlc_cache": 6
+  },
+  {
+   "file": "recommend-2026-09-24.md",
+   "market": "US",
+   "asof": "2026-09-23",
+   "panel_month": "2026-09-30",
+   "real_top15": 15,
+   "common_with_closeonly_rank": 0,
+   "common_with_ohlc_rank": 1,
+   "real_in_ohlc_cache": 6
+  }
+ ],
+ "overlap_mean": {
+  "KR": {
+   "closeonly": 4.4,
+   "ohlc": 3.6,
+   "real_top15_mean": 15.0
+  },
+  "US": {
+   "closeonly": 1.8888888888888888,
+   "ohlc": 2.2222222222222223,
+   "real_top15_mean": 15.0
+  }
+ }
+}

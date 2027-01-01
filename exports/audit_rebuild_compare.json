@@ -1,0 +1,50 @@
+{
+ "panel_KR": {
+  "rows_shipped": 18393,
+  "rows_rebuilt": 18393,
+  "cols_equal": true,
+  "keys_only_shipped": 0,
+  "keys_only_rebuilt": 0,
+  "columns_with_differences": {},
+  "identical": true
+ },
+ "panel_US": {
+  "rows_shipped": 77436,
+  "rows_rebuilt": 77436,
+  "cols_equal": true,
+  "keys_only_shipped": 0,
+  "keys_only_rebuilt": 0,
+  "columns_with_differences": {},
+  "identical": true
+ },
+ "ohlc_KR": {
+  "rows_shipped": 1278793,
+  "rows_rebuilt": 1278793,
+  "cols_equal": true,
+  "keys_only_shipped": 0,
+  "keys_only_rebuilt": 0,
+  "columns_with_differences": {},
+  "identical": true
+ },
+ "meta_KR": {
+  "tickers_shipped": 950,
+  "tickers_rebuilt": 950,
+  "different": 0,
+  "examples": []
+ },
+ "ohlc_US": {
+  "rows_shipped": 3016301,
+  "rows_rebuilt": 3016301,
+  "cols_equal": true,
+  "keys_only_shipped": 0,
+  "keys_only_rebuilt": 0,
+  "columns_with_differences": {},
+  "identical": true
+ },
+ "meta_US": {
+  "tickers_shipped": 1324,
+  "tickers_rebuilt": 1324,
+  "different": 0,
+  "examples": []
+ }
+}
