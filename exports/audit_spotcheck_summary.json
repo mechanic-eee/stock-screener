@@ -1,0 +1,47 @@
+{
+ "KR": {
+  "trades": 38,
+  "checked": 38,
+  "not_checked": [],
+  "signal_bar_followed_by_entry_bar": 38,
+  "same_exit_kind": 38,
+  "same_exit_date": 38,
+  "ret_abs_diff_median": 0.0,
+  "ret_abs_diff_max": 0.00302571860816947,
+  "ret_diff_gt_1pct": 0,
+  "stop_pct_abs_diff_median": 1.3119292319174747e-09,
+  "stop_pct_abs_diff_max": 0.005309718831750132,
+  "entry_price_ratio_not_1": 4,
+  "entry_on_zero_volume_bar": 0,
+  "mean_ret_sim": -0.05706192850102637,
+  "mean_ret_ind": -0.057199244000273555
+ },
+ "US": {
+  "trades": 88,
+  "checked": 86,
+  "not_checked": [
+   [
+    "PCRX",
+    "2024-02-29",
+    "entry bar missing in independent data (si=-1)"
+   ],
+   [
+    "PCRX",
+    "2024-04-30",
+    "entry bar missing in independent data (si=-1)"
+   ]
+  ],
+  "signal_bar_followed_by_entry_bar": 86,
+  "same_exit_kind": 86,
+  "same_exit_date": 86,
+  "ret_abs_diff_median": 8.351588809407673e-09,
+  "ret_abs_diff_max": 7.990183794603922e-07,
+  "ret_diff_gt_1pct": 0,
+  "stop_pct_abs_diff_median": 1.1108477604437894e-06,
+  "stop_pct_abs_diff_max": 1.2396211738874285e-05,
+  "entry_price_ratio_not_1": 12,
+  "entry_on_zero_volume_bar": 0,
+  "mean_ret_sim": 0.08205678062347622,
+  "mean_ret_ind": 0.08205679006484029
+ }
+}
