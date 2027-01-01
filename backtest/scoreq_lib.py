@@ -61,6 +61,17 @@ def load(market: str) -> pd.DataFrame:
             if len(sub):
                 df = df.merge(sub, on=["ticker", "date"], how="left")
                 df[f"fresh_{h}"] = df.pop(f"_f{h}")
+    # 2026-09-30 코호트의 재무 신호: 12월 패널에는 비어 있다 → scoreq_fund_sept.py 가 로컬 캐시로 만든 값을 채운다
+    fp = EXP / "scoreq_fund_2026-09-30.csv"
+    if fp.exists():
+        fs = pd.read_csv(fp, dtype={"ticker": str})
+        fs = fs[fs["market"] == market].copy()
+        fs["date"] = pd.to_datetime(fs["date"])
+        sc = [c for c in fs.columns if c.startswith("_score_")]
+        df = df.merge(fs[["ticker", "date", *sc]].rename(columns={c: f"{c}__s" for c in sc}), on=["ticker", "date"], how="left")
+        for c in sc:
+            df[c] = df[c].where(df[c].notna(), df[f"{c}__s"])
+            df = df.drop(columns=f"{c}__s")
     return df.sort_values(["date", "ticker"]).reset_index(drop=True)
 
 
@@ -110,6 +121,8 @@ def samples(df: pd.DataFrame, market: str) -> dict[str, Sample]:
     oos = df[(df["sample"] == "oos") & (df["date"] <= OOS_LAST)]
     fr_dates = [pd.Timestamp(d) for d in FRESH_CELLS[market]]
     fresh = df[(df["sample"] == "oos") & df["date"].isin(fr_dates)]
+    if os.environ.get("SCOREQ_FRESH_FUND_ONLY"):        # 민감도: 새 칸에서 재무 신호(fundamental)가 있는 종목만
+        fresh = fresh[fresh["_score_fundamental"].notna()]
     return {"in": Sample(ins, "표본내", fw), "oos": Sample(oos, "표본외(12월분)", fw),
             "fresh": Sample(fresh, "새 칸", [(f"fresh_{h}", h) for h in H])}
 
