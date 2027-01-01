@@ -53,6 +53,7 @@ def market(ser: dict[str, SimpleNamespace], signals=(0,), top=None, ranks=None, 
     cal = pd.bdate_range("2020-01-01", periods=n).to_numpy(dtype="datetime64[ns]")
     M.mk, M.cal, M.nd = "US", cal, n
     M.bench = np.ones(n) if bench is None else np.asarray(bench, dtype=float)
+    M.bench_tr = M.bench
     M.regime = np.ones(n, dtype=bool)
     M.end_guard = cal[-1] - np.timedelta64(5, "D")
     for s in ser.values():

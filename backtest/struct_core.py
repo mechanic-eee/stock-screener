@@ -35,6 +35,19 @@ from screener.trading import rules as R  # noqa: E402
 
 EXP = C.EXP
 TM = C.TM
+IN = TM.parent / "struct_in"      # 독립 검증이 만든 입력의 사본: 옮긴 진입일의 후보 패널, S&P 500 총수익지수 (git 제외)
+# 줄(line) = 진입일 × 순위의 ATR 정의. 사전 등록 수정 1 §1.2
+LINES = {"KR": ["me_ohlc", "me_study", "d08_ohlc", "d08_study", "d15_ohlc", "d15_study", "d22_ohlc", "d22_study"],
+         "US": ["me_ohlc", "me_study", "d15_ohlc", "d15_study"]}
+PRIMARY = "me_ohlc"               # 주 줄: 월말 진입 × 운영 ATR 순위
+BOOT_LINES = ("me_ohlc", "me_study")
+DAY_LABEL = {"me": "월말", "d08": "8일", "d15": "15일", "d22": "22일"}
+ATR_LABEL = {"ohlc": "운영 ATR 순위", "study": "연구 순위"}
+
+
+def line_label(line: str) -> str:
+    day, atr = line.split("_")
+    return f"{DAY_LABEL[day]} · {ATR_LABEL[atr]}"
 SLEEVE_COST = 0.0015            # 지수 ETF를 사고팔 때의 편도 비용(두 시장 같게. 한국 ETF는 거래세가 없다)
 CASH_RATE = 0.03                # CASH_R3: 현금 연 3%
 SPLIT = {"KR": np.datetime64("2024-12-31"), "US": np.datetime64("2021-12-31")}   # 앞 구간의 마지막 날
@@ -107,15 +120,48 @@ def _earliest(*xs: int) -> int:
 
 
 class SMarket(C.Market):
-    def __init__(self, mk: str, ohlc: FsPath | None = None, panel: FsPath | None = None):
-        super().__init__(mk, ohlc, panel)
-        self._gp: dict = {}
-        self._assets: dict = {}
+    def __init__(self, mk: str, line: str = "me_study", ohlc: FsPath | None = None):
+        """line = "<진입일>_<순위의 ATR 정의>". "me_study" 가 앞 실험과 같은 줄(월말 진입, 종가만으로 계산한 ATR 점수)."""
+        self.mk = mk
         self.split = SPLIT[mk]
+        self.line = line
+        self.day, self.atr_mode = line.split("_")
+        super().__init__(mk, ohlc, self.panel_path(mk, self.day))       # 끝에서 self._build 를 부른다(아래에서 넓혔다)
         self.tick_sorted = sorted(self.series.keys())
-        # 월말 순위표(순위 청산용) — tmsim_core._build 와 같은 정렬
-        p = pd.read_parquet(panel or TM / f"panel_{mk}.parquet")
+
+    @staticmethod
+    def panel_path(mk: str, day: str) -> FsPath:
+        return TM / f"panel_{mk}.parquet" if day == "me" else IN / f"panel_{mk}_{day}.parquet"
+
+    def set_line(self, line: str) -> "SMarket":
+        """같은 시세로 후보만 다시 만든다(줄을 바꿀 때 시세를 다시 읽지 않기 위한 것)."""
+        self.line = line
+        self.day, self.atr_mode = line.split("_")
+        self._build(pd.read_parquet(self.panel_path(self.mk, self.day)))
+        return self
+
+    def _build(self, p: pd.DataFrame) -> None:
+        p = p.copy()
         p["date"] = pd.to_datetime(p["date"])
+        self.atr_ratio_median = float("nan")
+        if self.atr_mode == "ohlc":
+            p = self._ohlc_atr_score(p)
+        elif self.atr_mode != "study":
+            raise ValueError(self.atr_mode)
+        super()._build(p)
+        self._gp, self._assets, self._paths = {}, {}, {}
+        d0 = self.cp[0]
+        self.years = float((self.cal[-1] - self.cal[d0]) / np.timedelta64(1, "D")) / 365.25
+        self.spy = (self.nd - 1 - d0) / self.years                    # 그 줄의 실제 연 거래일 수(한국 약 244.5, 미국 약 251)
+        # 총수익지수(미국). 레짐은 운영과 같이 가격지수(self.bench)로 판정한다
+        self.bench_tr = self.bench
+        if self.mk == "US":
+            t = pd.read_parquet(IN / "us_IDX_SP500TR.parquet")
+            tr = pd.Series(t["close"].to_numpy(dtype=float), index=pd.to_datetime(t["date"])).reindex(pd.DatetimeIndex(self.cal)).ffill()
+            if tr.iloc[d0:].isna().any():
+                raise SystemExit("S&P 500 총수익지수에 빈 날이 있다")
+            self.bench_tr = tr.to_numpy()
+        # 순위표(순위 청산용) — tmsim_core._build 와 같은 정렬, 같은(줄의) 점수
         S = p[[f"_score_{k}" for k in D.L_KEYS]].to_numpy(dtype=float)
         p["L"] = WL.composite(S, D.l_weights())
         p = p[p[[f"_score_{k}" for k in D.FUND4]].notna().all(axis=1) & p["L"].notna()]
@@ -124,6 +170,34 @@ class SMarket(C.Market):
         by = {pd.Timestamp(T): g for T, g in p.groupby("date", sort=True)}
         self.rk = [dict(zip(by[T]["ticker"], by[T]["rank"].astype(int))) if T in by else {} for T in self.dates]
         self.nrk = [len(x) for x in self.rk]
+
+    def _ohlc_atr_score(self, p: pd.DataFrame) -> pd.DataFrame:
+        """순위의 atr_risk 점수를 운영 정의로: 신호 봉의 OHLC ATR%(게이트·손절이 쓰는 값)를 운영 점수 곡선에 넣는다."""
+        from screener import scoring
+
+        T = p["date"].to_numpy(dtype="datetime64[ns]")
+        pct = np.full(len(p), np.nan)
+        for tk, idx in p.groupby("ticker").indices.items():
+            s = self.series.get(tk)
+            if s is None:
+                continue
+            si = np.searchsorted(s.dates, T[idx], side="right") - 1
+            ok = si >= 14
+            v = np.full(len(idx), np.nan)
+            v[ok] = s.atr14[si[ok]] / s.close[si[ok]] * 100.0
+            pct[idx] = v
+        co = p["_val_atr_risk"].to_numpy(dtype=float)
+        both = np.isfinite(pct) & np.isfinite(co) & (co > 0)
+        self.atr_ratio_median = float(np.median(pct[both] / co[both])) if both.any() else float("nan")
+        # OHLC가 없는 종목(재무가 한 번도 없던 종목)은 종가 ATR% × 두 정의의 중앙 비율로 어림한다. 그런 종목은 후보가 못 된다
+        approx = np.where(np.isfinite(pct), pct, co * self.atr_ratio_median)
+        p["_atr_pct_ohlc"] = pct
+        p["_score_atr_risk"] = [scoring.atr_risk_score(float(x)) if np.isfinite(x) else np.nan for x in approx]
+        return p
+
+    def small_pool_months(self) -> list[str]:
+        """게이트를 통과한 후보가 뽑는 개수의 3배 미만인 신호 날짜(무작위 뽑기가 순위 상위와 거의 같은 집합이 되는 달)."""
+        return [str(self.dates[k].date()) for k in range(len(self.top)) if len(self.top[k]) and len(self.pool[k]) < 3 * len(self.top[k])]
 
     # ------------------------------------------------------------------ 현금을 넣어 두는 자산
     def asset(self, kind: str) -> tuple[np.ndarray, np.ndarray]:
@@ -136,11 +210,11 @@ class SMarket(C.Market):
             days = (self.cal - self.cal[d0]) / np.timedelta64(1, "D")
             a = ((1.0 + CASH_RATE) ** (days / 365.25), np.zeros(self.nd, dtype=bool))
         elif kind == "index":
-            a = (self.bench / self.bench[d0], np.ones(self.nd, dtype=bool))
+            a = (self.bench_tr / self.bench_tr[d0], np.ones(self.nd, dtype=bool))
         elif kind == "index_ma":          # 지수가 200일 평균 이상인 날의 종가에만 지수를 들고 있다(아래면 현금 0%)
             on = self.regime.astype(bool).copy()
             r = np.ones(self.nd)
-            r[1:] = self.bench[1:] / self.bench[:-1]
+            r[1:] = self.bench_tr[1:] / self.bench_tr[:-1]
             g = np.ones(self.nd)
             g[1:] = np.where(on[:-1], r[1:], 1.0)
             flip = np.zeros(self.nd, dtype=bool)
@@ -624,6 +698,7 @@ class SMarket(C.Market):
             kinds[q.p.kind] = kinds.get(q.p.kind, 0) + 1
         w = inv / eq
         out = {"equity": eq, "min_cash": min_cash, "n_pos": len(done), "kinds": kinds, "w": w,
+               "n_rebuy": len(done) - len({q.p.ticker for q in done}),
                "w_idx": (cash_arr / eq) * in_idx[d0:] if sleeve else None,
                "invested_mean": float(w.mean()), "cost_paid": cost_paid, "cost_sleeve": cost_sleeve}
         if detail:

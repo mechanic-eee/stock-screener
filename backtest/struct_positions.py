@@ -2,7 +2,9 @@
 """struct_positions.py — 매매 구조 검증(2027-01-01)의 포지션 단위 비교(사전 등록 §5). 계좌 한도 없이, 매달 말 순위 상위 15 후보를
 전부 하나씩 산 것으로 치고 출구 규칙만 바꾼다. 네트워크 없음.
 
-  python backtest/struct_positions.py              # KR + US, 약 2분
+  python backtest/struct_positions.py              # KR 8줄 + US 4줄, 약 6분 (메모리: 미국 약 1GB)
+
+줄(진입일 × 순위의 ATR 정의)마다 순위 상위 15를 잰다. 게이트를 통과한 후보 풀은 순위와 무관하므로 진입일마다 하나다.
 
 포지션 하나 = 계획 수량 1주(1차 0.5주를 진입 봉 시가에, 2차 0.5주를 15봉 뒤 시가에 — 계좌와 같다). 비용 포함.
   R배수      = 손익 ÷ (2.5 × ATR)  → 위험 1%로 샀다면 계좌에 준 영향(%)
@@ -10,8 +12,8 @@
   자리 일수  = 진입 봉부터 마지막 매도까지의 시장 거래일
 판정 단위는 신호 날짜: 날짜마다 평균을 내고, 날짜를 12개월 블록으로 다시 뽑아(5,000회) 95% 범위를 낸다.
 
-출력(exports/): struct_positions_levels.csv · struct_positions_contrasts.csv · struct_positions_reentry.csv ·
-  struct_positions_bridge.csv(12-29 실험과의 대조)
+출력(exports/): struct_positions_levels.csv · struct_positions_contrasts.csv · struct_positions_lines.csv(줄 전체의 부호) ·
+  struct_positions_reentry.csv · struct_positions_bridge.csv(12-29 실험과의 대조, 월말 두 줄)
 """
 from __future__ import annotations
 
@@ -172,73 +174,89 @@ def main() -> int:
     args = ap.parse_args()
     levels, contrasts, reent, bridge = [], [], [], []
     for mk in args.markets:
-        M = S.SMarket(mk)
-        split = pd.Timestamp(M.split)
-        tabs = {}
-        for name, xs in SD.POSITION_SPECS.items():
-            tabs[name] = rows_for(M, name, xs, M.top, "top15")
-            M._gp.clear()
-        allpos = pd.concat(tabs.values(), ignore_index=True)
-        (CACHE / mk).mkdir(parents=True, exist_ok=True)
-        allpos.to_parquet(CACHE / f"positions_{mk}.parquet", index=False)
-        base = tabs["S25"]
-        for name, df in tabs.items():
-            for subset in ("all", "complete"):
-                if subset == "all":
-                    a, b = df, base
-                else:
-                    keep = df["complete"].to_numpy() & (df["complete500"].to_numpy() if name == "T500" else True)
-                    a, b = df[keep], base[keep]
-                levels.append({"market": mk, "spec": name, "subset": subset, **level(a, split)})
-                if name != "S25":
-                    contrasts.append({"market": mk, "spec": name, "base": "S25", "subset": subset, **contrast(a, b, split)})
-            print(f"[{mk}] {name:8s} 포지션 {len(df)} · 날짜 {df['date'].nunique()}", flush=True)
-        # 재진입: 순위 상위 15 / 후보 풀 전체(탐색)
-        reent += reentry(M, base, "top15")
-        # 후보 풀 전체(무작위 계좌가 뽑는 모집단)에 같은 규칙들 — 사전 등록에 없는 추가(계좌 결과와 어긋날 때 이유를 보기 위한 것)
-        pool = rows_for(M, "S25", SD.POSITION_SPECS["S25"], M.pool, "pool")
-        M._gp.clear()
-        reent += reentry(M, pool, "pool")
-        levels.append({"market": mk, "spec": "S25", "subset": "pool_all", **level(pool, split)})
-        for name, xs in SD.POSITION_SPECS.items():
-            if name == "S25":
+        M = None
+        pool_done: set[str] = set()
+        for line in S.LINES[mk]:
+            M = S.SMarket(mk, line) if M is None else M.set_line(line)
+            day, atr = line.split("_")
+            split = pd.Timestamp(M.split)
+            tabs = {}
+            for name, xs in SD.POSITION_SPECS.items():
+                tabs[name] = rows_for(M, name, xs, M.top, "top15")
+                M._gp.clear()
+            base = tabs["S25"]
+            for name, df in tabs.items():
+                for subset in ("all", "complete"):
+                    if subset == "all":
+                        a, b = df, base
+                    else:
+                        keep = df["complete"].to_numpy() & (df["complete500"].to_numpy() if name == "T500" else True)
+                        a, b = df[keep], base[keep]
+                    levels.append({"market": mk, "line": line, "spec": name, "subset": subset, **level(a, split)})
+                    if name != "S25":
+                        contrasts.append({"market": mk, "line": line, "spec": name, "base": "S25", "subset": subset, **contrast(a, b, split)})
+            print(f"[{mk}/{line}] 순위 상위 15: 포지션 {len(base)} · 날짜 {base['date'].nunique()}", flush=True)
+            reent += [{**r, "line": line} for r in reentry(M, base, "top15")]
+            # 후보 풀 전체(무작위 계좌가 뽑는 모집단)에 같은 규칙들 — 사전 등록에 없는 추가. 순위와 무관하므로 진입일마다 한 번
+            if day not in pool_done:
+                pool_done.add(day)
+                pline = f"{day}_pool"
+                pool = rows_for(M, "S25", SD.POSITION_SPECS["S25"], M.pool, "pool")
+                M._gp.clear()
+                reent += [{**r, "line": pline} for r in reentry(M, pool, "pool")]
+                levels.append({"market": mk, "line": pline, "spec": "S25", "subset": "pool_all", **level(pool, split)})
+                for name, xs in SD.POSITION_SPECS.items():
+                    if name == "S25":
+                        continue
+                    pv = rows_for(M, name, xs, M.pool, "pool")
+                    M._gp.clear()
+                    levels.append({"market": mk, "line": pline, "spec": name, "subset": "pool_all", **level(pv, split)})
+                    contrasts.append({"market": mk, "line": pline, "spec": name, "base": "S25", "subset": "pool_all", **contrast(pv, pool, split)})
+                print(f"[{mk}/{pline}] 후보 풀: 포지션 {len(pool)}", flush=True)
+            # 12-29 실험과의 대조(월말 줄만). (가) 그 실험의 날짜(분기말·그 기간)·방식(한 번에 전량 매수, 비용 없음)
+            #                                (나) 같은 기간의 모든 월말  (다) 이번 표본의 모든 월말 — 방식은 (가)와 같게 / 이번 방식(2트랜치·비용)으로
+            if day != "me":
                 continue
-            pv = rows_for(M, name, xs, M.pool, "pool")
-            M._gp.clear()
-            levels.append({"market": mk, "spec": name, "subset": "pool_all", **level(pv, split)})
-            contrasts.append({"market": mk, "spec": name, "base": "S25", "subset": "pool_all", **contrast(pv, pool, split)})
-            print(f"[{mk}] 풀 {name:8s} 포지션 {len(pv)}", flush=True)
-        # 12-29 실험과의 대조. (가) 그 실험의 날짜(분기말·그 기간)·방식(한 번에 전량 매수, 비용 없음)
-        #                     (나) 같은 기간의 모든 월말  (다) 이번 표본의 모든 월말 — 방식은 (가)와 같게 / 이번 방식(2트랜치·비용)으로
-        lo, hi = (pd.Timestamp(x) for x in BRIDGE[mk])
-        sets = {"12-29의 분기말": (base["date"].dt.month.isin([3, 6, 9, 12]) & (base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
-                "같은 기간의 모든 월말": ((base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
-                "이번 표본의 모든 월말": np.ones(len(base), dtype=bool)}
-        for sname, keep in sets.items():
-            block = 4 if sname == "12-29의 분기말" else BLOCK
-            for name in ("NOSTOP", "TP2H"):
-                for col, how in (("single", "한 번에 전량·비용 없음"), ("ret", "2트랜치·비용 포함")):
-                    a, b = tabs[name][keep], base[keep]
-                    da, db = a.groupby("date")[col].mean(), b.groupby("date")[col].mean()
-                    d = (da - db).sort_index().to_numpy()
-                    m, l_, h_ = ci_mean(d, block)
-                    bridge.append({"market": mk, "dates": sname, "how": how, "contrast": f"{name} − S25", "n_dates": int(len(d)),
-                                   "n_pos": int(len(a)), "base_mean": float(db.mean()), "variant_mean": float(da.mean()), "d_mean": m,
-                                   "d_lo": l_, "d_hi": h_, "pos_dates": int((d > 0).sum()),
-                                   "base_stop_share": float((b["kind"] == "stop").groupby(b["date"]).mean().mean())})
-    pd.DataFrame(levels).round(5).to_csv(EXP / "struct_positions_levels.csv", index=False)
-    pd.DataFrame(contrasts).round(5).to_csv(EXP / "struct_positions_contrasts.csv", index=False)
+            lo, hi = (pd.Timestamp(x) for x in BRIDGE[mk])
+            sets = {"12-29의 분기말": (base["date"].dt.month.isin([3, 6, 9, 12]) & (base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
+                    "같은 기간의 모든 월말": ((base["date"] >= lo) & (base["date"] <= hi)).to_numpy(),
+                    "이번 표본의 모든 월말": np.ones(len(base), dtype=bool)}
+            for sname, keep in sets.items():
+                block = 4 if sname == "12-29의 분기말" else BLOCK
+                for name in ("NOSTOP", "TP2H"):
+                    for col, how in (("single", "한 번에 전량·비용 없음"), ("ret", "2트랜치·비용 포함")):
+                        a, b = tabs[name][keep], base[keep]
+                        da, db = a.groupby("date")[col].mean(), b.groupby("date")[col].mean()
+                        d = (da - db).sort_index().to_numpy()
+                        m, l_, h_ = ci_mean(d, block)
+                        bridge.append({"market": mk, "line": line, "dates": sname, "how": how, "contrast": f"{name} − S25", "n_dates": int(len(d)),
+                                       "n_pos": int(len(a)), "base_mean": float(db.mean()), "variant_mean": float(da.mean()), "d_mean": m,
+                                       "d_lo": l_, "d_hi": h_, "pos_dates": int((d > 0).sum()),
+                                       "base_stop_share": float((b["kind"] == "stop").groupby(b["date"]).mean().mean())})
+    L, Cn = pd.DataFrame(levels), pd.DataFrame(contrasts)
+    L.round(5).to_csv(EXP / "struct_positions_levels.csv", index=False)
+    Cn.round(5).to_csv(EXP / "struct_positions_contrasts.csv", index=False)
     pd.DataFrame(reent).round(5).to_csv(EXP / "struct_positions_reentry.csv", index=False)
     pd.DataFrame(bridge).round(5).to_csv(EXP / "struct_positions_bridge.csv", index=False)
+    # 줄 전체에서 규칙별 차이의 부호(순위 상위 15 / 후보 풀)
+    rows = []
+    for (mk, spec, subset), g in Cn[Cn["subset"].isin(["all", "pool_all"])].groupby(["market", "spec", "subset"], sort=False):
+        for col in ("d_r", "d_ret", "d_slot_eff"):
+            v = g[col].to_numpy(dtype=float)
+            rows.append({"market": mk, "spec": spec, "universe": "top15" if subset == "all" else "pool", "metric": col, "n_lines": int(len(v)),
+                         "pos": int((v > 0).sum()), "neg": int((v < 0).sum()), "min": float(v.min()), "med": float(np.median(v)), "max": float(v.max()),
+                         "primary": float(g.loc[g["line"] == S.PRIMARY, col].iloc[0]) if (g["line"] == S.PRIMARY).any() else np.nan,
+                         "ci_excludes_0_lines": int(((g[f"{col}_lo"] > 0) | (g[f"{col}_hi"] < 0)).sum())})
+    XL = pd.DataFrame(rows)
+    XL.round(5).to_csv(EXP / "struct_positions_lines.csv", index=False)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 40)
-    pd.set_option("display.max_rows", 300)
-    L = pd.DataFrame(levels)
-    print(L[L["subset"] == "all"][["market", "spec", "n_pos", "r_mean", "r_median", "r_p05", "ret_mean", "win", "stop_share", "slot_mean", "slot_eff"]].round(3).to_string())
-    Cn = pd.DataFrame(contrasts)
-    print(Cn[Cn["subset"] == "all"][["market", "spec", "d_r", "d_r_lo", "d_r_hi", "d_r_t", "d_r_front", "d_r_back", "d_ret", "d_ret_lo", "d_ret_hi",
-                                     "d_slot_eff", "d_slot_eff_lo", "d_slot_eff_hi"]].round(3).to_string())
-    print(pd.DataFrame(reent).round(3).to_string())
+    pd.set_option("display.max_rows", 400)
+    a = L[(L["subset"] == "all") & (L["line"] == S.PRIMARY)]
+    print(a[["market", "spec", "n_pos", "r_mean", "r_median", "r_p05", "ret_mean", "win", "stop_share", "slot_mean", "slot_eff"]].round(3).to_string())
+    print(XL[XL["metric"] == "d_r"].round(3).to_string())
+    print(pd.DataFrame(reent)[["market", "line", "universe", "window", "n_reentry", "n_other", "d_r_date_neutral", "d_r_lo", "d_r_hi",
+                               "stop_share_reentry", "stop_share_other"]].round(3).to_string())
     print(pd.DataFrame(bridge).round(4).to_string())
     return 0
 
