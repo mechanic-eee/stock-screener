@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import alert_memory as amem  # 이미 알린 경고는 주 1회만 다시  # noqa: E402
 import monitor  # reuse _distress / _edgar_filings / _filter_new_filings  # noqa: E402
 import track  # reuse _current_price / _fmt  # noqa: E402
 
@@ -381,9 +382,15 @@ def _account_heat(rows: list[dict], fx: float, cash_krw=0.0, cash_usd=0.0,
     return state, line
 
 
+NO_THEME = "테마 미지정"
+
+
 def _theme_concentration(rows: list[dict], themes: dict) -> list[tuple[bool, str]]:
     """테마별 평가액 비중 vs comfort_max_pct — 낸드 47% 같은 집중을 매일 표면에.
-    rows의 value_usd는 이미 USD 환산됨(main에서). 반환 [(over, 라인)]."""
+    rows의 value_usd는 이미 USD 환산됨(main에서). 반환 [(over, 라인)].
+
+    테마가 비어 있는 종목(증권사에서 가져온 보유는 theme이 null이다)은 "테마 미지정"으로 묶는다.
+    예전에는 null이 그대로 이름이 되어 "None: 42%"로 찍혔다(2026-12-30 발견)."""
     tot = 0.0
     by_theme: dict[str, float] = {}
     for r in rows:
@@ -391,7 +398,7 @@ def _theme_concentration(rows: list[dict], themes: dict) -> list[tuple[bool, str
         if val is None:
             continue
         tot += val
-        th = r["h"].get("theme", "기타")
+        th = str(r["h"].get("theme") or "").strip() or NO_THEME
         by_theme[th] = by_theme.get(th, 0.0) + val
     out: list[tuple[bool, str]] = []
     if tot <= 0:
@@ -404,6 +411,85 @@ def _theme_concentration(rows: list[dict], themes: dict) -> list[tuple[bool, str
         over = (cap is not None and pct > cap)
         out.append((over, f"{label}: {pct:.0f}%" + (f" ⚠️ 초과(한도 {cap}%)" if over else "")))
     return out
+
+
+def _watch_key(w, msg: str) -> "str | None":
+    """워치 발동 메시지의 기억 이름표. None이면 매일 알린다(형식이 깨진 항목, 가격을 못 읽어 판정하지
+    못한 것처럼 지금 손봐야 하는 것). 메시지의 첫 글자(✅ ❌ ⚠ 🗓 🔔)가 들어가므로 판정이 바뀌면 새것이다."""
+    if not isinstance(w, dict) or not msg or msg.startswith("⚪"):
+        return None
+    return "watch:" + ":".join(str(w.get(k, "")) for k in ("type", "ticker", "date", "level")) + ":" + msg[:1]
+
+
+def _compose(mem, header: str, act: list[dict], adds: list[str], hits: list[tuple], over: list[str],
+             hline: str, overdue: list[dict], upcoming: list[str], all_clear: bool) -> tuple[list[str], list[str]]:
+    """텔레그램 한 통의 줄과, 전송에 성공하면 '알렸다'로 적을 기억 이름표.
+
+    2026-12-31까지는 걸려 있는 것을 매일 밤 전부 다시 보냈다: 기한이 지난 계획 17건, 날짜가 지난 워치
+    4건, 몇 달째 같은 손실 경고가 매일 한 통에 실렸고 새로 생긴 일이 그 속에 묻혔다.
+      · 매일 보내는 것 — 손절 이탈·근접, 시세 끊김, 새 공시, 계획된 추가, 임박(D-3) 일정, 계좌 히트.
+      · 처음 + 매주 첫 점검 때만 — 큰 손실·랭킹 강등 같은 이어지는 보유 경고, 조건에 닿은 채인 워치,
+        기한이 지난 계획, 테마 초과. 그 사이의 날에는 맨 끝 한 줄로 개수만 알린다(alert_memory)."""
+    msg = [header]
+    keys: list[str] = []
+    quiet: list[str] = []
+    n_rows = 0
+    for r in act:
+        h = r["h"]
+        due, texts, ks = amem.judge(mem, f"review:{h.get('market', '?')}:{h.get('ticker', '?')}", r["flags"])
+        if due or not r["flags"]:
+            nm = h.get("name") or h.get("ticker", "?")
+            msg.append(f"{r['tag']} {nm}({h.get('ticker', '?')}) — " + " · ".join(texts))
+            keys += ks
+        else:
+            n_rows += 1
+    if n_rows:
+        quiet.append(f"보유 경고 {n_rows}건")
+    if adds:
+        msg.append("── 계획된 추가 ──")
+        msg += adds
+    due_hits = []
+    for key, text in hits:
+        if key is None:
+            due_hits.append(text)
+        elif mem.see(key):
+            due_hits.append(text)
+            keys.append(key)
+    if due_hits:
+        msg.append("── 🔔 워치 도달 ──")
+        msg += due_hits
+    if len(hits) > len(due_hits):
+        quiet.append(f"워치 {len(hits) - len(due_hits)}건")
+    due_over = []
+    for line in over:
+        key = "theme:" + line.split(":")[0]
+        if mem.see(key):
+            due_over.append(line)
+            keys.append(key)
+    if due_over:
+        msg.append("⚠️ 테마 초과: " + " · ".join(due_over))
+    if len(over) > len(due_over):
+        quiet.append(f"테마 초과 {len(over) - len(due_over)}건")
+    msg.append(hline)
+    due_od, quiet_od = [], []
+    for o in overdue:
+        key = o.get("key")
+        if key is None or mem.see(key):
+            due_od.append(o)
+            if key is not None:
+                keys.append(key)
+        else:
+            quiet_od.append(o)
+    if due_od or upcoming:
+        msg.append("── 📅 계획 이벤트 ──")
+        msg += [o["line"] for o in due_od] + upcoming
+    if quiet_od:
+        quiet.append(f"기한 지난 계획 {len(quiet_od)}건(가장 오래된 것 {max(o.get('days', 0) for o in quiet_od)}일)")
+    if quiet:
+        msg.append("⏳ 이미 알렸고 그대로인 것: " + " · ".join(quiet) + " — 전체 목록은 매주 첫 점검 때 다시 보냅니다")
+    if all_clear:
+        msg.append("🟢 개인 보유 규칙 이상 없음 · 조치 불필요")
+    return msg, keys
 
 
 def _run(holdings, themes, fx, today, args, watch=None) -> "bool | None":
@@ -481,13 +567,14 @@ def _run(holdings, themes, fx, today, args, watch=None) -> "bool | None":
     print("\n" + hline)
 
     # 계획이벤트: 기한 경과(조치 필요)·임박(D-3) — 준수율의 입력이 되는 표를 매일 앞에 둔다(P1).
-    overdue_ev: list[str] = []
+    overdue_items: list[dict] = []   # [{key, days, line}] — key가 None이면 매일 알린다(조회 실패)
     upcoming_ev: list[str] = []
     try:
         import compliance
-        overdue_ev, upcoming_ev = compliance.alert_lines(today)
+        overdue_items, upcoming_ev = compliance.alert_items(today)
     except Exception as e:  # noqa: BLE001
-        overdue_ev = [f"⚠️ 계획이벤트 조회 실패: {e}"]
+        overdue_items = [{"key": None, "days": 0, "line": f"⚠️ 계획이벤트 조회 실패: {e}"}]
+    overdue_ev = [o["line"] for o in overdue_items]
     if overdue_ev or upcoming_ev:
         print("\n📅 계획 이벤트:")
         for ln in overdue_ev + upcoming_ev:
@@ -500,7 +587,7 @@ def _run(holdings, themes, fx, today, args, watch=None) -> "bool | None":
     # 워치(재진입 트리거·재상정일) — 보유 아님, 조건 도달 시에만 알림.
     # 가격은 보유 조회분 재사용, 비보유 티커(예: 청산 후 NVO)는 별도 조회.
     price_by_tkr = {r["h"]["ticker"]: r["price"] for r in rows}
-    hits: list[str] = []
+    hit_items: list[tuple] = []   # (기억 이름표 | None, 메시지)
     for w in watch:
         try:  # 항목별 격리 — 손상 워치 1건이 요약·하트비트를 죽이지 않게(감사 F2/F7)
             px = None
@@ -524,12 +611,13 @@ def _run(holdings, themes, fx, today, args, watch=None) -> "bool | None":
                         "block_new": hstate.get("block_new")}
             msg = _watch_verdict(w, px, today, wctx)
             if msg:
-                hits.append(msg)
+                hit_items.append((_watch_key(w, msg), msg))
             elif fetch_failed:
                 # 미도달이 아니라 '판정 불능' — 무장된 듯 보이는 블라인드 상태 표면화(감사 F8)
-                hits.append(f"⚪ 워치 가격조회 실패({w.get('ticker','?')}) — 판정 불능")
+                hit_items.append((None, f"⚪ 워치 가격조회 실패({w.get('ticker','?')}) — 판정 불능"))
         except Exception as e:  # noqa: BLE001
-            hits.append(f"⚠️ 워치 처리 오류({(w or {}).get('ticker','?') if isinstance(w, dict) else '?'}: {e})")
+            hit_items.append((None, f"⚠️ 워치 처리 오류({(w or {}).get('ticker','?') if isinstance(w, dict) else '?'}: {e})"))
+    hits = [text for _key, text in hit_items]
     if hits:
         print("\n🔔 워치 조건 도달:")
         for m in hits:
@@ -542,29 +630,25 @@ def _run(holdings, themes, fx, today, args, watch=None) -> "bool | None":
         act = [r for r in rows if r["tag"].startswith(("🔴", "🟠", "⚪")) and not r["h"].get("system")]
         adds = [a for r in rows if not r["h"].get("system") for a in r["adds"]]
         over = [line for o, line in tconc if o]
-        msg = [f"📋 보유 규율 점검 ({_run_label(today)}) · {len(holdings)}종목"]
-        if act:
-            for r in sorted(act, key=lambda x: order.get(x["tag"], 9)):
-                h = r["h"]
-                nm = h.get("name") or h.get("ticker", "?")
-                msg.append(f"{r['tag']} {nm}({h.get('ticker','?')}) — " + " · ".join(r["flags"]))
-        if adds:
-            msg.append("── 계획된 추가 ──")
-            msg += adds
-        if hits:
-            msg.append("── 🔔 워치 도달 ──")
-            msg += hits
-        if over:
-            msg.append("⚠️ 테마 초과: " + " · ".join(over))
-        msg.append(hline)
-        if overdue_ev or upcoming_ev:
-            msg.append("── 📅 계획 이벤트 ──")
-            msg += overdue_ev + upcoming_ev
-        if (not act and not adds and not over and not hits and not hstate.get("block_new")
-                and not overdue_ev):
-            msg.append("🟢 개인 보유 규칙 이상 없음 · 조치 불필요")
+        all_clear = (not act and not adds and not over and not hits and not hstate.get("block_new")
+                     and not overdue_ev)
+        mem = amem.Memory(amem.PATH, today=today)
+        msg, mem_keys = _compose(
+            mem, f"📋 보유 규율 점검 ({_run_label(today)}) · {len(holdings)}종목",
+            sorted(act, key=lambda x: order.get(x["tag"], 9)), adds, hit_items, over, hline,
+            overdue_items, upcoming_ev, all_clear)
+        # 폰에 간 글을 기록에도 남긴다: 화면 대시보드와 달리 이미 알린 것은 한 줄로 묶여 나간다.
+        print("\n📨 텔레그램으로 보내는 내용:")
+        for ln in msg:
+            print("  " + ln)
         sent = _send_heartbeat("\n".join(msg))
         print("\n(텔레그램 전송됨 · 하트비트 기록)" if sent else "\n(⚠️ 텔레그램 전송 실패 — 하트비트 미기록)")
+        if sent:
+            mem.mark_sent(mem_keys)   # 보내지 못한 것은 '알린 것'이 아니다 — 내일 다시 온다
+        try:
+            mem.save()
+        except Exception as e:  # noqa: BLE001 — 기억을 못 써도 점검은 끝난 것이다(내일 한 번 더 알릴 뿐)
+            print(f"(알림 기억 저장 실패: {e})")
 
     if not args.no_edgar:
         try:

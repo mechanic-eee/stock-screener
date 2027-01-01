@@ -53,3 +53,6 @@ exports/options_panel_*.parquet
 
 # exit-rule backtest (2026-12-29): assembled OHLC + per-position results, rebuilt by backtest/exit_fetch_ohlc.py
 exports/exit_ohlc_cache/
+
+# alert memory fallback location (the private repo holds the real one: it names holdings)
+data/alert_memory.json

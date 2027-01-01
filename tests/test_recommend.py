@@ -353,7 +353,15 @@ def test_review_theme_concentration() -> None:
     assert any("leverage: 30%" in l and "초과" in l for l in labels), out
     assert any("pharma: 10%" in l and "초과" not in l for l in labels), out  # cap 없으면 초과 아님
     assert review._theme_concentration([{"h": {"theme": "x"}, "value_usd": None}], {}) == []  # tot 0 → []
-    print("  review theme_concentration: pct/cap/skip-None/sort/empty OK")
+    # 테마가 비어 있는 보유(증권사에서 가져오면 theme이 null) — 예전에는 "None: 42%"로 찍혔다.
+    out = review._theme_concentration(
+        [{"h": {"theme": None}, "value_usd": 30}, {"h": {}, "value_usd": 10}, {"h": {"theme": " "}, "value_usd": 2},
+         {"h": {"theme": "NAND"}, "value_usd": 58}], themes)
+    labels = [line for _, line in out]
+    assert not any("None" in l for l in labels), labels
+    assert labels == ["낸드: 58% ⚠️ 초과(한도 40%)", "테마 미지정: 42%"], labels   # null·없음·빈칸이 한 묶음
+    assert out[1][0] is False, out                                               # 미지정은 한도가 없다
+    print("  review theme_concentration: pct/cap/skip-None/sort/empty/no-theme OK")
 
 
 def test_review_rank_map() -> None:
@@ -409,36 +417,56 @@ def test_upcoming_events() -> None:
     # 날짜는 오늘 기준 상대값 — 고정 날짜(예전 "7/29")는 그날이 지나면 과거 이벤트로
     # 걸러져 테스트가 부패한다(2026-08-05 실제 발생: 파이프가 exit code까지 삼켜 red push).
     from datetime import date, timedelta
-    cat = date.today() + timedelta(days=20)
-    tr2 = date.today() + timedelta(days=35)
-    rev120 = (date.today() + timedelta(days=120)).isoformat()
+    today = date.today()
+    wrote = (today - timedelta(days=2)).isoformat()          # 그 줄을 적은 날
+    cat = today + timedelta(days=20)
+    tr2 = today + timedelta(days=35)
+    rev120 = (today + timedelta(days=120)).isoformat()
+    # 다섯 달 전에 적었고 그 열흘 뒤였던 일정 — 이미 지났다. 예전에는 "30일 넘게 지났으면 내년"이라고
+    # 읽어서 이듬해 일정으로 되살아났다(2026-12-30: 7/29 실적과 8/17 트랜치가 D-211·D-230으로 나옴).
+    old_wrote = (today - timedelta(days=150)).isoformat()
+    old_ev = today - timedelta(days=140)
 
     tmp = Path(tempfile.mkdtemp())
     wl = tmp / "WATCHLIST.md"
     wl.write_text("\n".join([
         "| 종목 (티커) | 한줄 논거 | 진입 | 손절선 | 촉매/이벤트 (날짜) | 상태 | 갱신일 |",
         "|---|---|---|---|---|---|---|",
-        f"| Boston Scientific (BSX) | x | $43.04 | $39.16 | 2Q 실적 ({cat.month}/{cat.day} 확정) | 보유(페이퍼) | 2026-07-18 |",
-        f"| NerdWallet (NRDS) | x | $9.53 | — | 2Q 실적 ({cat.month}/{cat.day} 확정) | 제외 | 2026-07-18 |",
+        f"| Boston Scientific (BSX) | x | $43.04 | $39.16 | 2Q 실적 ({cat.month}/{cat.day} 확정) | 보유(페이퍼) | {wrote} |",
+        f"| NerdWallet (NRDS) | x | $9.53 | — | 2Q 실적 ({cat.month}/{cat.day} 확정) | 제외 | {wrote} |",
+        f"| Old Catalyst (OLDC) | x | $1.00 | $0.80 | 2Q 실적 ({old_ev.month}/{old_ev.day} 확정) | 보유(페이퍼) | {old_wrote} |",
     ]), encoding="utf-8")
     dc = tmp / "DECISIONS.md"
-    dc.write_text(f"- [2026-07-18] 2차 트랜치 결정 {tr2.month}/{tr2.day}(월), 120d 리뷰 {rev120}.",
-                  encoding="utf-8")
+    dc.write_text("\n".join([
+        # 지난 약속이 파일의 위쪽에 있다: 예전에는 처음 나온 한 군데만 읽어, 아래의 새 약속을 보지 못했다.
+        f"| {old_wrote} | AAA | 추가매수 | 2차 트랜치(지연 집행 {old_ev.month}/{old_ev.day}) | 청산 |",
+        f"- [{wrote}] 2차 트랜치 결정 {tr2.month}/{tr2.day}(월), 120d 리뷰 {rev120}.",
+    ]), encoding="utf-8")
 
     old_wl, old_dc = track.WATCHLIST, track.DECISIONS
     track.WATCHLIST, track.DECISIONS = wl, dc
     try:
-        events = monitor._upcoming_events({"BSX"})   # NRDS not held -> excluded
+        events = monitor._upcoming_events({"BSX", "OLDC"})   # NRDS not held -> excluded
     finally:
         track.WATCHLIST, track.DECISIONS = old_wl, old_dc
 
     labels = [lbl for _, lbl in events]
-    assert any("BSX" in lbl for lbl in labels), events
+    assert [ev for ev, lbl in events if "BSX" in lbl] == [cat], events
     assert not any("NRDS" in lbl for lbl in labels), events
-    assert any("2차 트랜치" in lbl for lbl in labels), events
+    assert not any("OLDC" in lbl for lbl in labels), f"지난 일정이 다가오는 일정으로 나옴: {events}"
+    assert [ev for ev, lbl in events if "2차 트랜치" in lbl] == [tr2], f"지난 트랜치가 남았거나 새 약속을 못 봄: {events}"
     assert any("120d 리뷰" in lbl for lbl in labels), events
     assert events == sorted(events, key=lambda e: e[0]), events
-    print("  events: held-only catalyst + tranche/review parse OK")
+
+    # 연도 없는 M/D는 그 글을 적은 날의 해로 읽는다. 이듬해로 넘기는 것은 연말에 적은 연초 날짜뿐.
+    md = monitor._md_date
+    assert md(7, 29, date(2026, 7, 18)) == date(2026, 7, 29)      # 적은 뒤 열하루
+    assert md(1, 15, date(2026, 12, 20)) == date(2027, 1, 15)     # 12월에 적은 1월
+    assert md(7, 29, date(2026, 12, 30)) == date(2026, 7, 29)     # 적은 날을 모르면 오늘 기준 — 내년으로 넘기지 않는다
+    assert md(6, 1, date(2026, 7, 18)) == date(2026, 6, 1)        # 적은 날보다 한 달 넘게 앞 = 지난 일
+    assert md(7, 10, date(2026, 7, 18)) == date(2026, 7, 10)      # 며칠 앞 = 방금 지난 일
+    assert md(2, 30, date(2026, 1, 5)) is None and md(13, 1, date(2026, 1, 5)) is None
+    print("  events: held-only catalyst + tranche/review parse + past M/D stays past OK")
 
 
 def test_edgar_filter() -> None:
@@ -890,6 +918,259 @@ def test_watch_tranche2_and_rank_check():
     print("  watch tranche2/rank_check: date gate, sizing, rank rule, expiry OK")
 
 
+def test_alert_memory_rules():
+    """2026-12-31: a warning that stays on is told on its first day and then once a week
+    (the week's first run), not every night. Anything that needs action today is never held back."""
+    import alert_memory as am
+    import review
+
+    tmp = Path(tempfile.mkdtemp()) / "sub" / "alert_memory.json"
+    thu, fri, mon, tue = date(2026, 12, 31), date(2027, 1, 1), date(2027, 1, 4), date(2027, 1, 5)
+
+    m = am.Memory(tmp, today=thu)
+    assert m.see("k") is True and m.days("k") == 1
+    m.save()                                        # 보내지 못했다(mark_sent 없음)
+    m = am.Memory(tmp, today=fri)
+    assert m.see("k") is True, "보내지 못한 것은 다음 날 다시 차례여야 한다"
+    assert m.days("k") == 2
+    m.mark_sent(["k", "없는 이름표"])
+    m.save()
+    assert am.Memory(tmp, today=fri).see("k") is False                 # 같은 날 다시 돌려도 조용
+    m = am.Memory(tmp, today=date(2027, 1, 2))
+    assert m.see("k") is False and m.days("k") == 3                    # 같은 주 — 조용
+    m.save()
+    m = am.Memory(tmp, today=mon)
+    assert m.see("k") is True and m.days("k") == 5                     # 새 주의 첫 점검 — 다시 알림
+    m.mark_sent(["k"])
+    m.save()
+    m = am.Memory(tmp, today=tue)
+    assert m.see("k") is False
+    m.save()
+    # 월요일에 PC가 꺼져 있었다 — 그 주에 처음 돈 날이 차례
+    assert am.Memory(tmp, today=date(2027, 1, 13)).see("k") is True    # 8일 만에 다시 보임 = 새것
+    m = am.Memory(tmp, today=date(2027, 1, 12))
+    assert m.see("k") is True and m.days("k") == 13                    # 7일 안에 다시 보임 = 이어진 것, 새 주라서 차례
+    # 사라졌다가 같은 주에 돌아온 것(경계에서 오락가락)은 다시 울리지 않는다
+    m = am.Memory(tmp, today=date(2027, 1, 7))
+    assert m.see("k") is False and m.days("k") == 8
+    # 기억 없이 도는 실행(콘솔): 전부 차례이고 파일을 만들지 않는다
+    nomem = am.Memory(None, today=thu)
+    assert nomem.see("x") is True and nomem.see("x") is True
+    nomem.mark_sent(["x"])
+    nomem.save()
+    # 깨진 파일 = 빈 기억(한 번 더 알리는 쪽으로 틀린다)
+    bad = tmp.parent / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert am.Memory(bad, today=thu).see("k") is True
+    # 오래 안 보인 기억은 지운다
+    m = am.Memory(tmp, today=date(2027, 6, 1))
+    m.see("new")
+    m.save()
+    assert set(am.Memory(tmp, today=date(2027, 6, 1)).items) == {"new"}
+
+    # 어떤 경고가 '이어지는 것'인가 — 실제로 만들어지는 flag 글로 확인한다(글이 바뀌면 여기서 걸린다)
+    h = {"ticker": "T", "market": "US", "cost": 100.0, "stop": 10.0}
+    kinds = lambda v: [am.lasting_kind(f) for f in v["flags"]]          # noqa: E731
+    assert kinds(review._verdict(h, 60.0, None, [], None, thu)) == ["loss40"]
+    assert kinds(review._verdict(h, 51.0, None, [], None, thu)) == ["loss40"]
+    assert kinds(review._verdict(h, 49.0, None, [], None, thu)) == ["loss50"]          # 10%p 더 깊어지면 새 경고
+    assert kinds(review._verdict({**h, "stop": None}, 90.0, None, [], None, thu)) == ["nostop"]
+    assert kinds(review._verdict(h, 90.0, (60, 100, 50.0), ["자본잠식", "위험공시:부도"], None, thu)) == \
+        [None, None, "rank"]                                                          # 🔴는 전부 매일
+    assert am.lasting_kind("🔴 손실 -80%") is None and am.lasting_kind("🔴 4분기 연속적자") is None
+    daily = review._verdict({**h, "stop": 95.0}, 96.0, None, [], [("🔴", "424B5", thu)], thu)["flags"]
+    daily += review._verdict({**h, "stop": 95.0}, 94.0, None, [], None, thu)["flags"]
+    daily += review._verdict(h, None, None, None, None, thu)["flags"]
+    assert len(daily) == 4 and [am.lasting_kind(f) for f in daily] == [None] * 4, daily   # 근접·새 공시·이탈·시세 끊김 = 매일
+    assert am.lasting_kind("🟠 손실 -31%") == "loss30"                                   # monitor의 글
+    assert am.lasting_kind("🟠 랭킹 하위 50% 강등(396/693) — thesis 재평가") == "rank"
+    assert am.lasting_kind("처음 보는 종류의 경고") is None                              # 모르는 것은 매일
+
+    # judge: 매일 알릴 flag가 섞이면 그 종목 줄은 통째로 나가고, 이어지는 flag에는 며칠째인지 붙는다
+    m = am.Memory(tmp.parent / "j.json", today=thu)
+    due, texts, keys = am.judge(m, "p", ["🟠 손실 -40%"])
+    assert due and texts == ["🟠 손실 -40%"] and keys == ["p:loss40"]
+    m.mark_sent(keys)
+    m.save()
+    m = am.Memory(tmp.parent / "j.json", today=fri)
+    assert am.judge(m, "p", ["🟠 손실 -41%"])[0] is False
+    due, texts, _ = am.judge(m, "p", ["🔴 손절이탈(현재 $1 ≤ 손절 $2)", "🟠 손실 -41%"])
+    assert due and texts == ["🔴 손절이탈(현재 $1 ≤ 손절 $2)", "🟠 손실 -41% (2일째)"], texts
+    assert am.judge(m, "p", ["🟠 손실 -55%"])[0] is True                # 더 깊어진 손실은 바로
+    assert am.judge(m, "q", ["🟠 손실 -41%"])[0] is True                # 다른 종목은 따로
+    print("  alert memory: first day + weekly, unsent stays due, flap/expire, daily kinds untouched OK")
+
+
+def test_monitor_alert_goes_once_then_weekly():
+    """2026-12-31: monitor sent the same '랭킹 하위 50% 강등' line every night (5 nights in a row).
+    Now: the first night, then the week's first run; a stop breach still goes the same night."""
+    import contextlib
+    import datetime as dt
+    import io
+
+    import monitor
+    import track
+    from screener.notify import telegram as tg
+
+    am = getattr(monitor, "amem", None)
+    tmp = Path(tempfile.mkdtemp())
+    sent: list[str] = []
+    world = {"price": 9.0, "ok": True}
+    held = [{"market": "US", "ticker": "AAA", "ref_price": 10.0, "stop": 8.0, "paper": False}]
+    saved = (monitor._held_positions, monitor._upcoming_events, monitor._rank_check, monitor._EDGAR_SEEN_PATH,
+             track._current_quote, tg.send_message, sys.argv, am.PATH if am else None, am._today if am else None)
+    monitor._held_positions = lambda: [dict(x) for x in held]
+    monitor._upcoming_events = lambda held_tickers: []
+    monitor._rank_check = lambda h: {"AAA": (60, 100)}
+    monitor._EDGAR_SEEN_PATH = tmp / "edgar_seen.json"
+    track._current_quote = lambda mkt, tkr: (world["price"], None, None)
+
+    def fake_send(text, parse_mode=None):
+        if world["ok"] and text.startswith("🚨"):
+            sent.append(text)
+        return world["ok"]
+
+    tg.send_message = fake_send
+
+    def night(day, *extra, path="mem.json"):
+        if am:
+            am.PATH = tmp / path
+            am._today = lambda: day
+        sent.clear()
+        sys.argv = ["monitor.py", "--no-distress", "--no-edgar", "--no-heartbeat", *extra]
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = monitor.main()
+        return code, list(sent)
+
+    try:
+        thu, fri, mon = dt.date(2026, 12, 31), dt.date(2027, 1, 1), dt.date(2027, 1, 4)
+        code, got = night(thu, "--telegram")
+        assert code == 0 and len(got) == 1 and "AAA" in got[0] and "랭킹 하위 50% 강등(60/100)" in got[0], got
+        assert "일째" not in got[0], got
+        code, got = night(fri, "--telegram")
+        assert code == 0 and got == [], f"이튿날 밤에 같은 경고를 또 보냄: {got}"
+        world["price"] = 7.5                                   # 같은 날, 손절 아래로 — 바로 알린다
+        code, got = night(fri, "--telegram")
+        assert len(got) == 1 and "손절이탈" in got[0] and "thesis 재평가 (2일째)" in got[0], got
+        world["price"] = 9.0
+        code, got = night(mon, "--telegram")                   # 새 주의 첫 점검 — 다시 알린다
+        assert len(got) == 1 and "thesis 재평가 (5일째)" in got[0] and "손절이탈" not in got[0], got
+        code, got = night(dt.date(2027, 1, 5), "--telegram")
+        assert got == [], got
+        # 보내지 못했으면 알린 것이 아니다: 종료 코드 2, 다음 날 다시 보낸다
+        world["ok"] = False
+        code, got = night(thu, "--telegram", path="fail.json")
+        assert code == 2 and got == [], (code, got)
+        world["ok"] = True
+        code, got = night(fri, "--telegram", path="fail.json")
+        assert code == 0 and len(got) == 1, (code, got)
+        # 손으로 돌린 콘솔 실행은 기억을 읽지도 쓰지도 않는다
+        code, got = night(thu, path="console.json")
+        assert code == 0 and got == [] and not (tmp / "console.json").exists()
+    finally:
+        (monitor._held_positions, monitor._upcoming_events, monitor._rank_check, monitor._EDGAR_SEEN_PATH,
+         track._current_quote, tg.send_message, sys.argv) = saved[:7]
+        if am:
+            am.PATH, am._today = saved[7], saved[8]
+    print("  monitor: lasting warning once + weekly, stop breach same night, unsent stays due OK")
+
+
+def test_review_message_folds_what_was_already_told():
+    """2026-12-31: the nightly review message carried 17 overdue plans, 4 past-date watches and a
+    months-old loss warning every single night. Now those go out on their first day and on the week's
+    first run; in between one line gives the counts. What needs action today still goes every night."""
+    import argparse
+    import contextlib
+    import datetime as dt
+    import io
+
+    import compliance
+    import position_size
+    import review
+    import track
+
+    am = getattr(review, "amem", None)
+    tmp = Path(tempfile.mkdtemp())
+    out: list[str] = []
+    world = {"ok": True}
+    holdings = [
+        {"ticker": "AAA", "market": "US", "name": "에이", "shares": 10, "cost": 100.0, "stop": 25.0, "theme": None},
+        {"ticker": "BBB", "market": "US", "name": "비", "shares": 10, "cost": 10.0, "stop": 9.5, "theme": "x"},
+    ]
+    prices = {"AAA": 30.0, "BBB": 10.0}          # AAA -70%(이어지는 경고) · BBB 손절 여유 5%(매일)
+    watch = [{"type": "date", "ticker": "CCC", "date": "2026-12-01", "note": "재검토"}]
+    events = [
+        {"id": "old-1", "action": "분기 리뷰", "planned": "2026-10-10", "status": "pending"},
+        {"id": "old-2", "ticker": "DDD", "action": "재심", "planned": "2026-12-20", "status": "pending"},
+        {"id": "new-1", "ticker": "EEE", "action": "판정", "planned": "2026-12-29", "status": "pending"},  # 기한 12/31
+    ]
+    args = argparse.Namespace(telegram=True, no_distress=True, no_edgar=True, no_rank=True,
+                              loss_alert=35.0, stop_near=8.0)
+    saved = (track._current_quote, position_size._load_portfolio, compliance.load, review._send,
+             review._HEARTBEAT_PATH, review._STATE_PATH, review._SEEN_PATH, am.PATH if am else None)
+    track._current_quote = lambda mkt, tkr: (prices[tkr], None, None)
+    position_size._load_portfolio = lambda: {}
+    compliance.load = lambda *a, **k: [dict(e) for e in events]
+
+    def fake_send(text):
+        if world["ok"]:
+            out.append(text)
+        return world["ok"]
+
+    review._send = fake_send
+    review._HEARTBEAT_PATH, review._STATE_PATH, review._SEEN_PATH = tmp / "hb.json", tmp / "st.json", tmp / "seen.json"
+
+    def night(day, path="mem.json"):
+        if am:
+            am.PATH = tmp / path
+        out.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok = review._run(holdings, {}, 1400.0, day, args, watch=watch)
+        return ok, (out[0] if out else "")
+
+    try:
+        thu, fri, mon = dt.date(2026, 12, 31), dt.date(2027, 1, 1), dt.date(2027, 1, 4)
+        ok, msg = night(thu)                                    # 첫날: 전부 그대로
+        assert ok is True
+        assert "에이(AAA) — 🟠 손실 -70% — thesis 재평가" in msg and "일째" not in msg, msg
+        assert "비(BBB) — 🟠 손절근접(여유 +5%)" in msg, msg
+        assert "🗓 D+30 CCC — 재검토" in msg, msg
+        assert msg.count("⏰ 기한 경과") == 2 and "📅 D-0: EEE 판정" in msg, msg
+        assert "⏳" not in msg and "None" not in msg, msg
+
+        ok, msg = night(fri)                                    # 이튿날: 이미 알린 것은 한 줄로
+        assert "에이(AAA)" not in msg and "CCC" not in msg, f"어제 알린 것이 그대로 다시 감: {msg}"
+        assert "비(BBB) — 🟠 손절근접(여유 +5%)" in msg, msg                     # 지금 볼 것은 매일
+        assert msg.count("⏰ 기한 경과") == 1 and "⏰ 기한 경과 1일: EEE 판정" in msg, msg   # 오늘 새로 지난 것만
+        assert ("⏳ 이미 알렸고 그대로인 것: 보유 경고 1건 · 워치 1건 · 기한 지난 계획 2건(가장 오래된 것 81일)"
+                in msg), msg
+        assert "🟢" not in msg and "🔥 계좌 히트" in msg, msg
+
+        prices["AAA"] = 24.9                                    # 같은 날 손절 아래로: 그 종목 줄이 통째로 다시
+        ok, msg = night(fri)
+        assert "에이(AAA) — 🔴 손절이탈" in msg and "(2일째)" in msg, msg
+        prices["AAA"] = 30.0
+
+        ok, msg = night(mon)                                    # 새 주의 첫 점검: 전체 목록 다시
+        assert "에이(AAA) — 🟠 손실 -70% — thesis 재평가 (5일째)" in msg, msg
+        assert "🗓 D+34 CCC — 재검토" in msg and msg.count("⏰ 기한 경과") == 3 and "⏳" not in msg, msg
+        ok, msg = night(dt.date(2027, 1, 5))
+        assert "에이(AAA)" not in msg and msg.count("⏰ 기한 경과") == 0 and "기한 지난 계획 3건" in msg, msg
+
+        world["ok"] = False                                     # 보내지 못한 밤은 알린 것이 아니다
+        ok, msg = night(thu, path="fail.json")
+        assert ok is False
+        world["ok"] = True
+        ok, msg = night(fri, path="fail.json")
+        assert "에이(AAA)" in msg and "CCC" in msg and msg.count("⏰ 기한 경과") == 3 and "⏳" not in msg, msg
+    finally:
+        (track._current_quote, position_size._load_portfolio, compliance.load, review._send,
+         review._HEARTBEAT_PATH, review._STATE_PATH, review._SEEN_PATH) = saved[:7]
+        if am:
+            am.PATH = saved[7]
+    print("  review message: first day full, then one count line, weekly full list, daily kinds stay OK")
+
+
 def main() -> int:
     test_gates()
     test_paper_cohorts()
@@ -915,6 +1196,9 @@ def main() -> int:
     test_control_cohort_and_verdict_summary()
     test_compliance_summary()
     test_watch_tranche2_and_rank_check()
+    test_alert_memory_rules()
+    test_monitor_alert_goes_once_then_weekly()
+    test_review_message_folds_what_was_already_told()
     print("✅ test_recommend: all passed")
     return 0
 
