@@ -1,0 +1,160 @@
+{
+ "variants": {
+  "REG_OFF": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "REG_HALF": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "HEAT_OFF": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "MAX10": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "MAX10_R06": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "QTR": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  },
+  "NOSTOP": {
+   "mine": "못 가렸다",
+   "theirs": "못 가렸다",
+   "change": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "keep": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "keep_defensive": false,
+   "identical": true
+  }
+ },
+ "ranking": {
+  "KR": {
+   "ranked_cagr": -0.06557,
+   "p05": -0.07938,
+   "p95": 0.14908,
+   "pctile": 0.102,
+   "verdict": "못 가렸다"
+  },
+  "US": {
+   "ranked_cagr": 0.03263,
+   "p05": -0.02046,
+   "p95": 0.09827,
+   "pctile": 0.472,
+   "verdict": "못 가렸다"
+  }
+ }
+}
