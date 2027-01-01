@@ -1,0 +1,99 @@
+{
+ "seeds": 1000,
+ "rules": [
+  "REF_V",
+  "G_H1",
+  "G_H5",
+  "X_H7_T1"
+ ],
+ "verdict": {
+  "KR:REF_V": {
+   "c1_both_periods": true,
+   "c2_ci": false,
+   "c3_mdd": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "KR:G_H1": {
+   "c1_both_periods": true,
+   "c2_ci": false,
+   "c3_mdd": true,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": true,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "KR:G_H5": {
+   "c1_both_periods": true,
+   "c2_ci": false,
+   "c3_mdd": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "KR:X_H7_T1": {
+   "c1_both_periods": false,
+   "c2_ci": false,
+   "c3_mdd": true,
+   "c4_random": false,
+   "c5_positions": true,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "US:REF_V": {
+   "c1_both_periods": false,
+   "c2_ci": false,
+   "c3_mdd": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "US:G_H1": {
+   "c1_both_periods": false,
+   "c2_ci": false,
+   "c3_mdd": true,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": true,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "US:G_H5": {
+   "c1_both_periods": false,
+   "c2_ci": false,
+   "c3_mdd": false,
+   "c4_random": false,
+   "c5_positions": false,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  },
+  "US:X_H7_T1": {
+   "c1_both_periods": false,
+   "c2_ci": false,
+   "c3_mdd": true,
+   "c4_random": false,
+   "c5_positions": true,
+   "c6_other_market_sign": false,
+   "change_now": false,
+   "paper_if_hypothesis_passed": false,
+   "beats_index": false
+  }
+ }
+}

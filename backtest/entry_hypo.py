@@ -80,7 +80,7 @@ def nw_ols(y: np.ndarray, x: np.ndarray, lags: int) -> tuple[float, float]:
 def boot_stat(fn, arrays: list[np.ndarray], block: int = E.BOOT_BLOCK, B: int = E.BOOT_B, seed: int = E.BOOT_SEED) -> tuple[float, float]:
     """여러 시계열을 같은 달 블록으로 다시 뽑아 fn(...)의 95% 구간."""
     n = len(arrays[0])
-    if n < 8:
+    if n <= block:                      # 달이 블록 길이 이하면 구간을 내지 않는다
         return np.nan, np.nan
     bl = max(1, min(block, n))
     rng = np.random.default_rng(seed)

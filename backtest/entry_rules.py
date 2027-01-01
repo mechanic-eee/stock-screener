@@ -84,6 +84,11 @@ class Rule:
             below = set(dts.loc[~dts["idx_above200"], "k"])
             f["_s"] = np.where(f["k"].isin(below), f["quality2"], f["L"])
             self.cfg = C.Cfg(name, regime="off")
+        elif name == "X_H7_T1":                 # 탐색용 조합(사전 등록에 없음): 낙폭 60% 이하 게이트 + 레짐 규칙 끔
+            col, fn = GATES["H7"]
+            f = f[fn(f[col]).fillna(False)]
+            f["_s"] = f["L"]
+            self.cfg = C.Cfg(name, regime="off")
         else:
             raise SystemExit(f"모르는 규칙: {name}")
         f = f.sort_values(["k", "_s", "ticker"], ascending=[True, False, True])
@@ -120,7 +125,8 @@ def seg_metrics(r: np.ndarray, dates: np.ndarray, lo, hi) -> dict:
     if m.sum() < 20:
         return {"ann_log": np.nan, "cagr": np.nan, "mdd": np.nan, "vol": np.nan}
     yrs = m.sum() / 252.0
-    return {"ann_log": float(rr.sum() / yrs), "cagr": float(np.exp(rr.sum() / yrs) - 1.0), "mdd": C.mdd_from_logret(rr),
+    cal_years = float((dates[1:][m][-1] - dates[:-1][m][0]) / np.timedelta64(1, "D")) / 365.25      # 연 수익은 계좌 시뮬레이션 문서와 같이 달력 기준
+    return {"ann_log": float(rr.sum() / yrs), "cagr": float(np.exp(rr.sum()) ** (1.0 / cal_years) - 1.0), "mdd": C.mdd_from_logret(rr),
             "vol": float(rr.std(ddof=1) * np.sqrt(252.0))}
 
 
@@ -139,7 +145,7 @@ def trade_stats(res: dict, lo: pd.Timestamp, hi: pd.Timestamp) -> dict:
 PERIODS = {"all": (None, None), "disc": (None, SPLIT), "hold": (SPLIT, None)}
 
 
-def run_market(mk: str, names: list[str], n_seeds: int) -> dict:
+def run_market(mk: str, names: list[str], n_seeds: int, tag: str = "") -> dict:
     t0 = time.time()
     M = C.Market(mk)
     feat = pd.read_parquet(E.OUT / f"feat_{mk}.parquet")
@@ -227,7 +233,7 @@ def run_market(mk: str, names: list[str], n_seeds: int) -> dict:
     prev.iloc[0] = s.iloc[0]
     for y, v in (lastv / prev - 1.0).items():
         years.append({"market": mk, "rule": "INDEX", "year": int(y), "ret": float(v)})
-    pd.DataFrame(eqcols).round(5).to_csv(E.EXP / f"entry_rules_equity_{mk}.csv", index=False)
+    pd.DataFrame(eqcols).round(5).to_csv(E.EXP / f"entry_rules_equity{tag}_{mk}.csv", index=False)
 
     # ---- 포지션 단위(계좌 한도 없이)
     pos = positions(M, rules, feat.merge(tgt, on=["ticker", "date"], how="left"))
@@ -307,7 +313,7 @@ def main() -> int:
     ap.add_argument("--tag", default="", help="출력 파일 이름 꼬리표(탐색 실행을 확정 실행과 섞지 않기 위해)")
     args = ap.parse_args()
     tag = f"_{args.tag}" if args.tag else ""
-    res = {mk: run_market(mk, args.rules, args.seeds) for mk in args.markets}
+    res = {mk: run_market(mk, args.rules, args.seeds, tag) for mk in args.markets}
     acct = pd.DataFrame([r for mk in args.markets for r in res[mk]["acct"]])
     pos = pd.DataFrame([r for mk in args.markets for r in res[mk]["pos"]])
     yrs = pd.DataFrame([r for mk in args.markets for r in res[mk]["years"]])

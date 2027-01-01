@@ -271,7 +271,7 @@ def block_boot(x: np.ndarray, block: int = BOOT_BLOCK, B: int = BOOT_B, seed: in
     x = np.asarray(x, dtype=float)
     x = x[np.isfinite(x)]
     n = len(x)
-    if n < 6:
+    if n <= block:                      # 달이 블록 길이 이하면 다시 뽑아도 같은 표본이다 — 구간을 내지 않는다
         return {"lo": np.nan, "hi": np.nan, "p_pos": np.nan}
     bl = max(1, min(block, n))
     rng = np.random.default_rng(seed)
@@ -286,7 +286,8 @@ def block_boot(x: np.ndarray, block: int = BOOT_BLOCK, B: int = BOOT_B, seed: in
 def per_date(df: pd.DataFrame, feat: str, target: str, min_names: int = 20) -> pd.DataFrame:
     """날짜별 IC 와 3분위 평균. df 는 한 시장·한 모집단."""
     rows = []
-    for T, g in df.groupby("date", sort=True):
+    cols = ["date", feat] if feat == target else ["date", feat, target]
+    for T, g in df[cols].groupby("date", sort=True):            # 넓은 표를 그대로 묶으면 느리다 — 필요한 열만
         x, y = g[feat].to_numpy(dtype=float), g[target].to_numpy(dtype=float)
         hi, lo, mid = tercile_one(x, y, min_names)
         rows.append({"date": T, "ic": ic_one(x, y, min_names), "top": hi, "bot": lo, "all": mid,

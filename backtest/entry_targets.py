@@ -49,18 +49,12 @@ def targets(M: C.Market, feat: pd.DataFrame) -> pd.DataFrame:
         idx_out = bench[p.x - 1] if p.kind == "stop" else bench[p.x]
         rec["op_idx"] = idx_out / idx_in - 1.0
         rec["op_xs"] = op_ret - rec["op_idx"]
-        # ---- 손절 발동
-        n_obs = p.last - ei + 1
-        ended = p.kind == "delist"
+        # ---- 손절 발동. 창이 자료 끝에 걸린 날짜는 종목 전부를 결측으로 둔다: 발동한 종목만 값을 남기면
+        #      그 날짜의 손절 비율이 100%로 치우친다(첫 실행의 정의가 그랬다 — 결과 문서 '사전 등록과 달라진 점').
         trig = p.trig_rel
         for nb in (20, 60):
-            if 0 <= trig < nb:
-                rec[f"stop{nb}"] = 1.0
-            elif n_obs >= nb or ended:
-                rec[f"stop{nb}"] = 0.0
-            else:
-                rec[f"stop{nb}"] = np.nan
-        rec["stop250"] = 1.0 if trig >= 0 else (np.nan if p.kind == "open" else 0.0)
+            rec[f"stop{nb}"] = np.nan if rec["sess_avail"] < nb else (1.0 if 0 <= trig < nb else 0.0)
+        rec["stop250"] = np.nan if cp + C.HOLD > nd - 1 else (1.0 if trig >= 0 else 0.0)
         # ---- 손절 없는 경로
         for h in H:
             if cp + h <= nd - 1:
