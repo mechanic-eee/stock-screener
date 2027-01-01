@@ -175,11 +175,13 @@ def rank_stop(mk: str, P: pd.DataFrame) -> list:
     c["contrib"] = c["w25"] * c["ret_2.5"]
     c["contrib_nostop"] = c["w25"] * c["hold_ret"]
     c["stopf"] = c["stop_2.5"].astype(float)
-    c["trig_f"] = np.where(c["stop_2.5"], c["trig_2.5"], np.nan)
+    c["winner"] = c["winner"].astype(float)
+    c["trig_f"] = np.where(c["stop_2.5"].astype(bool), c["trig_2.5"], np.nan)
     targets = [("hold_ret", "손절 없는 250일 수익"), ("ret_2.5", "손절을 둔 수익"), ("stopf", "손절 발동(1/0)"), ("r25", "R배수"),
                ("contrib", "계좌 기여(비중 × 손절 수익)"), ("contrib_nostop", "계좌 기여(비중 × 무손절 수익)"),
                ("tr_fwd20_over_atr", "진입 뒤 20봉 변동폭 ÷ 진입 ATR")]
-    for sig, sname in (("L", "L(합성 점수)"), ("_score_atr_risk", "ATR 점수"), ("atr_pct", "ATR%(운영)"), ("_score_fundamental", "펀더멘털 점수"),
+    for sig, sname in (("L", "L(운영 ATR 순위 — 주 줄)"), ("L_study", "L(계좌 연구의 순위)"), ("_score_atr_risk_ohlc", "ATR 점수(운영 정의)"),
+                       ("_score_atr_risk", "ATR 점수(종가만)"), ("atr_pct", "ATR%(운영)"), ("_score_fundamental", "펀더멘털 점수"),
                        ("_score_piotroski", "피오트로스키 점수"), ("_score_altman_z", "알트만 점수"), ("_score_gross_profit", "매출총이익 점수"),
                        ("_score_drawdown", "낙폭 점수")):
         for col, tname in targets:
@@ -191,9 +193,12 @@ def rank_stop(mk: str, P: pd.DataFrame) -> list:
                         "n_cohorts": b["n"], "share_pos": float((np.array(ics)[np.isfinite(ics)] > 0).mean())})
     # 5분위(달마다 L 순위로, 5 = 점수가 가장 높은 쪽) · ATR% 3분위(3 = 변동성이 가장 큰 쪽)
     c["q_L"] = c.groupby("k")["L"].transform(lambda x: np.ceil(x.rank(pct=True) * 5).clip(1, 5))
+    c["q_Ls"] = c.groupby("k")["L_study"].transform(lambda x: np.ceil(x.rank(pct=True) * 5).clip(1, 5))
     c["t_atr"] = c.groupby("k")["atr_pct"].transform(lambda x: np.ceil(x.rank(pct=True) * 3).clip(1, 3))
     c["grp_top"] = np.where(c["in_top"], "상위 15", "풀의 나머지")
-    for tab, col in (("L 5분위", "q_L"), ("ATR% 3분위", "t_atr"), ("상위 15 대 나머지", "grp_top")):
+    c["grp_top_s"] = np.where(c["in_top_s"], "상위 15", "풀의 나머지")
+    for tab, col in (("L 5분위", "q_L"), ("L 5분위(연구의 순위)", "q_Ls"), ("ATR% 3분위", "t_atr"), ("상위 15 대 나머지", "grp_top"),
+                     ("상위 15 대 나머지(연구의 순위)", "grp_top_s")):
         for v, g in c.groupby(col, sort=True):
             r = {"market": mk, "table": tab, "signal": str(v if isinstance(v, str) else int(v)), "n_pos": len(g), "n_cohorts": int(g["k"].nunique())}
             for nm, cc in (("stop_rate", "stopf"), ("ret_stop", "ret_2.5"), ("ret_nostop", "hold_ret"), ("r_mean", "r25"),
@@ -205,15 +210,17 @@ def rank_stop(mk: str, P: pd.DataFrame) -> list:
             r["stop_loss_pct"] = float(g.loc[g["stop_2.5"].astype(bool), "ret_2.5"].mean())
             out.append(r)
     # 상위 15 − 풀의 나머지(달 군집)
-    for nm, cc in (("stop_rate", "stopf"), ("ret_stop", "ret_2.5"), ("ret_nostop", "hold_ret"), ("r_mean", "r25"), ("contrib", "contrib"),
-                   ("contrib_nostop", "contrib_nostop"), ("tr_ratio", "tr_fwd20_over_atr"), ("atr_pct", "atr_pct"), ("weight", "w25")):
-        # 달마다 (상위 15 평균 − 나머지 평균)을 낸 뒤 달들의 평균 — §2의 코호트 평균과 같은 무게
-        a = c[c["in_top"]].groupby("k")[cc].mean()
-        b = c[~c["in_top"]].groupby("k")[cc].mean()
-        dd = (a - b).dropna().sort_index()
-        d = A.boot_mean(dd.to_numpy())
-        out.append({"market": mk, "table": "상위 15 − 나머지", "signal": nm, "value": d["mean"], "lo": d["lo"], "hi": d["hi"], "n_cohorts": d["n"],
-                    "share_pos": float((dd > 0).mean())})
+    for flag, tab in (("in_top", "상위 15 − 나머지"), ("in_top_s", "상위 15 − 나머지(연구의 순위)")):
+        for nm, cc in (("stop_rate", "stopf"), ("ret_stop", "ret_2.5"), ("ret_nostop", "hold_ret"), ("r_mean", "r25"), ("contrib", "contrib"),
+                       ("contrib_nostop", "contrib_nostop"), ("tr_ratio", "tr_fwd20_over_atr"), ("atr_pct", "atr_pct"), ("weight", "w25"),
+                       ("winner", "winner")):
+            # 달마다 (상위 15 평균 − 나머지 평균)을 낸 뒤 달들의 평균 — §2의 코호트 평균과 같은 무게
+            a = c[c[flag]].groupby("k")[cc].mean()
+            b = c[~c[flag]].groupby("k")[cc].mean()
+            dd = (a.astype(float) - b.astype(float)).dropna().sort_index()
+            d = A.boot_mean(dd.to_numpy())
+            out.append({"market": mk, "table": tab, "signal": nm, "value": d["mean"], "lo": d["lo"], "hi": d["hi"], "n_cohorts": d["n"],
+                        "share_pos": float((dd > 0).mean())})
     return out
 
 
@@ -253,14 +260,20 @@ def main() -> int:
     for mk in ("KR", "US"):
         pos = pd.read_parquet(A.ATTR / f"positions_{mk}.parquet")
         dec = pd.read_parquet(A.ATTR / f"dec_{mk}.parquet")
-        M_ = A.AMarket(mk, with_all=False)
-        tr = pd.DataFrame(M_.run_x(A.B0, M_.ranked(), detail=True)["trades"])
-        sets = {"M": pos[pos["in_top"]].copy(), "P": pos[pos["in_pool"]].copy(), "D": dec.copy()}
-        acct = pos[pos["in_acct"]].merge(tr[["k", "ticker", "kind", "t2", "weight1", "weight2", "ret", "pnl", "fee", "E_signal",
-                                             "r_mult", "entry_date", "exit_date"]].rename(columns={"ret": "ret_acct"}),
-                                         on=["k", "ticker"], how="left")
-        acct["complete"] = acct["kind"] != "open"          # 계좌 거래는 "끝난 것"이 기준
-        sets["A"] = acct
+        # 집합: M·A = 주 줄(월말 · 운영 ATR 순위), M2·A2 = 둘째 줄(계좌 연구의 순위), P = 풀(순위와 무관), D = 12-29 분기말 상위 30
+        sets = {"M": pos[pos["in_top"]].copy(), "M2": pos[pos["in_top_s"]].copy(), "P": pos[pos["in_pool"]].copy(), "D": dec.copy()}
+        M_ = A.AMarket(mk, "me", "ohlc", load_ext=False)
+        for st, flag, rank in (("A", "in_acct", "ohlc"), ("A2", "in_acct_s", "study")):
+            M_.set_line("me", rank)
+            tr = pd.DataFrame(M_.run_x(A.B0, M_.ranked(), detail=True)["trades"])
+            acct = pos[pos[flag]].merge(tr[["k", "ticker", "kind", "t2", "weight1", "weight2", "ret", "pnl", "fee", "E_signal",
+                                            "r_mult", "entry_date", "exit_date"]].rename(columns={"ret": "ret_acct"}),
+                                        on=["k", "ticker"], how="left")
+            if len(acct) != len(tr):
+                raise SystemExit(f"[{mk}] 계좌 거래({len(tr)})와 포지션 표({len(acct)})가 맞지 않는다 — attr_positions.py 를 다시 돌린다")
+            acct["complete"] = acct["kind"] != "open"          # 계좌 거래는 "끝난 것"이 기준
+            sets[st] = acct
+        del M_
         for st, df in sets.items():
             block = 4 if st == "D" else A.BOOT_BLOCK
             o, g = forensics(mk, st, df, block)
@@ -268,16 +281,17 @@ def main() -> int:
             grid_rows += g
         rs_rows += rank_stop(mk, sets["P"])
         # 재진입
-        for st in ("M", "D", "A"):
+        for st in ("M", "M2", "D", "A", "A2"):
             df = flag_reentry(sets[st])
-            re_rows += reentry_stats(mk, st, df, 4 if st == "D" else A.BOOT_BLOCK, "ret_acct" if st == "A" else "ret_2.5")
-            if st == "A":
-                cols = ["k", "date", "ticker", "rank", "L", "atr_pct", "entry_date", "exit_date", "kind", "t2", "entry", "weight1", "weight2",
+            re_rows += reentry_stats(mk, st, df, 4 if st == "D" else A.BOOT_BLOCK, "ret_acct" if st in ("A", "A2") else "ret_2.5")
+            if st in ("A", "A2"):
+                rk, lc = ("rank", "L") if st == "A" else ("rank_s", "L_study")
+                cols = ["k", "date", "ticker", rk, lc, "atr_pct", "entry_date", "exit_date", "kind", "t2", "entry", "weight1", "weight2",
                         "ret_acct", "pnl", "fee", "r_mult", "trig_2.5", "hold_ret", "reentry60", "stopped_before", "gap_since_stop",
                         "winner", "max_close_ret", "mae_all_atr"]
-                out = df.sort_values(["k", "rank"])[cols].copy()
+                out = df.sort_values(["k", rk])[cols].rename(columns={rk: "rank", lc: "L"}).copy()
                 out["date"] = pd.to_datetime(out["date"]).dt.strftime("%Y-%m-%d")
-                out.round(5).to_csv(A.EXP / f"attr_trades_{mk}.csv", index=False)
+                out.round(5).to_csv(A.EXP / (f"attr_trades_{mk}.csv" if st == "A" else f"attr_trades_{mk}_study.csv"), index=False)
         print(f"[{mk}] 손절 검시 끝", flush=True)
     pd.DataFrame(long_rows).round(5).to_csv(A.EXP / "attr_stops_long.csv", index=False)
     pd.DataFrame(grid_rows).round(5).to_csv(A.EXP / "attr_stop_grid.csv", index=False)

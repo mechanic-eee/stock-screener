@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""attr_lib.py — 수익 분해(2027-01-01)의 공용 층. 계획서: exports/attr_plan_2027-01-01.md
+"""attr_lib.py — 수익 분해(2027-01-01)의 공용 층. 계획서: exports/attr_plan_2027-01-01.md (보정 1 포함)
 
 tmsim_core.Market 을 **상속**해 스위치를 단다(tmsim_*.py 는 고치지 않는다).
 
+  AMarket             한 시장의 시세를 한 번 읽고, **줄**(진입일 × 순위 정의 × 컷 순서)을 바꿔 가며 후보 목록을 다시 만든다.
+                        day   "me"(월말) | 8 | 15 | 22     — 진입일을 옮긴 패널은 독립 검증이 만든 것
+                        rank  "ohlc"(운영 ATR 점수로 다시 합성한 L — 주 줄) | "study"(패널의 종가 ATR 점수 — 계좌 연구)
+                        order "study"(재무가 빈 종목을 먼저 빼고 15위) | "ops"(전체에서 15위를 자른 뒤 빈 종목을 떨어뜨린다)
+                      (me, study, study) 줄의 후보 목록은 tmsim_core.Market 의 것과 같아야 한다(attr_verify.py).
   AMarket.run_x       계좌 시뮬레이터 — Market.run 과 같은 산술에 스위치를 더한 것
-                      (비용 끔, 트랜치 끔, 손절 배수, 쉬는 현금의 이자, 재진입 금지).
+                      (비용 끔, 트랜치 끔, 손절 배수·기준, 쉬는 현금의 이자, 재진입 금지).
                       스위치가 운영값이면 Market.run 과 **완전히 같은** 곡선이 나와야 한다(attr_verify.py 가 확인한다).
   AMarket.sleeves     묶음 계좌(W1~W4) — 매달 산 묶음들에 돈을 똑같이 나눠 전액 투자.
-  position_stats      포지션 하나의 경로 통계(전향수익·손절·손절 뒤·역행폭·손절 폭 격자). 계좌와 무관.
-  boot_*              코호트(달) 블록 부트스트랩.
+  position_stats      포지션 하나의 경로 통계(전향수익·손절·손절 뒤·역행폭·손절 폭 격자·잡음 기준선). 계좌와 무관.
+  boot_*              코호트(달) 블록 부트스트랩, 계좌 대비의 달 블록 부트스트랩(행렬 연산).
+
+지수: 레짐 판정은 가격지수(운영과 같다), 지수 보유·지수 대비·"현금을 지수에"는 bench_tr(미국 = S&P 500 총수익지수, 한국 = KOSPI).
+연 환산: 252일이 아니라 실제 달력 햇수(spy = 그 줄의 연 거래일 수. 한국 약 244.5).
 """
 from __future__ import annotations
 
@@ -24,10 +32,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import exit_data as D  # noqa: E402
 import tmsim_core as C  # noqa: E402
+from screener import scoring  # noqa: E402
 
 EXP = C.EXP
 TM = C.TM
 ATTR = D.CACHE / "attr"
+MID = ATTR / "mid"
 HZ = (60, 120, 250)
 POST = (20, 60, 120, 250)
 KGRID = (2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0)
@@ -39,6 +49,21 @@ PERIODS = {
            ("2025-01~", "2024-12-31", "2027-01-01")],
 }
 BIG = 10 ** 9
+# 줄의 묶음(계획서 보정 1-B). 첫 줄이 주 줄이다.
+LINES = {
+    "KR": [("me", "ohlc"), ("me", "study"), (8, "ohlc"), (8, "study"), (15, "ohlc"), (15, "study"), (22, "ohlc"), (22, "study")],
+    "US": [("me", "ohlc"), ("me", "study"), (15, "ohlc"), (15, "study")],
+}
+SMALL_POOL_X = 3          # 풀이 뽑는 개수의 이 배수보다 작으면 "작은 풀"
+
+
+def line_key(day, rank: str, order: str = "study") -> str:
+    return f"{'me' if day == 'me' else f'd{int(day):02d}'}_{rank}" + ("" if order == "study" else f"_{order}")
+
+
+def line_name(day, rank: str, order: str = "study") -> str:
+    return (f"{'월말' if day == 'me' else f'{int(day)}일'} · {'운영 ATR 순위' if rank == 'ohlc' else '연구의 순위'}"
+            + ("" if order == "study" else " · 운영 컷 순서"))
 
 
 @dataclass(frozen=True)
@@ -55,6 +80,7 @@ class XCfg:
     costs: bool = True
     cash: str = "zero"              # zero | rate3(연 3%) | index(지수의 그날 수익)
     reentry_block: int = 0          # 손절 체결 뒤 이 거래일 수 안에는 같은 종목을 다시 사지 않는다(0 = 제한 없음)
+    anchor: str = "entry"           # 손절가의 기준: entry = 진입 시가 − k×ATR(사전 등록) | signal = 신호일 종가 − k×ATR(운영 초안)
 
 
 B0 = XCfg("B0")
@@ -69,36 +95,152 @@ class Pos:
 
 
 class AMarket(C.Market):
-    """tmsim_core.Market + 폭락주 전체 목록 + 스위치 달린 계좌."""
+    """tmsim_core.Market + 줄 바꾸기 + 폭락주 전체 목록 + 스위치 달린 계좌."""
 
-    def __init__(self, mk: str, with_all: bool = True):
-        super().__init__(mk)
-        p = pd.read_parquet(TM / f"panel_{mk}.parquet")
-        p["date"] = pd.to_datetime(p["date"])
-        S = p[[f"_score_{k}" for k in D.L_KEYS]].to_numpy(dtype=float)
-        p["L"] = C.WL.composite(S, D.l_weights())
-        p["fund4"] = p[[f"_score_{k}" for k in D.FUND4]].notna().all(axis=1).to_numpy()
-        q = p[p["fund4"] & p["L"].notna()].sort_values(["date", "L", "ticker"], ascending=[True, False, True])
-        p["rank"] = np.nan
-        p.loc[q.index, "rank"] = q.groupby("date").cumcount() + 1
-        self.panel = p
-        self.kof = {d: k for k, d in enumerate(self.dates)}
-        self.all: list[list[C.Cand]] = [[] for _ in self.dates]
-        self.fund4: list[list[C.Cand]] = [[] for _ in self.dates]
-        self.all_audit = []
-        if with_all:
-            ext_path = ATTR / f"ohlc_ext_{mk}.parquet"
-            if not ext_path.exists():
-                raise SystemExit(f"보조 OHLC 없음: {ext_path} — 먼저 backtest/attr_ohlc.py 를 돌린다")
-            df = pd.read_parquet(ext_path)
+    def __init__(self, mk: str, day="me", rank: str = "ohlc", order: str = "study", load_ext: bool = True):
+        super().__init__(mk)            # 시세·달력·지수·레짐. 끝에 self._build(월말 패널)을 부른다 → 아래에서 받아 두기만 한다
+        if load_ext:
+            fp = ATTR / f"ohlc_ext_{mk}.parquet"
+            if not fp.exists():
+                raise SystemExit(f"보조 OHLC 없음: {fp} — 먼저 backtest/attr_ohlc.py 를 돌린다")
+            df = pd.read_parquet(fp)
             df["date"] = pd.to_datetime(df["date"])
             for t, g in df.sort_values(["ticker", "date"]).groupby("ticker", sort=False):
                 if t not in self.series:
                     self.series[t] = D.Series(t, g)
-            self._build_all()
+            del df
+        self.bench_tr, self.index_name = self._load_tr()
+        self._pcache: dict = {}
+        self._bm: dict = {}
+        self.day = None
+        self.set_line(day, rank, order)
+
+    def _build(self, p: pd.DataFrame) -> None:      # tmsim_core.Market.__init__ 이 부른다
+        self._raw_me = p
+
+    def _load_tr(self) -> tuple[np.ndarray, str]:
+        """지수 보유·지수 대비에 쓰는 지수. 미국 = S&P 500 총수익지수(^SP500TR), 한국 = KOSPI(주가도 배당이 빠진 값이다)."""
+        if self.mk != "US":
+            return self.bench.copy(), "KOSPI(배당 제외)"
+        fp = ATTR / "us_IDX_SP500TR.parquet"
+        if not fp.exists():
+            raise SystemExit(f"총수익지수 없음: {fp} — 독립 검증의 audit_05_fetch_independent.py --what index 로 받은 파일을 둔다")
+        t = pd.read_parquet(fp)
+        s = pd.Series(t["close"].to_numpy(dtype=float), index=pd.to_datetime(t["date"])).reindex(pd.DatetimeIndex(self.cal))
+        first = int(np.argmax(s.notna().to_numpy()))
+        if s.iloc[first:].isna().any():
+            raise SystemExit("총수익지수에 빈 날이 있다")
+        return s.to_numpy(dtype=float), "S&P 500 총수익지수"
+
+    # ------------------------------------------------------------------ 패널(진입일별)과 두 가지 L
+    def _panel(self, day) -> pd.DataFrame:
+        if day in self._pcache:
+            return self._pcache[day]
+        if day == "me":
+            p = self._raw_me.copy()
+        else:
+            fp = MID / f"panel_{self.mk}_d{int(day):02d}.parquet"
+            if not fp.exists():
+                raise SystemExit(f"진입일을 옮긴 패널 없음: {fp} (독립 검증의 audit_15_midmonth.py 가 만든다)")
+            p = pd.read_parquet(fp)
+        p["date"] = pd.to_datetime(p["date"])
+        p = p.reset_index(drop=True)
+        pct = np.full(len(p), np.nan)
+        dts = p["date"].to_numpy(dtype="datetime64[ns]")
+        for t, idx in p.groupby("ticker", sort=False).indices.items():
+            s = self.series.get(t)
+            if s is None:
+                continue
+            si = np.searchsorted(s.dates, dts[idx], side="right") - 1
+            ok = si >= 14
+            if ok.any():
+                pct[idx[ok]] = s.atr14[si[ok]] / s.close[si[ok]] * 100.0
+        p["atr_pct_ohlc"] = pct                                   # 운영 ATR%(OHLC true range, Wilder 14) — 신호 봉까지의 자료
+        p["_score_atr_risk_ohlc"] = [scoring.atr_risk_score(float(x)) if np.isfinite(x) else np.nan for x in pct]
+        w = D.l_weights()
+        S = p[[f"_score_{k}" for k in D.L_KEYS]].to_numpy(dtype=float)
+        p["L_study"] = C.WL.composite(S, w)
+        S2 = S.copy()
+        S2[:, D.L_KEYS.index("atr_risk")] = p["_score_atr_risk_ohlc"].to_numpy(dtype=float)
+        p["L_ohlc"] = C.WL.composite(S2, w)
+        p["fund4"] = p[[f"_score_{k}" for k in D.FUND4]].notna().all(axis=1).to_numpy()
+        self._pcache[day] = p
+        return p
+
+    def set_line(self, day="me", rank: str = "ohlc", order: str = "study") -> "AMarket":
+        """후보 목록을 이 줄의 것으로 다시 만든다. (me, study, study) 는 tmsim_core.Market._build 와 같은 목록을 낸다."""
+        if self.day != day:
+            self._paths.clear()          # 경로 캐시의 k(달 번호)는 진입일이 같을 때만 같은 뜻이다
+            self._bm.clear()
+        self.day, self.rank, self.order = day, rank, order
+        p = self._panel(day).copy()
+        p["L"] = p["L_ohlc"] if rank == "ohlc" else p["L_study"]
+        base = p[p["L"].notna()] if order == "ops" else p[p["fund4"] & p["L"].notna()]
+        q = base.sort_values(["date", "L", "ticker"], ascending=[True, False, True]).copy()
+        q["rank"] = q.groupby("date").cumcount() + 1
+        q["alt"], q["pio"] = q["_val_altman_z"].astype(float), q["_val_piotroski"].astype(float)
+        p["rank"] = np.nan
+        p.loc[q.index, "rank"] = q["rank"]
+        self.panel = p
+        n_cohort = p.groupby("date").size()
+        self.dates, self.cp, self.top, self.pool, audit = [], [], [], [], []
+        for T, g in q.groupby("date", sort=True):
+            cp = int(np.searchsorted(self.cal, np.datetime64(T), side="right")) - 1
+            a = {"market": self.mk, "date": T, "n_cohort": int(n_cohort[T]), "n_fund4": int(g["fund4"].sum()), "top_missing_fund": 0,
+                 "top_no_series": 0, "top_stale": 0, "top_atr_gate": 0, "top_distress": 0, "top_no_entry": 0}
+            top, pool = [], []
+            for r in g.itertuples():
+                is_top = r.rank <= C.RANK_CUT
+                if not r.fund4:                       # order="ops" 에서만 나온다: 15위 안의 자리를 차지하고 떨어진다
+                    if is_top:
+                        a["top_missing_fund"] += 1
+                    continue
+                s = self.series.get(r.ticker)
+                si = -1 if s is None else int(np.searchsorted(s.dates, np.datetime64(T), side="right")) - 1
+                why = None
+                if si < C.MIN_BARS:
+                    why = "top_no_series"
+                elif (T - pd.Timestamp(s.dates[si])).days > C.STALE_DAYS:
+                    why = "top_stale"
+                else:
+                    atr = float(s.atr14[si])
+                    atr_pct = atr / s.close[si] * 100.0
+                    ei = si + 1
+                    if not (atr_pct <= C.ATR_GATE):
+                        why = "top_atr_gate"
+                    elif r.alt < C.ALT_FLOOR and r.pio <= C.PIO_FLOOR:
+                        why = "top_distress"
+                    elif ei >= len(s.dates) or cp + C.ENTRY_WAIT >= self.nd or s.dates[ei] > self.cal[cp + C.ENTRY_WAIT]:
+                        why = "top_no_entry"
+                if why:
+                    if is_top:
+                        a[why] += 1
+                    continue
+                c = C.Cand(r.ticker, int(r.rank), float(r.L), si, ei, atr, atr_pct)
+                pool.append(c)
+                if is_top:
+                    top.append(c)
+            a.update(n_top=len(top), n_pool=len(pool), regime_above=bool(self.regime[cp]),
+                     index_vs_200d_pct=round(float(self.reg_dist[cp]), 2), signal_day=pd.Timestamp(self.cal[cp]))
+            self.dates.append(pd.Timestamp(T))
+            self.cp.append(cp)
+            self.top.append(top)
+            self.pool.append(pool)
+            audit.append(a)
+        self.audit = pd.DataFrame(audit)
+        self.kof = {d: k for k, d in enumerate(self.dates)}
+        self.d0 = self.cp[0]
+        self.ddates = self.cal[self.d0:]
+        self.years = float((self.ddates[-1] - self.ddates[0]) / np.timedelta64(1, "D")) / 365.25
+        self.spy = (len(self.ddates) - 1) / self.years          # 이 줄의 연 거래일 수(한국 약 244.5)
+        self._build_all()
+        return self
 
     # ------------------------------------------------------------------ 폭락주 전체(ALL)·재무 4신호(FUND4) 목록
     def _build_all(self) -> None:
+        self.all = [[] for _ in self.dates]
+        self.fund4 = [[] for _ in self.dates]
+        self.all_audit = []
         pool_by = [{c.ticker: c for c in pl} for pl in self.pool]
         for T, g in self.panel.groupby("date", sort=True):
             k = self.kof.get(pd.Timestamp(T))
@@ -131,14 +273,28 @@ class AMarket(C.Market):
             a.update(n_all=len(self.all[k]), n_fund4=len(self.fund4[k]), n_pool=len(self.pool[k]), n_top=len(self.top[k]))
             self.all_audit.append(a)
 
-    # ------------------------------------------------------------------ 포지션 경로(손절 배수 일반화)
-    def path_k(self, c: C.Cand, k: int, stop_k: float | None):
-        """stop_k = 2.5 / None 은 Market.path 를 그대로 부른다(같은 객체). 다른 배수는 같은 계산에 배수만 바꾼다."""
-        if stop_k is None:
-            return self.path(c, k, False)
-        if stop_k == C.STOP_K:
-            return self.path(c, k, True)
-        key = (c.ticker, k, float(stop_k))
+    def small_pool_months(self) -> list[int]:
+        """풀이 뽑는 개수의 SMALL_POOL_X 배보다 작은 달(무작위로 뽑아도 순위 상위와 거의 같은 집합이 된다)."""
+        return [k for k in range(len(self.top)) if len(self.top[k]) and len(self.pool[k]) < SMALL_POOL_X * len(self.top[k])]
+
+    def month_mask(self, months: list[int]) -> np.ndarray:
+        """일별 로그수익(길이 n−1) 가운데 주어진 달들의 블록(신호일 다음 날 ~ 다음 신호일)에 드는 날."""
+        n = self.nd - self.d0 - 1
+        m = np.zeros(n, dtype=bool)
+        edges = [c - self.d0 for c in self.cp] + [n]
+        for k in months:
+            m[edges[k]:edges[k + 1]] = True
+        return m
+
+    # ------------------------------------------------------------------ 포지션 경로(손절 배수·기준 일반화)
+    def path_k(self, c: C.Cand, k: int, stop_k: float | None, anchor: str = "entry"):
+        """기준이 진입 시가이고 배수가 2.5 / None 이면 Market.path 를 그대로 부른다(같은 객체). 그 밖에는 같은 계산에 손절가만 바꾼다."""
+        if anchor == "entry":
+            if stop_k is None:
+                return self.path(c, k, False)
+            if stop_k == C.STOP_K:
+                return self.path(c, k, True)
+        key = (c.ticker, k, None if stop_k is None else float(stop_k), anchor)
         p = self._paths.get(key)
         if p is not None:
             return p
@@ -150,9 +306,10 @@ class AMarket(C.Market):
         n = len(closes)
         p = C.PathRec()
         p.ticker, p.entry, p.atr, p.ei, p.last = c.ticker, float(s.open[ei]), c.atr, ei, last
-        p.stop = p.entry - stop_k * c.atr
+        ref = p.entry if anchor == "entry" else float(s.close[c.si])
+        p.stop = ref - (stop_k if stop_k is not None else C.STOP_K) * c.atr
         trig = -1
-        if p.stop > 0:
+        if stop_k is not None and p.stop > 0:
             hit = np.flatnonzero(closes <= p.stop)
             if len(hit):
                 trig = int(hit[0])
@@ -186,9 +343,11 @@ class AMarket(C.Market):
             return None
         y = np.zeros(self.nd)
         if mode == "rate3":
-            y[1:] = 0.03 / 252.0
+            y[1:] = 0.03 / self.spy
         elif mode == "index":
-            y[1:] = self.bench[1:] / self.bench[:-1] - 1.0
+            with np.errstate(invalid="ignore"):
+                y[1:] = self.bench_tr[1:] / self.bench_tr[:-1] - 1.0
+            y[~np.isfinite(y)] = 0.0
         else:
             raise ValueError(mode)
         return y
@@ -212,6 +371,8 @@ class AMarket(C.Market):
         done: list[Pos] = []
         trace: list[dict] = []
         stopped: dict[str, list] = {}          # ticker → [(발동일, 체결일)] — 실제로 산 포지션만
+        seen: set[str] = set()                 # 이 계좌가 한 번이라도 산 종목
+        n_rebuy = n_re60 = 0
         min_cash = 1.0
         for d in range(d0, cal_n):
             ev = sells.pop(d, None)
@@ -245,6 +406,11 @@ class AMarket(C.Market):
                     if tr == 1:
                         q.sh1 = sh
                         done.append(q)
+                        if p.ticker in seen:
+                            n_rebuy += 1
+                        if any(x <= d and d - x <= 60 for _, x in stopped.get(p.ticker, ())):
+                            n_re60 += 1
+                        seen.add(p.ticker)
                         if p.kind == "stop":
                             stopped.setdefault(p.ticker, []).append((p.trig, p.x))
                     else:
@@ -303,15 +469,23 @@ class AMarket(C.Market):
                     break
                 if c.ticker in held:
                     continue
-                p = self.path_k(c, k, cfg.stop_k)
+                p = self.path_k(c, k, cfg.stop_k, cfg.anchor)
                 if cfg.reentry_block and any(tg <= d and 0 <= p.e0 - x <= cfg.reentry_block
                                              for tg, x in stopped.get(c.ticker, ())):
                     if detail:
                         tr["blocked_reentry"] += 1
                     continue
+                if cfg.anchor == "entry":
+                    plan = min(E * cfg.risk / (size_k * c.atr), E * cfg.max_w / p.entry) * mult
+                    add_risk = plan * size_k * c.atr
+                else:                                   # 신호일 종가 기준: 위험 거리 = 진입가 − 손절가
+                    dist = p.entry - p.stop
+                    if dist <= 0:
+                        continue
+                    plan = min(E * cfg.risk / dist, E * cfg.max_w / p.entry) * mult
+                    add_risk = plan * dist
                 if detail:
                     tr["bought"] += 1
-                plan = min(E * cfg.risk / (size_k * c.atr), E * cfg.max_w / p.entry) * mult
                 q = Pos(p, k, c, E, plan)
                 if cfg.tranches:
                     buys.setdefault(p.e0, []).append((q, plan / 2, p.entry, 1))
@@ -326,13 +500,14 @@ class AMarket(C.Market):
                 active.append(q)
                 held.add(c.ticker)
                 n_hold += 1
-                risk_sum += plan * size_k * c.atr
+                risk_sum += add_risk
             else:
                 if detail and n_hold < cfg.max_pos:
                     tr["why"] = "cands_exhausted"
         eq = cash_arr + inv
         out = {"equity": eq, "min_cash": min_cash, "invested_mean": float((inv / eq).mean()), "n_pos": len(done),
-               "n_stop": sum(1 for q in done if q.p.kind == "stop"), "n_closed": sum(1 for q in done if q.p.kind != "open")}
+               "n_stop": sum(1 for q in done if q.p.kind == "stop"), "n_closed": sum(1 for q in done if q.p.kind != "open"),
+               "n_rebuy": n_rebuy, "n_re60": n_re60}
         if detail:
             pnl = sum(q.sh1 * (q.p.exit_px - q.p.entry) + q.sh2 * (q.p.exit_px - q.p.t2_px) for q in done)
             kinds = pd.Series([q.p.kind for q in done]).value_counts().to_dict() if done else {}
@@ -358,6 +533,61 @@ class AMarket(C.Market):
 
     def ranked_n(self, n: int):
         return lambda k: self.top[k][:n]
+
+    def random_sticky(self, seed: int):
+        """재진입을 맞춘 무작위(계획서 보정 1-D): 달 k에 뽑는 개수는 순위 상위와 같고, 그 가운데 "순위 상위 15가 지난달과
+        겹친 수"만큼을 지난달에 뽑았던 종목(이번 달 풀에 남아 있는 것)에서 다시 뽑는다. 나머지는 풀에서 새로 뽑는다."""
+        picks: list[list[C.Cand]] = []
+        for k in range(len(self.top)):
+            n, pl = len(self.top[k]), self.pool[k]
+            if not n or not pl:
+                picks.append([])
+                continue
+            rng = np.random.default_rng([seed, k, 1])
+            keep = len({c.ticker for c in self.top[k]} & {c.ticker for c in self.top[k - 1]}) if k > 0 else 0
+            prev = {c.ticker for c in picks[k - 1]} if k > 0 else set()
+            elig = [i for i, c in enumerate(pl) if c.ticker in prev]
+            kn = min(keep, len(elig), n)
+            kept = [int(elig[j]) for j in rng.permutation(len(elig))[:kn]] if kn else []
+            ks = set(kept)
+            rest = [int(i) for i in rng.permutation(len(pl)) if int(i) not in ks][:n - kn]
+            idx = kept + rest
+            picks.append([pl[idx[j]] for j in rng.permutation(len(idx))])
+        return lambda k: picks[k]
+
+    # ------------------------------------------------------------------ 달 블록 부트스트랩(행렬)
+    def boot_mat(self, B: int = BOOT_B) -> tuple[np.ndarray, np.ndarray]:
+        """Market.boot_days 와 같은 재표본(12개월 원형 블록)을 행렬로. 빈 칸은 수익 0인 자리(n)를 가리킨다."""
+        key = ("all", B)
+        if key not in self._bm:
+            self._bm[key] = _to_mat(self.boot_days(B), self.nd - self.d0 - 1)
+        return self._bm[key]
+
+    def sub_boot_mat(self, lo: str, hi: str, B: int = 2000, block: int = BOOT_BLOCK, seed: int = BOOT_SEED):
+        """구간 (lo, hi] 안의 달만 12개월 원형 블록으로 다시 뽑는다."""
+        key = (lo, hi, B)
+        if key in self._bm:
+            return self._bm[key]
+        d0 = self.d0
+        n = self.nd - d0 - 1
+        dates = self.ddates
+        edges = [c - d0 for c in self.cp] + [n]
+        blocks = [np.arange(edges[m], edges[m + 1], dtype=np.int32) for m in range(len(self.cp))]
+        blocks = [b for b in blocks if len(b) and np.datetime64(lo) < dates[1:][b[0]] <= np.datetime64(hi)]
+        Mn = len(blocks)
+        if Mn == 0:
+            self._bm[key] = None
+            return None
+        block = max(1, min(block, Mn))
+        rng = np.random.default_rng(seed)
+        nb = int(np.ceil(Mn / block))
+        starts = rng.integers(0, Mn, size=(B, nb))
+        days = []
+        for b in range(B):
+            ms = ((starts[b][:, None] + np.arange(block)[None, :]) % Mn).reshape(-1)[:Mn]
+            days.append(np.concatenate([blocks[m] for m in ms]))
+        self._bm[key] = _to_mat(days, n)
+        return self._bm[key]
 
     # ------------------------------------------------------------------ 묶음 계좌 (W1~W4)
     def sleeves(self, lists: list[list[C.Cand]], stop_k: float | None = None, weight: str = "ew") -> dict:
@@ -678,29 +908,85 @@ def sub_mask(dates: np.ndarray, lo: str, hi: str) -> np.ndarray:
     return (dates[1:] > np.datetime64(lo)) & (dates[1:] <= np.datetime64(hi))
 
 
-def ann_log(r: np.ndarray) -> float:
-    return float(r.sum() / (len(r) / 252.0)) if len(r) else float("nan")
+def ann(r: np.ndarray, spy: float) -> float:
+    """연 로그수익 = 로그수익 합 ÷ 햇수(햇수 = 거래일 수 ÷ 그 줄의 연 거래일 수)."""
+    return float(r.sum() / (len(r) / spy)) if len(r) else float("nan")
 
 
-def sub_boot_days(M: C.Market, lo: str, hi: str, B: int = 2000, block: int = BOOT_BLOCK, seed: int = BOOT_SEED) -> list:
-    """구간 (lo, hi] 안의 달만 12개월 원형 블록으로 다시 뽑는다(일별 로그수익 배열의 위치)."""
-    d0 = M.cp[0]
-    dates = M.cal[d0:]
-    edges = [c - d0 for c in M.cp] + [M.nd - 1 - d0]
-    blocks = [np.arange(edges[m], edges[m + 1], dtype=np.int32) for m in range(len(M.cp))]
-    blocks = [b for b in blocks if len(b) and np.datetime64(lo) < dates[1:][b[0]] <= np.datetime64(hi)]
-    Mn = len(blocks)
-    if Mn == 0:
-        return []
-    block = max(1, min(block, Mn))
-    rng = np.random.default_rng(seed)
-    nb = int(np.ceil(Mn / block))
-    starts = rng.integers(0, Mn, size=(B, nb))
-    out = []
-    for b in range(B):
-        ms = ((starts[b][:, None] + np.arange(block)[None, :]) % Mn).reshape(-1)[:Mn]
-        out.append(np.concatenate([blocks[m] for m in ms]))
+def mdd_of(r: np.ndarray) -> float:
+    return C.mdd_from_logret(r) if len(r) else float("nan")
+
+
+def level_metrics(eq: np.ndarray, dates: np.ndarray, spy: float) -> dict:
+    r = C.logret(eq)
+    years = float((dates[-1] - dates[0]) / np.timedelta64(1, "D")) / 365.25
+    return {"total": float(eq[-1] / eq[0] - 1.0), "cagr": float((eq[-1] / eq[0]) ** (1.0 / years) - 1.0),
+            "ann_log": float(r.sum() / years), "vol": float(r.std(ddof=1) * np.sqrt(spy)), "mdd": mdd_of(r), "years": years}
+
+
+def _to_mat(days: list, n: int) -> tuple[np.ndarray, np.ndarray]:
+    L = max(len(x) for x in days)
+    mat = np.full((len(days), L), n, dtype=np.int32)          # n = 수익 0인 자리
+    lens = np.empty(len(days))
+    for i, ix in enumerate(days):
+        mat[i, :len(ix)] = ix
+        lens[i] = len(ix)
+    return mat, lens
+
+
+def _mdd_rows(R: np.ndarray) -> np.ndarray:
+    c = np.concatenate([np.zeros((R.shape[0], 1)), np.cumsum(R, axis=1)], axis=1)
+    return 1.0 - np.exp(-(np.maximum.accumulate(c, axis=1) - c).max(axis=1))
+
+
+def boot_contrast(ra: np.ndarray, rb: np.ndarray, bm, spy: float, chunk: int = 400) -> dict:
+    """a − b: 연 로그수익 차이와 최대 낙폭 차이의 값·95% 범위·표준오차. tmsim_core.boot_contrast 와 같은 재표본을
+    행렬로 계산한 것이다(연 환산만 실제 거래일 수로 바뀌었다). bm = AMarket.boot_mat() 또는 sub_boot_mat()."""
+    d = ra - rb
+    out = {"d_ret": float(d.sum() / (len(d) / spy)) if len(d) else np.nan, "d_mdd": mdd_of(ra) - mdd_of(rb)}
+    if bm is None:
+        out.update(d_ret_lo=np.nan, d_ret_hi=np.nan, d_ret_se=np.nan, mde=np.nan, p_pos=np.nan, d_mdd_lo=np.nan, d_mdd_hi=np.nan)
+        return out
+    mat, lens = bm
+    a0, b0 = np.append(ra, 0.0), np.append(rb, 0.0)
+    B = len(lens)
+    dr, dm = np.empty(B), np.empty(B)
+    for i in range(0, B, chunk):
+        ix = mat[i:i + chunk]
+        A_, B_ = a0[ix], b0[ix]
+        dr[i:i + chunk] = (A_.sum(axis=1) - B_.sum(axis=1)) / (lens[i:i + chunk] / spy)
+        dm[i:i + chunk] = _mdd_rows(A_) - _mdd_rows(B_)
+    lo, hi = np.quantile(dr, [0.025, 0.975])
+    mlo, mhi = np.quantile(dm, [0.025, 0.975])
+    se = float(dr.std(ddof=1))
+    out.update(d_ret_lo=float(lo), d_ret_hi=float(hi), d_ret_se=se, mde=2.8 * se, p_pos=float((dr > 0).mean()),
+               d_mdd_lo=float(mlo), d_mdd_hi=float(mhi))
     return out
+
+
+def boot_ratio_days(num: np.ndarray, den: np.ndarray, bm, scale: float, chunk: int = 400) -> tuple[float, float]:
+    """Σnum ÷ Σden × scale 의 95% 범위(달 블록). num·den 은 일별 배열."""
+    mat, lens = bm
+    n0, d0 = np.append(num, 0.0), np.append(den, 0.0)
+    B = len(lens)
+    v = np.empty(B)
+    for i in range(0, B, chunk):
+        ix = mat[i:i + chunk]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            v[i:i + chunk] = n0[ix].sum(axis=1) / d0[ix].sum(axis=1) * scale
+    v = v[np.isfinite(v)]
+    return float(np.quantile(v, 0.025)), float(np.quantile(v, 0.975))
+
+
+def sign_summary(vals: list[float]) -> dict:
+    """줄 묶음의 부호 요약: 양(+)인 줄 수, 음(−)인 줄 수, 최소·최대. '방향' = 전부 같은 부호."""
+    v = np.array([x for x in vals if x is not None and np.isfinite(x)], dtype=float)
+    if not len(v):
+        return {"n": 0, "n_pos": 0, "n_neg": 0, "min": np.nan, "max": np.nan, "mean": np.nan, "direction": ""}
+    npos, nneg = int((v > 0).sum()), int((v < 0).sum())
+    direction = "+" if npos == len(v) else ("−" if nneg == len(v) else "갈림")
+    return {"n": int(len(v)), "n_pos": npos, "n_neg": nneg, "min": float(v.min()), "max": float(v.max()), "mean": float(v.mean()),
+            "direction": direction}
 
 
 def pct(x, d: int = 1, sign: bool = True) -> str:

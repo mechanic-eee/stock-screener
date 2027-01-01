@@ -21,14 +21,17 @@ except Exception:
 
 import attr_lib as A  # noqa: E402
 
-GROUPS = ["ALL", "FUND4", "POOL", "TOP15", "TOP6", "ACCT"]
+# TOP15·TOP6·ACCT = 주 줄(운영 ATR 순위), _S = 둘째 줄(계좌 연구의 순위). ALL·FUND4·POOL 은 순위와 무관하다.
+GROUPS = ["ALL", "FUND4", "POOL", "TOP15", "TOP6", "ACCT", "TOP15_S", "TOP6_S", "ACCT_S"]
 CONTRASTS = [("ALL", "IDX"), ("POOL", "ALL"), ("FUND4", "ALL"), ("POOL", "FUND4"), ("TOP15", "POOL"), ("TOP6", "TOP15"),
-             ("ACCT", "TOP15"), ("TOP15", "IDX"), ("ACCT", "IDX"), ("POOL", "IDX")]
+             ("ACCT", "TOP15"), ("TOP15", "IDX"), ("ACCT", "IDX"), ("POOL", "IDX"),
+             ("TOP15_S", "POOL"), ("TOP6_S", "TOP15_S"), ("ACCT_S", "TOP15_S"), ("TOP15", "TOP15_S"), ("TOP6", "POOL"), ("TOP6_S", "POOL")]
 
 
 def masks(df: pd.DataFrame) -> dict:
     return {"ALL": np.ones(len(df), dtype=bool), "FUND4": df["in_fund4"].to_numpy(), "POOL": df["in_pool"].to_numpy(),
-            "TOP15": df["in_top"].to_numpy(), "TOP6": (df["top_ord"] <= 6).to_numpy(), "ACCT": df["in_acct"].to_numpy()}
+            "TOP15": df["in_top"].to_numpy(), "TOP6": (df["top_ord"] <= 6).to_numpy(), "ACCT": df["in_acct"].to_numpy(),
+            "TOP15_S": df["in_top_s"].to_numpy(), "TOP6_S": (df["top_ord_s"] <= 6).to_numpy(), "ACCT_S": df["in_acct_s"].to_numpy()}
 
 
 def acct_cat(why, bought) -> str:

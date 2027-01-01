@@ -26,7 +26,8 @@ except Exception:
 import attr_lib as A  # noqa: E402
 
 FEATURES = [
-    ("L", "L(합성 점수)"), ("_score_drawdown", "낙폭 점수"), ("_score_atr_risk", "ATR 점수"), ("_score_fundamental", "펀더멘털 점수"),
+    ("L", "L(운영 ATR 순위)"), ("L_study", "L(계좌 연구의 순위)"), ("_score_drawdown", "낙폭 점수"), ("_score_atr_risk_ohlc", "ATR 점수(운영 정의)"),
+    ("_score_atr_risk", "ATR 점수(종가만)"), ("_score_fundamental", "펀더멘털 점수"),
     ("_score_altman_z", "알트만 점수"), ("_score_piotroski", "피오트로스키 점수"), ("_score_gross_profit", "매출총이익 점수"),
     ("drawdown_pct", "5년 고가 대비 낙폭(%)"), ("atr_pct", "ATR%(운영)"), ("rvol_60", "60일 변동성(연 %)"),
     ("mom_1m", "1개월 수익(%)"), ("mom_3m", "3개월 수익(%)"), ("mom_6m", "6개월 수익(%)"), ("mom_12m", "12개월 수익(%)"),
@@ -165,27 +166,30 @@ def main() -> int:
     for mk in ("KR", "US"):
         pos = pd.read_parquet(A.ATTR / f"positions_{mk}.parquet")
         P = pos[pos["in_pool"] & pos["complete"]]
-        M_ = pos[pos["in_top"] & pos["complete"]]
+        M_ = pos[pos["in_top"] & pos["complete"]]                 # 주 줄: 월말 · 운영 ATR 순위
+        M2 = pos[pos["in_top_s"] & pos["complete"]]               # 둘째 줄: 계좌 연구의 순위
         ALL = pos[pos["complete"]]
-        tr = pd.read_csv(A.EXP / f"attr_trades_{mk}.csv")
-        conc.append(concentration(mk, "A", tr, "pnl", "계좌 손익(처음 자산 = 1 기준 금액)"))
-        conc.append(concentration(mk, "A", tr, "ret_acct", "포지션 수익률"))
-        for st, d in (("M", M_), ("P", P)):
+        for st, fn in (("A", f"attr_trades_{mk}.csv"), ("A2", f"attr_trades_{mk}_study.csv")):
+            tr = pd.read_csv(A.EXP / fn)
+            conc.append(concentration(mk, st, tr, "pnl", "계좌 손익(처음 자산 = 1 기준 금액)"))
+            conc.append(concentration(mk, st, tr, "ret_acct", "포지션 수익률"))
+            rst.append(r_stats(mk, st, tr[tr["kind"] != "open"], "r_mult", "운영 계좌의 끝난 거래(2트랜치 반영, 비용 전)"))
+        for st, d in (("M", M_), ("M2", M2), ("P", P)):
             conc.append(concentration(mk, st, d, "ret_2.5", "포지션 수익률, 손절 있음"))
             conc.append(concentration(mk, st, d, "hold_ret", "포지션 수익률, 손절 없음"))
             d2 = d.assign(_r=d["ret_2.5"] / (2.5 * d["atr_pct_entry"] / 100.0), _r0=d["hold_ret"] / (2.5 * d["atr_pct_entry"] / 100.0))
             rst.append(r_stats(mk, st, d2, "_r", "손절 2.5×ATR, 한 번에 진입"))
             rst.append(r_stats(mk, st, d2, "_r0", "손절 없음(같은 수량)"))
-        rst.append(r_stats(mk, "A", tr[tr["kind"] != "open"], "r_mult", "운영 계좌의 끝난 거래(2트랜치 반영, 비용 전)"))
         conc.append(concentration(mk, "ALL", ALL, "hold_ret", "포지션 수익률, 손절 없음"))
         Pp = prep(P)
         feat += decile_contrast(mk, Pp, "ret_2.5", "풀: 손절을 둔 수익 상위 10% − 하위 10%")
         feat += decile_contrast(mk, Pp, "hold_ret", "풀: 손절 없는 수익 상위 10% − 하위 10%")
         feat += group_contrast(mk, Pp, Pp["stop_2.5"].astype(bool), "풀: 손절된 것 − 안 된 것")
         feat += group_contrast(mk, Pp, Pp["ret_2.5"] >= 0.30, "풀: 손절을 두고도 +30% 이상 − 나머지")
-        feat += group_contrast(mk, Pp, Pp["in_top"].astype(bool), "풀: 상위 15에 든 것 − 나머지(참고: 순위가 고르는 모습)")
+        feat += group_contrast(mk, Pp, Pp["in_top"].astype(bool), "풀: 상위 15에 든 것 − 나머지(참고: 운영 ATR 순위가 고르는 모습)")
+        feat += group_contrast(mk, Pp, Pp["in_top_s"].astype(bool), "풀: 상위 15에 든 것 − 나머지(참고: 계좌 연구의 순위가 고르는 모습)")
         Mp = prep(M_)
-        feat += pooled_contrast(mk, Mp, Mp["ret_2.5"] >= 0.30, Mp["stop_2.5"].astype(bool), "상위 15: +30% 이상으로 끝난 것 − 손절된 것")
+        feat += pooled_contrast(mk, Mp, Mp["ret_2.5"] >= 0.30, Mp["stop_2.5"].astype(bool), "상위 15(운영 ATR 순위): +30% 이상으로 끝난 것 − 손절된 것")
         print(f"[{mk}] 끝", flush=True)
     pd.DataFrame(conc).round(5).to_csv(A.EXP / "attr_profit_conc.csv", index=False)
     pd.DataFrame(feat).round(5).to_csv(A.EXP / "attr_profit_features.csv", index=False)

@@ -49,10 +49,13 @@ def main() -> int:
     args = ap.parse_args()
     mk = args.market
     OUT.mkdir(parents=True, exist_ok=True)
-    panel = pd.read_parquet(TM / f"panel_{mk}.parquet", columns=["ticker"])
+    panels = [TM / f"panel_{mk}.parquet"] + sorted((OUT / "mid").glob(f"panel_{mk}_d*.parquet"))    # 월말 + 진입일을 옮긴 패널
+    tick = set()
+    for fp in panels:
+        tick |= set(pd.read_parquet(fp, columns=["ticker"])["ticker"].unique())
     have = set(pd.read_parquet(TM / f"ohlc_{mk}.parquet", columns=["ticker"])["ticker"].unique())
-    need = sorted(set(panel["ticker"].unique()) - have)
-    print(f"[{mk}] 패널 종목 {panel['ticker'].nunique()} · tmsim 캐시에 있는 것 {len(have)} · 더 만들 것 {len(need)}", flush=True)
+    need = sorted(tick - have)
+    print(f"[{mk}] 패널 {len(panels)}개의 종목 {len(tick)} · tmsim 캐시에 있는 것 {len(have)} · 더 만들 것 {len(need)}", flush=True)
     if mk == "KR":
         old = pd.read_parquet(D.EXP / "prices_kr.parquet")
         deli = pd.read_parquet(D.EXP / "prices_kr_delisted.parquet")
