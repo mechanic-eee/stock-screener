@@ -1,0 +1,84 @@
+{
+ "NC": {
+  "universe": "NC",
+  "verdict": "가릴 수 없다",
+  "whole_pool_cells_positive": 8,
+  "whole_pool_cells_negative": 0,
+  "tercile_cells_positive": 20,
+  "tercile_cells": 24,
+  "lines_range_excludes_zero": 4,
+  "strength": "강함",
+  "d_whole_min": 0.054254,
+  "d_whole_max": 0.076332,
+  "d_whole_mean": 0.0679575,
+  "cells8_min": 0.03824,
+  "cells8_max": 0.081759,
+  "cells24_min": -0.028537,
+  "cells24_max": 0.094903,
+  "mde_min": 0.055734,
+  "mde_max": 0.060431,
+  "by_tercile": {
+   "tz0": {
+    "pos": 8,
+    "n": 8,
+    "min": 0.02035,
+    "max": 0.080353
+   },
+   "tz1": {
+    "pos": 5,
+    "n": 8,
+    "min": -0.028537,
+    "max": 0.091871
+   },
+   "tz2": {
+    "pos": 7,
+    "n": 8,
+    "min": -0.000649,
+    "max": 0.094903
+   }
+  },
+  "seeds_ahead_paired_min": 0.755,
+  "seeds_ahead_paired_max": 0.803
+ },
+ "U30": {
+  "universe": "U30",
+  "verdict": "가릴 수 없다",
+  "whole_pool_cells_positive": 8,
+  "whole_pool_cells_negative": 0,
+  "tercile_cells_positive": 19,
+  "tercile_cells": 24,
+  "lines_range_excludes_zero": 4,
+  "strength": "강함",
+  "d_whole_min": 0.017857,
+  "d_whole_max": 0.03491,
+  "d_whole_mean": 0.02664575,
+  "cells8_min": 0.015136,
+  "cells8_max": 0.046517,
+  "cells24_min": -0.01192,
+  "cells24_max": 0.046803,
+  "mde_min": 0.021814,
+  "mde_max": 0.025834,
+  "by_tercile": {
+   "tz0": {
+    "pos": 6,
+    "n": 8,
+    "min": -0.00971,
+    "max": 0.046803
+   },
+   "tz1": {
+    "pos": 5,
+    "n": 8,
+    "min": -0.01192,
+    "max": 0.029618
+   },
+   "tz2": {
+    "pos": 8,
+    "n": 8,
+    "min": 0.007164,
+    "max": 0.046187
+   }
+  },
+  "seeds_ahead_paired_min": 0.604,
+  "seeds_ahead_paired_max": 0.668
+ }
+}

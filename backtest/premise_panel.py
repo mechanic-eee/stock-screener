@@ -153,15 +153,38 @@ def build_line(line: str, allb: dict, M: PL.PMarket, uni: pd.DataFrame, qc: dict
     return df.sort_values(["date", "ticker"]).reset_index(drop=True)
 
 
-def build_fund(pairs: set, src: Path) -> pd.DataFrame:
+def build_fund(pairs: set, src: Path, extra: list[Path] | None = None) -> pd.DataFrame:
     """(종목, 회계연도 Y) → 재무 신호. 기존 패널과 **같은 함수**(wopt_oos_panel.add_fundamentals, 캐시 전용)를 부른다:
-    Y 를 쓰는 대표 날짜(Y+1년 6월 30일)를 넣으면 그 함수가 (Y, Y−1) 보고서로 운영 필터를 계산한다."""
+    Y 를 쓰는 대표 날짜(Y+1년 6월 30일)를 넣으면 그 함수가 (Y, Y−1) 보고서로 운영 필터를 계산한다.
+    extra: 더 읽을 캐시 폴더(2부에서 새로 받은 것). 기존 두 폴더를 먼저 보고 없을 때만 본다."""
     import wopt_oos_panel as W
 
     W.OPS_DART, W.OWN_DART = src / "dart_cache", src / "wopt_dart_cache"
+    dirs = [W.OPS_DART, W.OWN_DART] + [Path(x) for x in (extra or [])]
+    if extra:
+        class MultiDart(W.DartSource):                 # 읽는 폴더만 늘린 것(고치지 않고 상속)
+            def report(self, corp: str, year: int):
+                k = (corp, year)
+                if k in self._mem:
+                    return self._mem[k]
+                rep = None
+                for d in dirs:
+                    fp = d / f"{corp}_{year}.json"
+                    if fp.exists():
+                        try:
+                            rep = json.loads(fp.read_text(encoding="utf-8"))
+                        except Exception:  # noqa: BLE001
+                            rep = None
+                        break
+                else:
+                    self.miss.add(k)
+                self._mem[k] = rep
+                return rep
+
+        W.DartSource = MultiDart
     cmap = json.loads((PL.ROOT / "data" / "dart_corp_map.json").read_text(encoding="utf-8"))
     have = set()
-    for d in (W.OPS_DART, W.OWN_DART):
+    for d in dirs:
         for p in d.iterdir():
             m = re.fullmatch(r"(\d{8})_(\d{4})\.json", p.name)
             if m and p.stat().st_size > 4:
@@ -187,6 +210,8 @@ def main() -> int:
     ap.add_argument("--cut", default=None, help="이 날짜 뒤의 봉을 버리고 만든다(미래 참조 점검)")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--fund-only", action="store_true")
+    ap.add_argument("--extra-cache", nargs="*", default=[], help="2부: 새로 받은 재무 캐시 폴더(들). 주면 재무를 fund_<fund-tag>.parquet 에 쓴다")
+    ap.add_argument("--fund-tag", default="p2")
     args = ap.parse_args()
     data = PL.data_dir(args.data)
     out = data / "kr_panel"
@@ -215,8 +240,8 @@ def main() -> int:
             g = f.dropna(subset=["Yc"])
             pairs |= set(zip(g["ticker"], g["Yc"].astype(int)))
         t0 = time.time()
-        fund = build_fund(pairs, Path(args.src))
-        fund.to_parquet(out / "fund.parquet", index=False)
+        fund = build_fund(pairs, Path(args.src), [Path(x) for x in args.extra_cache])
+        fund.to_parquet(out / (f"fund_{args.fund_tag}.parquet" if args.extra_cache else "fund.parquet"), index=False)
         f4 = fund[[f"_score_{k}" for k in ("fundamental", "altman_z", "piotroski", "gross_profit")]].notna().all(axis=1)
         print(f"재무: (종목, 회계연도) {len(fund)} · 4신호가 다 있는 것 {int(f4.sum())} · 종목 {fund['ticker'].nunique()} · {time.time() - t0:.0f}s", flush=True)
     # 신호일 × 모집단의 종목 수(수익과 무관한 개수)

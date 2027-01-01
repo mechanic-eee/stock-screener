@@ -1,0 +1,24 @@
+{
+ "line": "me",
+ "seeds": 20,
+ "universes": {
+  "U50": {
+   "dates": 54,
+   "dates_with_identical_pool": 54,
+   "max_rel_atr_diff": 1.6653345369377348e-15,
+   "seeds_identical_equity_1e-9": 20,
+   "max_abs_equity_diff": 1.7763568394002505e-15,
+   "mean_ann_second_impl": -0.007651641947505864,
+   "mean_ann_this_study": -0.007651641947505864
+  },
+  "NC": {
+   "dates": 54,
+   "dates_with_identical_pool": 54,
+   "max_rel_atr_diff": 1.4432899320127035e-15,
+   "seeds_identical_equity_1e-9": 20,
+   "max_abs_equity_diff": 1.3322676295501878e-15,
+   "mean_ann_second_impl": 0.04528815245598243,
+   "mean_ann_this_study": 0.0452881524559824
+  }
+ }
+}
