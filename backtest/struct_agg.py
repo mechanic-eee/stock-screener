@@ -288,8 +288,10 @@ def cross_lines(con: pd.DataFrame) -> pd.DataFrame:
 
         def add(col: str, tag: str):
             v = g[col].to_numpy(dtype=float)
-            rec.update({f"{tag}_pos": int((v > 1e-12).sum()), f"{tag}_neg": int((v < -1e-12).sum()), f"{tag}_min": float(np.nanmin(v)),
-                        f"{tag}_med": float(np.nanmedian(v)), f"{tag}_max": float(np.nanmax(v)),
+            ok = np.isfinite(v).any()
+            rec.update({f"{tag}_pos": int((v > 1e-12).sum()), f"{tag}_neg": int((v < -1e-12).sum()),
+                        f"{tag}_min": float(np.nanmin(v)) if ok else np.nan, f"{tag}_med": float(np.nanmedian(v)) if ok else np.nan,
+                        f"{tag}_max": float(np.nanmax(v)) if ok else np.nan,
                         f"{tag}_primary": float(p[col].iloc[0]) if len(p) else np.nan})
 
         add("d_ret", "rk_ret")
