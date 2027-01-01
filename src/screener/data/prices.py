@@ -1,6 +1,7 @@
 """Fetch daily OHLCV with retries, caching to SQLite.
 
-KR via Naver's daily chart page (adjusted; an index via FinanceDataReader), US via yfinance (keeps
+KR via Naver's daily chart page (adjusted; an index via FinanceDataReader, and via that page when the
+library gets nothing), US via yfinance (keeps
 Adj Close). Internally we store
 open/high/low/close/adj_close/volume; the cache returns a screening frame whose
 `close` is the adjusted close. Robustness (retries, backoff, optional sleep) is
@@ -82,15 +83,42 @@ def _kr_daily(ticker: str, first: pd.Timestamp) -> Optional[pd.DataFrame]:
     return df.loc[first:]
 
 
+# The KOSPI index: FinanceDataReader reads it from the exchange (KRX), and the exchange can turn a whole
+# address away for a day. The cloud scan of 2027-01-01 got "KRX has temporarily restricted access from
+# this IP", so that day's published index file had no Korean index and the hosted app had nothing to
+# compare Korean names with (relative strength, beta, trend template, the market badge). The chart page
+# has the same index under its own name: 506 of 506 closes equal, 2024-12-02 to 2026-12-30. Its volume
+# column is in the page's own unit; of an index only the close is used.
+_KR_INDEX_ON_PAGE = {"KS11": "KOSPI"}
+
+
+def _kr_other(ticker: str, first: pd.Timestamp) -> Optional[pd.DataFrame]:
+    """An index (KS11) or anything else that is not a stock code: FinanceDataReader, which reads those
+    somewhere else. When that fails or comes back empty for an index the chart page has, the page."""
+    on_page = _KR_INDEX_ON_PAGE.get(ticker.upper())
+    why = None
+    try:
+        import FinanceDataReader as fdr
+
+        raw = fdr.DataReader(ticker, first.strftime("%Y-%m-%d"))
+        if raw is None or raw.empty:
+            why = "no bars"
+    except Exception as e:  # noqa: BLE001 — whatever the library raises, the page is asked next
+        if on_page is None:
+            raise
+        raw, why = None, str(e)[:120]
+    if on_page and why:
+        log.warning("KR/%s: FinanceDataReader gave nothing (%s); asking the chart page for %s", ticker, why, on_page)
+        raw = _kr_daily(on_page, first)
+    return raw
+
+
 def _fetch_kr(ticker: str, years: int) -> Optional[pd.DataFrame]:
     first = _first_day(years)
     if _KR_STOCK.match(ticker.upper()):
         raw = _kr_daily(ticker.upper(), first)
     else:
-        # an index (KS11) and anything else: FinanceDataReader, which reads those somewhere else
-        import FinanceDataReader as fdr
-
-        raw = fdr.DataReader(ticker, first.strftime("%Y-%m-%d"))
+        raw = _kr_other(ticker, first)
     if raw is None or raw.empty:
         return None
     raw = raw.rename(columns={"Open": "open", "High": "high", "Low": "low",
