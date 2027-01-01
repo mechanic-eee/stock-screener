@@ -74,6 +74,20 @@ def test_daily_run_sends_the_tax_notice_without_making_it_a_step():
     assert code == 0 and "healthcheck ok" in new, (code, new)               # ledger.py가 없는 옛 폴더에서도 그대로 돈다
 
 
+def test_daily_run_records_the_paper_arms_without_making_it_a_step():
+    """페이퍼 병행 기록(paper_arms.py)은 텔레그램을 켜든 끄든, 모든 단계 뒤·바깥 신호 앞에 돈다. 실패해도 그날 실행은 성공이다."""
+    steps = ("healthcheck", "review", "trader", "track", "monitor", "paper_arms")
+    echo = "import sys; print('healthcheck', *sys.argv[1:])"
+    pa = "import sys; print('paper_arms 실행', *sys.argv[1:], '끝'); sys.exit(3)"
+    ok = "healthcheck ok --note review=0 trader=0 track=0 monitor=0"
+    for args in ((), ("-Telegram",)):
+        code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, *args, steps=steps, bodies={"healthcheck": echo, "paper_arms": pa})
+        at = [new.find(m) for m in ("monitor 단계 실행", "paper_arms 실행 끝", ok)]       # 인자 없이 부른다: 로컬 파일만 읽는 기본 동작
+        assert code == 0 and -1 not in at and at == sorted(at), (code, at, new)
+    code, new = _go("daily.ps1", "monitor-log.txt", 200 * 1024, 500, steps=steps[:-1], bodies={"healthcheck": echo})
+    assert code == 0 and ok in new and "PAPER ARMS" not in new, (code, new)       # paper_arms.py가 없는 옛 폴더에서도 그대로 돈다
+
+
 def test_brief_is_logged_when_the_log_is_full():
     code, new = _go("brief.ps1", "brief-log.txt", 200 * 1024, 500, "-Kind", "x", steps=("brief",))
     assert code == 0 and "brief 단계 실행" in new, new

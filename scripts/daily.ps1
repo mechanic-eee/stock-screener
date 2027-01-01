@@ -40,7 +40,7 @@ $fail = 0
 # Only the scripts THIS file launches (review/track/monitor/trader daily), by full path:
 # the old "*stock-screener*scripts*" pattern matched the venv path itself, so it also
 # killed the live watcher (trader.py watch) and the Streamlit app.
-$stepPattern = [regex]::Escape($PSScriptRoot) + '\\((review|track|monitor|ledger)\.py|trader\.py"?\s+daily)\b'
+$stepPattern = [regex]::Escape($PSScriptRoot) + '\\((review|track|monitor|ledger|paper_arms)\.py|trader\.py"?\s+daily)\b'
 $mine = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -and ($_.CommandLine -replace '/', '\') -match $stepPattern }
 foreach ($o in $mine) {
@@ -99,6 +99,16 @@ $led = Join-Path $PSScriptRoot "ledger.py"
 if ($Telegram -and (Test-Path $led)) {
     Write-Host "`n=== TAX NOTICE (December: exemption left, year-end cut-off) ===" -ForegroundColor Cyan
     try { & $py $led --notify 2>&1 | Out-Host } catch { Write-Host "tax notice: skipped - $_" }
+}
+
+# Paper arms (record only, 2027-01 quarterly review): save the ranking as of tonight, point in time, so that three
+# alternatives can be judged at the end of March. Not a step of the job: kept out of $codes/$fail, and
+# paper_arms.py always exits 0. No orders, no Telegram, no network. Its dated file lands in
+# ..\stock-investing\data\paper_arms and rides the journal commit below.
+$pa = Join-Path $PSScriptRoot "paper_arms.py"
+if (Test-Path $pa) {
+    Write-Host "`n=== PAPER ARMS (record only: the ranking as of tonight) ===" -ForegroundColor Cyan
+    try { & $py $pa 2>&1 | Out-Host } catch { Write-Host "paper arms: skipped - $_" }
 }
 
 # Every step has returned: tell the outside monitor how it went (step names and exit codes only).
