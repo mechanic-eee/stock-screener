@@ -10,6 +10,7 @@ from typing import Optional
 
 import streamlit as st
 
+from screener import evidence
 from screener.trading import service, ticks
 from screener.ui.bracket_chart import bracket_chart
 
@@ -293,7 +294,7 @@ def _ticket_form(t: dict, q: Optional[dict], px: Optional[float], s: dict, usabl
     b.number_input("수량(주)", min_value=0, step=1, value=None, key=_w(t, "qty"), on_change=_set, args=("qty",))
     if buy:
         a, b = st.columns(2)
-        number(a, "손절가", "stop", help="먼저 정하세요. 비우면 권장 수량을 계산하지 않습니다. 오른쪽 차트에서 끌어도 됩니다.")
+        number(a, "손절가", "stop", help="먼저 정하세요. 비우면 권장 수량을 계산하지 않습니다. 오른쪽 차트에서 끌어도 됩니다.\n\n" + evidence.STOP_NOTE)
         number(b, "익절가", "take_profit", placeholder="없음", help="비워 둬도 됩니다. 오른쪽 차트에서 현재가 위를 눌러 끌어도 됩니다.")
         if t.get("stop_from") and t["stop"]:
             st.caption(md(f"손절가 {price(m, t['stop'])}는 {t['stop_from']}입니다. 필요하면 고치세요."))

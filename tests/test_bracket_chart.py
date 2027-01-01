@@ -47,6 +47,14 @@ def test_js_table_matches_python() -> None:
     assert not re.search(r"""(src|href)\s*=\s*["']https?:""", src), "component must not load anything external"
 
 
+def test_preset_notes_match_python() -> None:
+    """프리셋 버튼의 설명(2027-01 검증 결과)은 화면의 도움말과 같은 문장이다: screener/evidence.py 가 원본."""
+    from screener import evidence
+    src = HTML.read_text(encoding="utf-8")
+    assert f'"2.5×ATR": "{evidence.STOP_NOTE}"' in src and f'"+2R": "{evidence.HALF_TP_NOTE}"' in src
+    assert '"' not in evidence.STOP_NOTE + evidence.HALF_TP_NOTE       # 버튼의 title="…" 안에 들어간다
+
+
 def test_step() -> None:
     from screener.ui import ticks as ui
     assert ui.step("KR", 1999, 1) == 2000 and ui.step("KR", 2000, 1) == 2005
@@ -418,7 +426,7 @@ def browser_tests(shots: bool) -> bool:
 
 
 def main() -> int:
-    for t in (test_js_table_matches_python, test_step, test_normalization):
+    for t in (test_js_table_matches_python, test_preset_notes_match_python, test_step, test_normalization):
         t()
         print("  ok ", t.__name__)
     ran = browser_tests("--screenshots" in sys.argv)

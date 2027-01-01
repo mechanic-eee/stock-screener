@@ -400,6 +400,21 @@ def test_draft_then_save_keeps_other_fields():
         assert a.at.number_input(key=f"desk.in.stop.{A}").value == 44.0 and book(A)["stop"] == 44.0
 
 
+def test_help_texts_carry_the_2027_01_findings():
+    """손절가·익절 수량·트레일링·계좌 히트, 매수 티켓의 손절가 옆 설명은 2027-01 검증 결과다(screener.evidence). 위젯 키는 그대로다."""
+    from screener import evidence as E
+
+    with desk():
+        a = App().click(f"desk.pick.{KR}")
+        assert a.at.number_input(key=f"desk.in.stop.{KR}").help == E.STOP_NOTE
+        assert not a.at.number_input(key=f"desk.in.take_profit.{KR}").help
+        assert a.at.radio(key=f"desk.in.tpkind.{KR}").help == E.HALF_TP_NOTE
+        assert a.at.checkbox(key=f"desk.in.trail_on.{KR}").help == E.TRAIL_NOTE
+        assert f'title="{E.HEAT_NOTE}"' in a.html()
+        a = fill_ticket(App("orders"), qty=1)
+        assert a.at.number_input(key=a.key("desk.t.stop")).help.endswith(E.STOP_NOTE)
+
+
 def test_untouched_fields_follow_the_engine():
     """초안에는 바꾼 항목만 있다: 편집하는 동안 점검이 손절가를 올려도 옛값으로 덮어쓰지 않는다."""
     with desk():
@@ -1146,11 +1161,12 @@ def _paper_flow(browser, folder: Path) -> None:
         t.drag_stop(30)
         new = t.stop_line()
         assert before == 46.5 and new < before and disk(A)["stop"] == 46.5, "놓은 것만으로 저장되면 안 된다"
-        assert float(t.p.get_by_label("손절가($)").input_value()) == new and t.p.locator(".dk-dirty").count() == 1
+        stop_box = t.p.get_by_label("손절가($)", exact=True)       # exact: 도움말 버튼("Help for 손절가($)")과 구분한다
+        assert float(stop_box.input_value()) == new and t.p.locator(".dk-dirty").count() == 1
         t.click("변경 저장")
         assert disk(A)["stop"] == new and t.p.locator(".dk-dirty").count() == 0
         t.open().click("예시로보틱스 선택")
-        assert t.stop_line() == new and float(t.p.get_by_label("손절가($)").input_value()) == new
+        assert t.stop_line() == new and float(t.p.get_by_label("손절가($)", exact=True).input_value()) == new
         print(f"  ok  차트에서 손절선 드래그 {before} → {new}, 변경 저장, 새로고침 후에도 유지")
 
         t.radio("desk-mode-stop-US-EXRB", "자동 매도")

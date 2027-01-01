@@ -94,6 +94,11 @@ jobs:
           python tests/test_perf_exits.py
           python tests/test_perf_page.py
 
+      - name: Paper arms (record-only nightly ranking record and its evaluator; synthetic snapshot, no network)
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/test_paper_arms.py
+
       - name: Phone access (password gate; launcher and Tailscale script are Windows-only)
         env:
           PYTHONUTF8: "1"

@@ -284,9 +284,10 @@ def main() -> int:
         if oh is not None and oh > 0.05:
             hp.append(f"OHLC불일치 {oh:.0%}")
         lines.append(f"{warn}건강: " + " · ".join(hp))
-    # market-regime line: deep-drawdown picks crash together in a market downtrend
-    # and recover in an uptrend (regime-analysis.md — KR 250d -2.8% above the 200DMA
-    # vs -16.6% below). Surface whether now is a deploy-friendly window. Fail-soft:
+    # market-regime line: the state of the new-entry rule (index vs its 200-day average).
+    # Kept as a risk rule. Its first rationale (regime-analysis.md — KR 250d -2.8% above
+    # the 200DMA vs -16.6% below) came from delisted-only dates, and the 2027-01 account
+    # tests could not tell whether the rule helps returns or drawdown. Fail-soft:
     # if the benchmark isn't available (host fetch blocked), just omit the line.
     try:
         from screener import benchmark as _bench
@@ -296,8 +297,7 @@ def main() -> int:
             if s is not None and len(s) >= 200:
                 ma = float(s.tail(200).mean())
                 last = float(s.iloc[-1])
-                # distance-to-flip: the regime gate is the ONE validated timing
-                # lever (timing-signals.md), so show how close it is to flipping
+                # distance-to-flip: show how close the rule is to flipping
                 # — a crash (2026-07 KOSPI) can cross it between alerts.
                 dist = (last / ma - 1) * 100
                 tag = "200일선↑(배치양호)" if last >= ma else "200일선↓(주의)"
