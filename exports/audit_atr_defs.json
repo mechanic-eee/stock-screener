@@ -1,0 +1,36 @@
+{
+ "KR": {
+  "rows": 14612,
+  "ratio_ohlc_over_closeonly_median": 2.0133781152253523,
+  "rank_corr_mean_by_date": 0.9254100864054505,
+  "rank_corr_min_by_date": 0.8600790191347976,
+  "closeonly_score_100_share": 0.3585409252669039,
+  "ohlc_score_100_share": 0.013139885026006022,
+  "closeonly_score_median": 94.75647700520395,
+  "ohlc_score_median": 62.28109331780885,
+  "top15_common_mean": 12.148148148148149,
+  "top6_common_mean": 4.37037037037037,
+  "top1_same_share": 0.46296296296296297,
+  "months": 54,
+  "top15_closeonly_score_100_share": 0.541927409261577,
+  "top15_ohlc_score_100_share": 0.011264080100125156,
+  "top15_ohlc_pct_median": 3.861963776412699
+ },
+ "US": {
+  "rows": 31420,
+  "ratio_ohlc_over_closeonly_median": 1.9471962443686657,
+  "rank_corr_mean_by_date": 0.944755750706758,
+  "rank_corr_min_by_date": 0.8359089827414695,
+  "closeonly_score_100_share": 0.22132399745385106,
+  "ohlc_score_100_share": 0.0012412476129853597,
+  "closeonly_score_median": 88.30489182726222,
+  "ohlc_score_median": 55.47234442723623,
+  "top15_common_mean": 12.578947368421053,
+  "top6_common_mean": 4.991228070175438,
+  "top1_same_share": 0.6666666666666666,
+  "months": 114,
+  "top15_closeonly_score_100_share": 0.46424242424242423,
+  "top15_ohlc_score_100_share": 0.0036363636363636364,
+  "top15_ohlc_pct_median": 4.120391923568985
+ }
+}

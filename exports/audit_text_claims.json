@@ -1,0 +1,143 @@
+{
+ "KR": {
+  "positions": 38,
+  "closed": 35,
+  "stopped": 32,
+  "time": 3,
+  "open": 3,
+  "stop_share_of_closed": 0.9142857142857143,
+  "mean_ret_all": -0.07047368421052631,
+  "median_ret_all": -0.09841,
+  "mean_ret_stopped": -0.11556,
+  "top4_ret": [
+   0.34392,
+   0.23435,
+   0.21607,
+   0.21452,
+   0.01184
+  ],
+  "reentries": 9,
+  "reentries_stopped": 8,
+  "equity_peak": [
+   "2023-06-29",
+   1.04761
+  ],
+  "equity_trough_after_peak": [
+   "2026-10-29",
+   0.71722
+  ],
+  "equity_end": 0.73802,
+  "days_with_position": 0.7436131386861314,
+  "invested_mean": 0.2700010766423358,
+  "signal_days": 54,
+  "regime_blocked": 21,
+  "heat_stopped": 24,
+  "heat_stopped_bought_none": 17,
+  "days_bought": 13,
+  "heat_mean_when_holding": 7.1766578947368425,
+  "pool_mean": 229.37037037037038,
+  "pool_min": 110,
+  "pool_by_year": {
+   "2022": 192.42857142857142,
+   "2023": 201.25,
+   "2024": 253.25,
+   "2025": 288.5833333333333,
+   "2026": 192.9090909090909
+  },
+  "months_pool_le_30": 0,
+  "random_reentries_mean": 1.2066666666666668,
+  "random_positions_mean": 37.53333333333333,
+  "random_reentry_share": 0.032149200710479574,
+  "ranked_reentry_share": 0.23684210526315788,
+  "top15_month_to_month_overlap": 0.674405782896349
+ },
+ "US": {
+  "positions": 88,
+  "closed": 85,
+  "stopped": 70,
+  "time": 15,
+  "open": 3,
+  "stop_share_of_closed": 0.8235294117647058,
+  "mean_ret_all": 0.0648955681818182,
+  "median_ret_all": -0.108895,
+  "mean_ret_stopped": -0.12927628571428573,
+  "top4_ret": [
+   3.52286,
+   2.16215,
+   1.40899,
+   1.17108,
+   1.05391
+  ],
+  "reentries": 26,
+  "reentries_stopped": 22,
+  "equity_peak": [
+   "2021-08-06",
+   1.80737
+  ],
+  "equity_trough_after_peak": [
+   "2024-08-07",
+   1.09193
+  ],
+  "equity_end": 1.35563,
+  "days_with_position": 0.9219143576826196,
+  "invested_mean": 0.331342959697733,
+  "signal_days": 114,
+  "regime_blocked": 22,
+  "heat_stopped": 76,
+  "heat_stopped_bought_none": 63,
+  "days_bought": 27,
+  "heat_mean_when_holding": 10.34726,
+  "pool_mean": 211.24561403508773,
+  "pool_min": 12,
+  "pool_by_year": {
+   "2017": 16.714285714285715,
+   "2018": 32.583333333333336,
+   "2019": 91.41666666666667,
+   "2020": 122.0,
+   "2021": 99.25,
+   "2022": 261.25,
+   "2023": 333.0,
+   "2024": 321.6666666666667,
+   "2025": 395.4166666666667,
+   "2026": 371.45454545454544
+  },
+  "months_pool_le_30": 16,
+  "big_winners_2017_2020": [
+   [
+    "2020-06-30",
+    "RVLV",
+    3.523
+   ],
+   [
+    "2020-06-30",
+    "TPR",
+    2.162
+   ],
+   [
+    "2019-06-30",
+    "PETS",
+    1.409
+   ],
+   [
+    "2017-06-30",
+    "ZUMZ",
+    1.171
+   ],
+   [
+    "2018-06-30",
+    "OLED",
+    1.054
+   ],
+   [
+    "2017-06-30",
+    "MTRX",
+    1.005
+   ]
+  ],
+  "random_reentries_mean": 6.1466666666666665,
+  "random_positions_mean": 86.58333333333333,
+  "random_reentry_share": 0.07099133782483157,
+  "ranked_reentry_share": 0.29545454545454547,
+  "top15_month_to_month_overlap": 0.6598865736033879
+ }
+}

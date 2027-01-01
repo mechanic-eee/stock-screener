@@ -1,0 +1,129 @@
+{
+ "A_truncation_KR": {
+  "2022-06-30": {
+   "rows_shipped": 238,
+   "rows_truncated_rebuild": 238,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2024-02-29": {
+   "rows_shipped": 290,
+   "rows_truncated_rebuild": 290,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2025-08-31": {
+   "rows_shipped": 325,
+   "rows_truncated_rebuild": 325,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2026-11-30": {
+   "rows_shipped": 478,
+   "rows_truncated_rebuild": 478,
+   "same_tickers": true,
+   "columns_differing": {}
+  }
+ },
+ "A_truncation_US": {
+  "2017-06-30": {
+   "rows_shipped": 49,
+   "rows_truncated_rebuild": 49,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2020-03-31": {
+   "rows_shipped": 948,
+   "rows_truncated_rebuild": 948,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2023-10-31": {
+   "rows_shipped": 1025,
+   "rows_truncated_rebuild": 1025,
+   "same_tickers": true,
+   "columns_differing": {}
+  },
+  "2026-11-30": {
+   "rows_shipped": 1080,
+   "rows_truncated_rebuild": 1080,
+   "same_tickers": true,
+   "columns_differing": {}
+  }
+ },
+ "B_us_filing_dates": {
+  "B0": {
+   "n": 88,
+   "status": {
+    "ok": 88
+   },
+   "lag_days_min": 0,
+   "lag_days_median": 176.5,
+   "lag_days_max": 420,
+   "filed_within_3_days_before_T": 1
+  },
+  "random": {
+   "n": 400,
+   "status": {
+    "ok": 400
+   },
+   "lag_days_min": 1,
+   "lag_days_median": 186.0,
+   "lag_days_max": 2965,
+   "filed_within_3_days_before_T": 6
+  }
+ },
+ "C_kr_fiscal_year": {
+  "rows_with_fundamentals": 17263,
+  "period_after_allowed_year": 0,
+  "period_older_than_allowed": 555,
+  "lag_years_counts": {
+   "0": 16708,
+   "1": 555
+  },
+  "period_month_counts": {
+   "12": 17263
+  }
+ },
+ "D_us_price_floor": {
+  "trades_checked": 86,
+  "with_split_after_signal": 4,
+  "reverse_split_after_signal": 3,
+  "actual_price_below_1usd": 0,
+  "adj_below_1_but_actual_above": 0,
+  "examples": [
+   {
+    "ticker": "SWBI",
+    "signal": "2018-06-30",
+    "split_factor_after": 1.301,
+    "close_split_adjusted": 9.2467,
+    "actual_price_then": 12.03,
+    "adj_close_then": 7.4318
+   },
+   {
+    "ticker": "NKTR",
+    "signal": "2019-06-30",
+    "split_factor_after": 0.0667,
+    "close_split_adjusted": 533.7,
+    "actual_price_then": 35.58,
+    "adj_close_then": 533.7
+   },
+   {
+    "ticker": "CODX",
+    "signal": "2021-09-30",
+    "split_factor_after": 0.0013,
+    "close_split_adjusted": 7297.5,
+    "actual_price_then": 9.73,
+    "adj_close_then": 7297.5
+   },
+   {
+    "ticker": "CODX",
+    "signal": "2021-10-31",
+    "split_factor_after": 0.0013,
+    "close_split_adjusted": 6157.5,
+    "actual_price_then": 8.21,
+    "adj_close_then": 6157.5
+   }
+  ]
+ }
+}
