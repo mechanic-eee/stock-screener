@@ -117,7 +117,7 @@ def run_market(mk: str, n_seeds: int) -> dict:
     days = M.boot_days()
     print(f"[{mk}] 신호 월말 {len(M.dates)}개 {M.dates[0].date()} ~ {M.dates[-1].date()} · 계좌 {pd.Timestamp(dates[0]).date()} ~ "
           f"{pd.Timestamp(dates[-1]).date()} ({len(dates)}거래일) · 적재 {time.time() - t0:.0f}s", flush=True)
-    checks = {"paths_stop": M.verify_paths(True), "paths_nostop": M.verify_paths(False)}
+    checks = {"paths_stop": M.verify_paths(True), "paths_nostop": M.verify_paths(False), "overlap": check_overlap(M)}
     print(f"  경로 대조: {checks}", flush=True)
 
     # ---- 순위 계좌
@@ -172,6 +172,13 @@ def run_market(mk: str, n_seeds: int) -> dict:
                        stop_share=k.get("stop", 0) / closed if closed else np.nan, hold_days=res["hold_days"], hold_sessions=res["hold_sessions"],
                        invested_mean=float(res["invested"].mean()), days_invested=float((res["invested"] > 1e-9).mean()),
                        cost_per_year=res["cost_paid"] / years)
+            t = pd.DataFrame(res["trace"])
+            vc = t["why"].value_counts()
+            rec.update(sig_months=len(t), months_bought=int((t["bought"] > 0).sum()), end_regime=int(vc.get("regime", 0)),
+                       end_heat=int(vc.get("heat", 0)), end_full=int(vc.get("full", 0)),
+                       end_other=int(len(t) - vc.get("regime", 0) - vc.get("heat", 0) - vc.get("full", 0)),
+                       nobuy_heat=int(((t["why"] == "heat") & (t["bought"] == 0)).sum()),
+                       heat_mean_when_holding=float(t.loc[t["n_hold"] > 0, "heat"].mean()) if (t["n_hold"] > 0).any() else np.nan)
         levels.append(rec)
 
     for name, res in ranked.items():
@@ -247,9 +254,20 @@ def run_market(mk: str, n_seeds: int) -> dict:
     eqdf.round(5).to_csv(EXP / f"tmsim_equity_{mk}.csv", index=False)
     tr = pd.DataFrame(ranked["B0"]["trades"])
     tr.round(5).to_csv(EXP / f"tmsim_trades_{mk}.csv", index=False)
+    pd.DataFrame(ranked["B0"]["trace"]).round(3).to_csv(EXP / f"tmsim_signals_{mk}.csv", index=False)
+    # 레짐이 막은 달에 들어갔다면(REG_OFF 계좌의 거래를 신호 달의 레짐으로 나눈다 — 설명용)
+    above = {str(pd.Timestamp(d).date()): bool(a) for d, a in zip(M.audit["date"], M.audit["regime_above"])}
+    ro = pd.DataFrame(ranked["REG_OFF"]["trades"])
+    ro["above"] = ro["signal"].map(above)
+    ro["stopped"] = ro["kind"] == "stop"
+    reg = {("above" if a else "below"): {"n": int(len(g)), "stop_share": float(g.loc[g["kind"] != "open", "stopped"].mean()),
+                                         "mean_ret": float(g["ret"].mean()), "median_ret": float(g["ret"].median())}
+           for a, g in ro.groupby("above")}
+    reg["months_below"] = int((~M.audit["regime_above"]).sum())
+    reg["months_total"] = int(len(M.audit))
     print(f"[{mk}] 끝 {time.time() - t0:.0f}s", flush=True)
     return {"levels": levels, "contrasts": contrasts, "random": random_rows, "years": yrows, "checks": checks,
-            "audit": M.audit, "trades": tr, "n_months": len(M.dates)}
+            "audit": M.audit, "trades": tr, "n_months": len(M.dates), "regime_split": reg}
 
 
 def verdicts(levels: pd.DataFrame, con: pd.DataFrame) -> dict:
@@ -306,13 +324,6 @@ def main() -> int:
     res = {mk: run_market(mk, args.seeds) for mk in args.markets}
     for mk in args.markets:
         checks[mk].update(res[mk]["checks"])
-        checks[mk]["overlap"] = check_overlap(C.Market(mk)) if False else checks[mk].get("overlap")
-    prev = EXP / "tmsim_checks.json"
-    if prev.exists():
-        old = json.loads(prev.read_text(encoding="utf-8"))
-        for mk in args.markets:
-            if checks[mk].get("overlap") is None and mk in old and old[mk].get("overlap"):
-                checks[mk]["overlap"] = old[mk]["overlap"]
     (EXP / "tmsim_checks.json").write_text(json.dumps(checks, ensure_ascii=False, indent=1), encoding="utf-8")
 
     levels = pd.DataFrame([r for mk in args.markets for r in res[mk]["levels"]])
@@ -329,6 +340,7 @@ def main() -> int:
     summary = {"generated": "2027-01-01", "prereg": "exports/trading_method_prereg_2027-01-01.md", "seeds": args.seeds,
                "bootstrap": {"B": C.BOOT_B, "block_months": C.BOOT_BLOCK, "seed": C.BOOT_SEED},
                "verdicts": v, "checks": {mk: {k: x for k, x in checks[mk].items() if k != "overlap"} for mk in args.markets},
+               "regime_split": {mk: res[mk]["regime_split"] for mk in args.markets},
                "levels": json.loads(levels.round(5).to_json(orient="records")),
                "contrasts": json.loads(con.round(5).to_json(orient="records")),
                "random": json.loads(rnd.round(5).to_json(orient="records"))}

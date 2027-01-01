@@ -230,6 +230,7 @@ class Market:
         closes_: dict[int, list] = {}
         active: list[Pos] = []
         done: list[Pos] = []
+        trace: list[dict] = []
         min_cash = 1.0
         for d in range(d0, cal_n):
             ev = sells.pop(d, None)
@@ -281,7 +282,7 @@ class Market:
             if k is None:
                 continue
             above = bool(self.regime[d])
-            if cfg.regime == "on" and not above:
+            if cfg.regime == "on" and not above and not detail:
                 continue
             mult = 0.5 if (cfg.regime == "half" and not above) else 1.0
             E = cash
@@ -295,13 +296,27 @@ class Market:
                 n_hold += 1
                 risk_sum += max(0.0, c_d - p.stop) * q.sh
             held = {q.p.ticker for q in active}
-            for c in picks(k):
+            if detail:
+                tr = {"date": str(self.dates[k].date()), "above": above, "n_hold": n_hold, "heat": risk_sum / E * 100.0,
+                      "invested": 1.0 - cash / E, "bought": 0, "why": "filled"}
+                trace.append(tr)
+                if cfg.regime == "on" and not above:
+                    tr["why"] = "regime"
+                    continue
+            cands = picks(k)
+            for ci, c in enumerate(cands):
                 if n_hold >= cfg.max_pos:
+                    if detail:
+                        tr["why"] = "full"
                     break
                 if cfg.heat is not None and risk_sum / E * 100.0 > cfg.heat + 1e-9:
+                    if detail:
+                        tr["why"] = "heat"
                     break
                 if c.ticker in held:
                     continue
+                if detail:
+                    tr["bought"] += 1
                 p = self.path(c, k, cfg.stop)
                 plan = min(E * cfg.risk / (STOP_K * c.atr), E * cfg.max_w / p.entry) * mult
                 q = Pos(p, k)
@@ -316,13 +331,16 @@ class Market:
                 held.add(c.ticker)
                 n_hold += 1
                 risk_sum += plan * STOP_K * c.atr
+            else:
+                if detail and n_hold < cfg.max_pos:
+                    tr["why"] = "cands_exhausted"
         eq = cash_arr + inv
         out = {"equity": eq, "min_cash": min_cash}
         if detail:
             pnl = sum(q.sh1 * (q.p.exit_px - q.p.entry) + q.sh2 * (q.p.exit_px - q.p.t2_px) for q in done)
             kinds = pd.Series([q.p.kind for q in done]).value_counts().to_dict() if done else {}
             closed = [q for q in done if q.p.kind != "open"]
-            out.update(invested=inv / eq, cost_paid=cost_paid, n_pos=len(done), kinds=kinds,
+            out.update(invested=inv / eq, cost_paid=cost_paid, n_pos=len(done), kinds=kinds, trace=trace,
                        n_t2=sum(1 for q in done if q.sh2 > 0),
                        hold_days=float(np.mean([self.cal[q.p.x] - self.cal[q.p.e0] for q in closed]) / np.timedelta64(1, "D")) if closed else float("nan"),
                        hold_sessions=float(np.mean([q.p.x - q.p.e0 for q in closed])) if closed else float("nan"),
