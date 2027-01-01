@@ -29,7 +29,7 @@
 걸러 사람 체크리스트 후보를 뽑는다 — 설계·검증: `docs/recommendation-design-2026-07-17.md`.
 
 ## 스택
-- Python 3.x / 순수 pandas 지표(외부 TA 의존성 없음). 시세: 네이버 일봉 페이지(KR 주식, 지수는 FinanceDataReader)·yfinance(US). 펀더: DART(KR)·yfinance/SEC EDGAR(US). 영속화: SQLite. UI: Streamlit. 알림: 텔레그램.
+- Python 3.x / 순수 pandas 지표(외부 TA 의존성 없음). 시세: 네이버 일봉 페이지(KR 주식. 지수는 FinanceDataReader, 못 받으면 같은 페이지)·yfinance(US). 펀더: DART(KR)·yfinance/SEC EDGAR(US). 영속화: SQLite. UI: Streamlit. 알림: 텔레그램.
 - **클라우드 배포:** GitHub Actions 일일 스캔(평일) → data 브랜치 스냅샷 → Streamlit Cloud 호스팅(라이브 fetch 0). 알림에 점수 상위 + 건강라인(데이터신선도) + 시장레짐(200일선) + 🆕신규.
 
 ## 구조

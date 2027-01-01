@@ -231,6 +231,43 @@ def test_korean_index_still_comes_from_the_library():
     assert not page.asked and got is not None and got["close"].iloc[-1] == 2600.0
 
 
+def test_korean_index_comes_from_the_page_when_the_library_gets_nothing():
+    """2027-01-01 클라우드 스캔: 거래소(KRX)가 그 주소의 접속을 하루 막아 코스피 지수를 못 받았다. 그날 공개된
+    지수 파일에 한국 지수가 빠져, 앱이 한국 종목을 비교할 기준이 없었다. 라이브러리가 오류를 내거나 빈 표를 주면
+    같은 지수를 일봉 페이지에서(그 페이지의 이름 KOSPI로) 받는다. 한 번만 묻고, 기다리지 않는다."""
+    def blocked(*a, **k):
+        raise ValueError("KRX has temporarily restricted access from this IP (usually for 1 day)")
+
+    slept = []
+    for library in (types.SimpleNamespace(DataReader=blocked), _OLD_LIBRARY):
+        page = _KrPage()
+        prices.failed.clear()
+        with _modules(requests=page, FinanceDataReader=library), swap((prices.time, "sleep", slept.append)):
+            got = prices._fetch("KR", "KS11", 2)
+        assert [a["symbol"] for a in page.asked] == ["KOSPI"], page.asked
+        assert page.asked[0]["count"] <= prices.KR_MAX_BARS, page.asked
+        want = page.days[page.days >= prices._first_day(2)]
+        assert got is not None and list(got.index) == list(want), (len(want), None if got is None else len(got))
+        assert got["close"].iloc[-1] == 101 + len(page.days) - 1
+        assert ("KR", "KS11") not in prices.failed and not slept, (prices.failed, slept)
+
+    # 페이지도 거절하면 지수는 '못 받음'이다: 한 번씩만 묻고, 못 받은 목록에 적힌다
+    page = _KrPage(status=403)
+    with _modules(requests=page, FinanceDataReader=types.SimpleNamespace(DataReader=blocked)), \
+            swap((prices.time, "sleep", slept.append)):
+        assert prices._fetch("KR", "KS11", 2) is None
+    assert len(page.asked) == 1 and ("KR", "KS11") in prices.failed and not slept, (page.asked, prices.failed, slept)
+    prices.failed.clear()
+
+    # 페이지에 이름이 없는 기호는 예전처럼 라이브러리의 오류가 그대로 실패로 남는다(페이지에 묻지 않는다)
+    page = _KrPage()
+    with _modules(requests=page, FinanceDataReader=types.SimpleNamespace(DataReader=blocked)), \
+            swap((prices.time, "sleep", lambda s: None)):
+        assert prices._fetch("KR", "KQ11", 2) is None
+    assert not page.asked and ("KR", "KQ11") in prices.failed, (page.asked, prices.failed)
+    prices.failed.clear()
+
+
 # ------------------------------------------------------------------ 거절당한 종목
 def _bars(last_day: str, close: float = 20.0) -> pd.DataFrame:
     idx = pd.bdate_range(end=last_day, periods=60)
