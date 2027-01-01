@@ -1,0 +1,330 @@
+{
+ "KR": {
+  "reproduce": {
+   "b0_vs_committed_equity_maxdiff": 0.0,
+   "b0_equity_len": [
+    1096,
+    1096
+   ],
+   "b0_trades_n": [
+    38,
+    38
+   ],
+   "b0_trades_identical_to_committed": true,
+   "b0_final_equity": 0.7380234135828163,
+   "b0_identity_gap": 7.771561172376096e-16,
+   "vs_tmsim_engine": {
+    "B0": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "REG_OFF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "REG_HALF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "HEAT_OFF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "MAX10": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "MAX10_R06": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "QTR": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "NOSTOP": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    }
+   },
+   "random_seeds_compared": 200
+  },
+  "paths": {
+   "S25": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "NOSTOP": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "DS6": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "DS35": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "WT6_BE1": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "BE1": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TS60": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TS120": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TP2H_BE": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TP2H": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TRAIL2R": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "T120": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "T500": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "RANKX": {
+    "top_compared": 799,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   }
+  },
+  "sleeves": {
+   "index_sleeve_vs_index_times_1_minus_cost_maxdiff": 0.0,
+   "r3_sleeve_vs_compound_maxdiff": 0.0,
+   "zero_cash_flat": true
+  }
+ },
+ "US": {
+  "reproduce": {
+   "b0_vs_committed_equity_maxdiff": 0.0,
+   "b0_equity_len": [
+    2382,
+    2382
+   ],
+   "b0_trades_n": [
+    88,
+    88
+   ],
+   "b0_trades_identical_to_committed": true,
+   "b0_final_equity": 1.3556345088874746,
+   "b0_identity_gap": 6.661338147750939e-16,
+   "vs_tmsim_engine": {
+    "B0": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "REG_OFF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "REG_HALF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "HEAT_OFF": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "MAX10": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "MAX10_R06": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "QTR": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    },
+    "NOSTOP": {
+     "ranked_equity_maxdiff": 0.0,
+     "ranked_counts_same": true,
+     "random_equity_maxdiff": 0.0
+    }
+   },
+   "random_seeds_compared": 200
+  },
+  "paths": {
+   "S25": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "NOSTOP": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "DS6": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "DS35": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "WT6_BE1": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "BE1": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TS60": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TS120": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TP2H_BE": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TP2H": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "TRAIL2R": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "T120": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "T500": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   },
+   "RANKX": {
+    "top_compared": 1650,
+    "top_mismatch": 0,
+    "pool_compared": 3000,
+    "pool_mismatch": 0,
+    "first_bad": null
+   }
+  },
+  "sleeves": {
+   "index_sleeve_vs_index_times_1_minus_cost_maxdiff": 0.0,
+   "r3_sleeve_vs_compound_maxdiff": 0.0,
+   "zero_cash_flat": true
+  }
+ }
+}
