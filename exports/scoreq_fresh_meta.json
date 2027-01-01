@@ -1,0 +1,47 @@
+{
+ "KR_2026-09-30_60": {
+  "h_actual": 57,
+  "n": 387,
+  "n_value": 387,
+  "n_trunc": 0,
+  "calendar_end": "2026-12-22",
+  "cohort_mean": -7.367029929377118,
+  "cohort_median": -11.937716262975776
+ },
+ "KR_2026-06-30_120": {
+  "h_actual": 119,
+  "n": 561,
+  "n_value": 561,
+  "n_trunc": 0,
+  "calendar_end": "2026-12-22",
+  "cohort_mean": -3.410614923577991,
+  "cohort_median": -9.547738693467336
+ },
+ "KR_2025-12-31_250": {
+  "h_actual": 239,
+  "n": 339,
+  "n_value": 339,
+  "n_trunc": 3,
+  "calendar_end": "2026-12-22",
+  "cohort_mean": -11.016065654907097,
+  "cohort_median": -24.72939217318901
+ },
+ "US_2026-09-30_60": {
+  "h_actual": 57,
+  "n": 1076,
+  "n_value": 1076,
+  "n_trunc": 0,
+  "calendar_end": "2026-12-21",
+  "cohort_mean": -9.878958866886972,
+  "cohort_median": -11.241644499813182
+ },
+ "US_2025-12-31_250": {
+  "h_actual": 244,
+  "n": 1159,
+  "n_value": 1159,
+  "n_trunc": 57,
+  "calendar_end": "2026-12-21",
+  "cohort_mean": -6.270815969617652,
+  "cohort_median": -19.655171185413906
+ }
+}
