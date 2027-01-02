@@ -1,0 +1,56 @@
+{
+  "last_run_utc": "2027-01-02T03:14:12+00:00",
+  "markets": [
+    "KR",
+    "US"
+  ],
+  "base_survivors": 1732,
+  "snapshot_tickers": 1732,
+  "market_survivors": {
+    "KR": 433,
+    "US": 1299
+  },
+  "ohlc_inconsistent": {
+    "KR": 0.0003,
+    "US": 0.0001
+  },
+  "last_price_date": "2026-12-31",
+  "last_price_by_market": {
+    "KR": "2026-12-30",
+    "US": "2026-12-31"
+  },
+  "fundamentals_available": 0.975,
+  "valuations_available": 0.991,
+  "signal_fill": {
+    "f_score": 0.93,
+    "altman_z": 0.922,
+    "accrual_ratio": 0.96,
+    "gross_profitability": 0.821
+  },
+  "option_fill": {
+    "interest_cover": 0.723,
+    "roic": 0.9,
+    "cfo_assets": 0.956,
+    "runway_months": 0.391,
+    "op_margin_chg": 0.841,
+    "earnings_yield": 0.819,
+    "psr": 0.811,
+    "cfo_yield": 0.836
+  },
+  "fundamentals_asof": {
+    "KR": {
+      "median": "2026-09-30",
+      "latest": "2026-09-30",
+      "n": 420,
+      "stale_share": 0.002,
+      "expected": "2026-09-30"
+    },
+    "US": {
+      "median": "2026-09-30",
+      "latest": "2026-10-31",
+      "n": 1158,
+      "stale_share": 0.133,
+      "expected": "2026-09-30"
+    }
+  }
+}
