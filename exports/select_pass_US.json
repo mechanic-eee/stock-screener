@@ -1,0 +1,107 @@
+{
+ "NC": {
+  "discovery_pass": [
+   "gp_assets",
+   "accruals",
+   "size_tv"
+  ],
+  "discovery_pass_BH_q10": [
+   "accruals",
+   "size_tv"
+  ],
+  "discovery_opposite_sign": [
+   "piotroski",
+   "macd_hist"
+  ],
+  "holdout_confirmed": [],
+  "embargoed_discovery_pass": [
+   "gp_assets",
+   "accruals",
+   "size_tv"
+  ],
+  "untestable": [],
+  "eligible_for_composite": [
+   "gp_assets",
+   "accruals"
+  ]
+ },
+ "UALL": {
+  "discovery_pass": [
+   "gp_assets",
+   "accruals",
+   "roic",
+   "size_tv"
+  ],
+  "discovery_pass_BH_q10": [
+   "gp_assets",
+   "accruals",
+   "roic",
+   "size_tv"
+  ],
+  "discovery_opposite_sign": [
+   "macd_hist"
+  ],
+  "holdout_confirmed": [
+   "roic",
+   "size_tv"
+  ],
+  "embargoed_discovery_pass": [
+   "gp_assets",
+   "accruals",
+   "roic",
+   "size_tv"
+  ],
+  "untestable": [],
+  "eligible_for_composite": [
+   "gp_assets",
+   "accruals",
+   "roic"
+  ]
+ },
+ "big_winners_removed_for_S2x": {
+  "발견": [
+   [
+    "TSLA",
+    1765.0766364449696
+   ],
+   [
+    "MSTR",
+    1146.7492243773513
+   ],
+   [
+    "GNRC",
+    1099.137889103492
+   ],
+   [
+    "FTNT",
+    1052.4973889313076
+   ],
+   [
+    "MED",
+    1019.7119877569585
+   ]
+  ],
+  "보류": [
+   [
+    "WDC",
+    2294.545716006033
+   ],
+   [
+    "APP",
+    2292.981935652619
+   ],
+   [
+    "STX",
+    1744.2931082661191
+   ],
+   [
+    "AGX",
+    1626.2615404760015
+   ],
+   [
+    "PLTR",
+    1625.8727357684681
+   ]
+  ]
+ }
+}

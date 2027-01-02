@@ -1,0 +1,29 @@
+{
+ "members": {
+  "K_KR": [
+   "rsi14",
+   "bb_pctb",
+   "obv_30",
+   "op_margin_chg",
+   "psr",
+   "ret_1m",
+   "earn_growth"
+  ],
+  "K_US": [
+   "gp_assets",
+   "accruals"
+  ]
+ },
+ "signs": {
+  "rsi14": -1,
+  "bb_pctb": -1,
+  "obv_30": -1,
+  "op_margin_chg": 1,
+  "psr": -1,
+  "ret_1m": -1,
+  "earn_growth": 1,
+  "gp_assets": 1,
+  "accruals": -1
+ },
+ "rule": "발견 표본(덜 빠진 종목 풀 F)에서 통과한 신호의 동일가중 평균. dd·size_tv 제외. 해당 신호가 없는 합성은 만들지 않는다."
+}
