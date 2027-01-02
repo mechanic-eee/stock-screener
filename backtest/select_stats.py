@@ -23,22 +23,22 @@ import time
 
 import numpy as np
 import pandas as pd
-from scipy.stats import rankdata
-
 import select_lib as SL
 
 SL.block_network()
 
+from wopt_lib import rankdata  # noqa: E402  (평균순위 — pandas 의 rank 기본과 같다)
+
 COMBOS = [("F", "NC"), ("F", "UALL"), ("F", "U50"), ("F", "U30"), ("P", "NC"), ("P", "UALL")]
 TG = ["R", "R10", "wR10", "ret250", "stop60", "stop250", "wR"]
 ALL_SIGS = SL.SIGNALS + SL.REF_SIGNALS + SL.EXPLORE_SIGNALS
-MONTH_STATS = ["S1", "S2", "S3", "S4", "IC250", "IC_R", "IC_wR", "d_stop60", "d_stop250", "d_ret250", "good_ret250_vs_pool", "good_ret250_vs_idx",
+MONTH_STATS = ["S1", "S2", "S3", "S4", "IC250", "IC_R", "IC_wR", "IC_stop60", "IC_stop250", "d_stop60", "d_stop250", "d_ret250", "good_ret250_vs_pool", "good_ret250_vs_idx",
                "good_R10", "bad_R10", "good_stop250", "bad_stop250", "cover", "n_sig"]
 BIG_N = 5                       # 큰 승자로 빼는 종목 수(S2x)
 
 
 def load_all(data, mk: str) -> pd.DataFrame:
-    keep = ["ticker", "date", "line", "dd", "gate", "gate_f", "disc", "emb", "complete", "idx250"] + TG + [s[0] for s in ALL_SIGS]
+    keep = list(dict.fromkeys(["ticker", "date", "line", "dd", "gate", "gate_f", "disc", "emb", "complete", "idx250"] + TG + [s[0] for s in ALL_SIGS]))
     fr = []
     for line in SL.LINES:
         f = SL.load_panel(data, mk, line, with_tgt=True)
@@ -104,6 +104,8 @@ def per_date(df: pd.DataFrame, drop: set | None = None, combos=COMBOS, sigs=ALL_
                        "S3": float(np.median(G[:, iR]) - np.median(B[:, iR])), "S4": float(G[:, iw10].mean() - B[:, iw10].mean()),
                        "IC250": sign[j] * _corr(rx, rankdata(Ts[:, iret])), "IC_R": sign[j] * _corr(rx, rankdata(Ts[:, iR])),
                        "IC_wR": sign[j] * _corr(rx, rankdata(Ts[:, iw])),
+                       # 손절 여부와의 순위상관은 "기대한 방향이면 +"(좋은 쪽이 덜 손절된다)가 되게 부호를 뒤집는다
+                       "IC_stop60": -sign[j] * _corr(rx, rankdata(Ts[:, is60])), "IC_stop250": -sign[j] * _corr(rx, rankdata(Ts[:, is250])),
                        "d_stop60": float(G[:, is60].mean() - B[:, is60].mean()), "d_stop250": float(G[:, is250].mean() - B[:, is250].mean()),
                        "d_ret250": float(G[:, iret].mean() - B[:, iret].mean()),
                        "good_ret250_vs_pool": float(G[:, iret].mean() - pool_ret), "good_ret250_vs_idx": float(G[:, iret].mean() - pool_idx),
@@ -137,7 +139,7 @@ def summarise(pd_: pd.DataFrame, mk: str, big: pd.DataFrame | None = None) -> pd
             for st in MONTH_STATS[:-2]:
                 b = SL.boot(mser[st].to_numpy(float))
                 rec[st] = b["mean"]
-                if st in ("S1", "S2", "S3", "S4", "IC250", "IC_R", "d_stop250", "d_stop60", "d_ret250", "good_ret250_vs_pool"):
+                if st in ("S1", "S2", "S3", "S4", "IC250", "IC_R", "IC_wR", "IC_stop60", "IC_stop250", "d_stop250", "d_stop60", "d_ret250", "good_ret250_vs_pool"):
                     rec[f"{st}_lo"], rec[f"{st}_hi"] = b["lo"], b["hi"]
                 if st == "S1":
                     rec.update(S1_lo90=b["lo90"], S1_hi90=b["hi90"], S1_p=b["p"], S1_pos=b["pos"], S1_se=b["se"])
@@ -172,7 +174,8 @@ def judge(sm: pd.DataFrame) -> pd.DataFrame:
 
 
 def placebo(df: pd.DataFrame, mk: str, n_fake: int, seed: int = 20270102) -> dict:
-    """종목마다 고정된 난수를 신호로 삼은 가짜 신호 n_fake 개에 같은 통과 규칙을 적용한다(풀 F 의 NC·UALL)."""
+    """종목마다 고정된 난수를 신호로 삼은 가짜 신호 n_fake 개에 같은 통과 규칙을 적용한다(풀 F 의 NC·UALL — 사전 등록).
+    U50·U30 은 결과를 본 뒤에 더했다(탐색 표의 값을 가짜 신호 분포에 대어 보려는 것)."""
     df = df[df["gate_f"].to_numpy(bool)].sort_values(["line", "date", "ticker"]).reset_index(drop=True)
     codes, names = pd.factorize(df["ticker"])
     Z = np.random.default_rng(seed).standard_normal((len(names), n_fake)).astype(np.float32)
@@ -181,8 +184,8 @@ def placebo(df: pd.DataFrame, mk: str, n_fake: int, seed: int = 20270102) -> dic
     month = SL.month_key(df["date"])
     disc = (df["date"] <= SL.SPLIT[mk]).to_numpy()
     grp = df.groupby(["line", "date"], sort=True).indices
-    out = {}
-    for u in ("NC", "UALL"):
+    out, dist = {}, {}
+    for u in ("NC", "UALL", "U50", "U30"):
         um = SL.umask(dd, u)
         recs = []          # (month, disc, S1[n_fake], S2, S4, IC)
         for (_line, _date), ix in grp.items():
@@ -235,8 +238,11 @@ def placebo(df: pd.DataFrame, mk: str, n_fake: int, seed: int = 20270102) -> dic
                   "holdout_confirm_rate_unconditional": float(hp.mean()),
                   "discovery_and_holdout_rate": float((dp & hp).mean()), "expected_chance_held_of_30": float((dp & hp).mean() * 30),
                   "holdout_confirm_rate_given_discovery_pass": float(hp[dp].mean()) if dp.any() else None,
-                  "sd_of_S1_discovery": float(res["발견"]["S1"].std()), "sd_of_S1_holdout": float(res["보류"]["S1"].std())}
-    return out
+                  "sd_of_S1_discovery": float(res["발견"]["S1"].std()), "sd_of_S1_holdout": float(res["보류"]["S1"].std()),
+                  "abs_S1_q95_discovery": float(np.quantile(np.abs(res["발견"]["S1"]), 0.95)),
+                  "abs_S1_q95_holdout": float(np.quantile(np.abs(res["보류"]["S1"]), 0.95))}
+        dist[f"{u}|발견"], dist[f"{u}|보류"] = res["발견"]["S1"], res["보류"]["S1"]
+    return out, dist
 
 
 def main() -> int:
@@ -262,8 +268,22 @@ def main() -> int:
     pbig = per_date(df, drop=drop, combos=[("F", "NC"), ("F", "UALL")])
     print(f"  큰 승자 {sorted(drop)} 를 뺀 값 {len(pbig):,}줄 · {time.time() - t0:.0f}s", flush=True)
     sm = judge(summarise(pdt, mk, pbig))
-    sm.round(6).to_csv(SL.EXP / f"select_signals_{mk}.csv", index=False)
     pdt.to_parquet(SL.sel_dir(data, mk) / "perdate.parquet", index=False)
+    # ---- 가짜 신호(사전 등록 §6-6). 결과를 본 뒤에 더한 것: 가짜 신호의 S1 분포로 매긴 유의확률(S1_pemp)과 그 BH 보정(S1_qemp).
+    #      달 블록 범위가 실제보다 좁다는 것이 가짜 신호에서 드러났기 때문에, 같은 통계량을 그 분포에 대어 본 값을 표에 함께 싣는다(판정에는 쓰지 않는다).
+    sm["S1_pemp"], sm["S1_qemp"] = np.nan, np.nan
+    if args.placebo:
+        pl, dist = placebo(df, mk, args.placebo)
+        (SL.EXP / f"select_placebo_{mk}.json").write_text(json.dumps(pl, ensure_ascii=False, indent=1), encoding="utf-8")
+        np.savez_compressed(SL.sel_dir(data, mk) / "placebo_S1.npz", **{k.replace("|", "_"): v for k, v in dist.items()})
+        for key, arr in dist.items():
+            u, smp = key.split("|")
+            m = ((sm["pool"] == "F") & (sm["universe"] == u) & (sm["sample"] == smp)).to_numpy()
+            a = np.abs(arr)
+            sm.loc[m, "S1_pemp"] = [(1.0 + float((a >= abs(v)).sum())) / (1.0 + len(a)) if np.isfinite(v) else np.nan for v in sm.loc[m, "S1"]]
+            mc = m & sm["signal"].isin(SL.SIG_KEYS).to_numpy()
+            sm.loc[mc, "S1_qemp"] = SL.bh(sm.loc[mc, "S1_pemp"].to_numpy(float))
+    sm.round(6).to_csv(SL.EXP / f"select_signals_{mk}.csv", index=False)
     passes = {}
     for u in ("NC", "UALL"):
         x = sm[(sm["pool"] == "F") & (sm["universe"] == u) & sm["signal"].isin(SL.SIG_KEYS)]
@@ -281,16 +301,14 @@ def main() -> int:
     (SL.EXP / f"select_pass_{mk}.json").write_text(json.dumps(passes, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(passes, ensure_ascii=False, indent=1), flush=True)
     if args.placebo:
-        pl = placebo(df, mk, args.placebo)
-        (SL.EXP / f"select_placebo_{mk}.json").write_text(json.dumps(pl, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps(pl, ensure_ascii=False, indent=1), flush=True)
     pd.set_option("display.width", 260)
     pd.set_option("display.max_rows", 400)
     for u in ("NC", "UALL"):
         for smp in ("발견", "보류"):
             x = sm[(sm["pool"] == "F") & (sm["universe"] == u) & (sm["sample"] == smp)].set_index("signal")
-            cols = ["months", "cover", "S1", "S1_lo", "S1_hi", "S1_p", "S1_q", "S1_pos", "S2", "S2x", "S3", "S4", "IC250", "IC_R", "d_stop250", "d_ret250",
-                    "disc_pass", "hold_ok", "opposite"]
+            cols = ["months", "cover", "S1", "S1_lo", "S1_hi", "S1_p", "S1_q", "S1_pemp", "S1_qemp", "S1_pos", "S2", "S2x", "S3", "S4", "IC250", "IC_R", "d_stop250",
+                    "d_ret250", "disc_pass", "hold_ok", "opposite"]
             print(f"\n[{mk}] 풀 F · {u} · {smp}")
             print(x.reindex([s[0] for s in ALL_SIGS])[cols].round(3).to_string())
     print(f"끝 · {time.time() - t0:.0f}s", flush=True)

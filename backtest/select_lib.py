@@ -272,3 +272,54 @@ def norm_ppf(u: np.ndarray) -> np.ndarray:
         r = q * q
         out[mid] = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
     return out
+
+
+# --------------------------------------------------------------------------- 합성 점수(사전 등록 §8)
+def comp_members() -> dict:
+    """발견 표본에서 통과한 신호로 정해지는 합성의 구성원. select_stats.py 가 쓴 통과 목록(덜 빠진 종목 풀 F)을 읽는다.
+    K_KR = 한국에서 통과한 것, K_US = 미국에서 통과한 것, K_BOTH = 두 시장 모두에서 통과한 것. dd·size_tv 는 통과해도 넣지 않는다.
+    해당 신호가 없는 합성은 만들지 않는다(사전에서 빠진다)."""
+    import json
+
+    kr = json.loads((EXP / "select_pass_KR.json").read_text(encoding="utf-8"))["NC"]["eligible_for_composite"]
+    us = json.loads((EXP / "select_pass_US.json").read_text(encoding="utf-8"))["NC"]["eligible_for_composite"]
+    out = {"K_KR": [k for k in SIG_KEYS if k in kr], "K_US": [k for k in SIG_KEYS if k in us],
+           "K_BOTH": [k for k in SIG_KEYS if k in kr and k in us]}
+    return {k: v for k, v in out.items() if v}
+
+
+def add_composites(f: pd.DataFrame, members: dict, universes=("NC", "UALL")) -> pd.DataFrame:
+    """합성 점수 열 comp_<합성>_<모집단> 을 붙인다. 신호일마다, 순위를 매기는 집합(그 모집단에서 재무 네 신호가 있는 패널 행) 안에서
+    각 신호에 기대 부호를 곱해 평균순위를 매기고 정규 점수 z = Φ⁻¹((순위 − 0.5) ÷ n) 로 바꾼 뒤, 있는 것들을 동일가중 평균한다.
+    구성원의 절반 이상(올림)이 있어야 값이 있다."""
+    f = f.copy()
+    dd = f["dd"].to_numpy(float)
+    f4 = f["fund4"].to_numpy(bool)
+    need = sorted({k for v in members.values() for k in v})
+    for u in universes:
+        rs = umask(dd, u) & f4
+        sub = f.loc[rs, ["k"] + need].copy()
+        Z = {}
+        for k in need:
+            x = sub[k] * SIG_SIGN[k]
+            g = x.groupby(sub["k"])
+            r, n = g.rank(method="average"), g.transform("count")
+            Z[k] = pd.Series(norm_ppf(((r - 0.5) / n).to_numpy(float)), index=sub.index)
+        for name, keys in members.items():
+            M = np.column_stack([Z[k].to_numpy(float) for k in keys])
+            cnt = np.isfinite(M).sum(axis=1)
+            with np.errstate(invalid="ignore"):
+                val = np.where(cnt >= int(np.ceil(len(keys) / 2.0)), np.nansum(M, axis=1) / np.maximum(cnt, 1), np.nan)
+            col = np.full(len(f), np.nan)
+            col[np.flatnonzero(rs)] = val
+            f[f"comp_{name}_{u}"] = col
+    return f
+
+
+def top_flags(f: pd.DataFrame, score: str, rank_mask: np.ndarray, ok_mask: np.ndarray, top: int = N_PICK) -> np.ndarray:
+    """전제 검증의 자르는 순서 그대로: rank_mask 인 행을 점수 순(같으면 종목코드 순)으로 top 위까지 자른 뒤 ok_mask(게이트 통과)인 것만 참."""
+    sub = f[rank_mask & f[score].notna().to_numpy()]
+    head = sub.sort_values(["k", score, "ticker"], ascending=[True, False, True]).groupby("k", sort=False).head(top)
+    flag = np.zeros(len(f), dtype=bool)
+    flag[f.index.get_indexer(head.index)] = True
+    return flag & ok_mask
