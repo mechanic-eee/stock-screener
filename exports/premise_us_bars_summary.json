@@ -1,0 +1,33 @@
+{
+ "main": {
+  "tickers": 4525,
+  "by_source": {
+   "db": 4525
+  },
+  "bars_rows": 9844821,
+  "bars_first": "2016-06-01",
+  "bars_last": "2026-12-21",
+  "kind": {
+   "ohlc": 9844819,
+   "halt": 2
+  },
+  "tickers_with_any_closeonly_bar": 0,
+  "tickers_all_closeonly": 0,
+  "closes_identical_to_panel_series": 4522,
+  "extension_bars_volume_rescaled": 237107,
+  "tickers_ending_before_calendar_end": 180,
+  "calendar_end": "2026-12-21"
+ },
+ "deep": {
+  "deep_requested": 2713,
+  "deep_received": 2623,
+  "deep_empty": 90,
+  "deep_linked": 2622,
+  "deep_not_linked_ratio_unstable_or_no_overlap": 1,
+  "deep_with_bars_before_2016_06": 2621,
+  "deep_rows": 2456274,
+  "deep_first": "2012-05-01",
+  "deep_bars_before_median": 1027.0,
+  "deep_full_window_tickers(>=1000 bars before)": 2184
+ }
+}

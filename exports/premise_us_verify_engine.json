@@ -1,0 +1,180 @@
+{
+ "reproduce_old_accounts": {
+  "me_ohlc": {
+   "dates_same": true,
+   "signal_dates": 114,
+   "dates_with_top_list_differing": 0,
+   "dates_with_pool_differing": 0,
+   "top_diff_detail": [],
+   "old_engine": {
+    "cagr": 0.0218105534172357,
+    "ann_log": 0.021576106122367184,
+    "mdd": 0.26370936567252046,
+    "n_pos": 87,
+    "n_stop": 69,
+    "n_closed": 84,
+    "invested": 0.32812497676787183
+   },
+   "new_engine": {
+    "cagr": 0.0218105534172357,
+    "ann_log": 0.021576106122367184,
+    "mdd": 0.26370936567252046,
+    "n_pos": 87,
+    "n_stop": 69,
+    "n_closed": 84,
+    "invested": 0.32812497676787183
+   },
+   "equity_max_abs_diff": 0.0,
+   "trades_same": true,
+   "random_seeds": 20,
+   "random_equity_max_abs_diff": 0.0,
+   "random_ann_log_mean_old_new": [
+    0.031501751056958516,
+    0.031501751056958516
+   ],
+   "seconds_per_random_account_new_engine": 0.0057,
+   "seconds_total": 5.0,
+   "spy": 251.27427044206874,
+   "years": 9.475701574264203
+  },
+  "me_study": {
+   "dates_same": true,
+   "signal_dates": 114,
+   "dates_with_top_list_differing": 0,
+   "dates_with_pool_differing": 0,
+   "top_diff_detail": [],
+   "old_engine": {
+    "cagr": 0.03263161586185803,
+    "ann_log": 0.032110510718752656,
+    "mdd": 0.3958476500842316,
+    "n_pos": 88,
+    "n_stop": 70,
+    "n_closed": 85,
+    "invested": 0.3313429198031404
+   },
+   "new_engine": {
+    "cagr": 0.03263161586185803,
+    "ann_log": 0.032110510718752656,
+    "mdd": 0.3958476500842316,
+    "n_pos": 88,
+    "n_stop": 70,
+    "n_closed": 85,
+    "invested": 0.3313429198031404
+   },
+   "equity_max_abs_diff": 0.0,
+   "trades_same": true,
+   "random_seeds": 20,
+   "random_equity_max_abs_diff": 0.0,
+   "random_ann_log_mean_old_new": [
+    0.036658554619204455,
+    0.036658554619204455
+   ],
+   "seconds_per_random_account_new_engine": 0.0066,
+   "seconds_total": 2.5,
+   "spy": 251.27427044206874,
+   "years": 9.475701574264203
+  },
+  "d15_ohlc": {
+   "dates_same": true,
+   "signal_dates": 113,
+   "dates_with_top_list_differing": 3,
+   "dates_with_pool_differing": 10,
+   "top_diff_detail": [
+    {
+     "date": "2020-05-15",
+     "only_old": [],
+     "only_new": [
+      "EZPW"
+     ]
+    },
+    {
+     "date": "2021-03-15",
+     "only_old": [],
+     "only_new": [
+      "RCEL"
+     ]
+    },
+    {
+     "date": "2025-04-15",
+     "only_old": [],
+     "only_new": [
+      "SWBI"
+     ]
+    }
+   ],
+   "old_engine": {
+    "cagr": 0.029970765703522417,
+    "ann_log": 0.02953041902663057,
+    "mdd": 0.28889470777198645,
+    "n_pos": 79,
+    "n_stop": 63,
+    "n_closed": 77,
+    "invested": 0.3368294184813776
+   },
+   "new_engine": {
+    "cagr": 0.029970765703522417,
+    "ann_log": 0.02953041902663057,
+    "mdd": 0.28889470777198645,
+    "n_pos": 79,
+    "n_stop": 63,
+    "n_closed": 77,
+    "invested": 0.3368294184813776
+   },
+   "equity_max_abs_diff": 0.0,
+   "trades_same": true,
+   "random_seeds": 20,
+   "random_equity_max_abs_diff": 0.0,
+   "random_ann_log_mean_old_new": [
+    0.03796392371521837,
+    0.03796392371521837
+   ],
+   "seconds_per_random_account_new_engine": 0.0063,
+   "seconds_total": 2.7,
+   "spy": 251.34116623150567,
+   "years": 9.437371663244353
+  },
+  "d15_study": {
+   "dates_same": true,
+   "signal_dates": 113,
+   "dates_with_top_list_differing": 0,
+   "dates_with_pool_differing": 1,
+   "top_diff_detail": [],
+   "old_engine": {
+    "cagr": -0.019642671074461493,
+    "ann_log": -0.019838152423140326,
+    "mdd": 0.42038731831449394,
+    "n_pos": 95,
+    "n_stop": 81,
+    "n_closed": 93,
+    "invested": 0.33375503858776356
+   },
+   "new_engine": {
+    "cagr": -0.019642671074461493,
+    "ann_log": -0.019838152423140326,
+    "mdd": 0.42038731831449394,
+    "n_pos": 95,
+    "n_stop": 81,
+    "n_closed": 93,
+    "invested": 0.33375503858776356
+   },
+   "equity_max_abs_diff": 0.0,
+   "trades_same": true,
+   "random_seeds": 20,
+   "random_equity_max_abs_diff": 0.0,
+   "random_ann_log_mean_old_new": [
+    0.020031655586000004,
+    0.020031655586000004
+   ],
+   "seconds_per_random_account_new_engine": 0.0056,
+   "seconds_total": 2.4,
+   "spy": 251.34116623150567,
+   "years": 9.437371663244353
+  },
+  "published_reference": {
+   "me_ohlc": "독립 검증 §F: 연 +2.2%, 최대 낙폭 −26.4%, 포지션 87, 손절 82%, 투자 비중 32.8%",
+   "me_study": "연 +3.3%, 최대 낙폭 −39.6%, 포지션 88, 손절 82%, 투자 비중 33.1%",
+   "d15_ohlc": "독립 검증 §I: 연 +3.0%, 최대 낙폭 −28.9%, 손절 82%",
+   "d15_study": "연 −2.0%, 최대 낙폭 −42.0%, 손절 87%"
+  }
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "tickers": 4525,
+ "tickers_by_status": {
+  "file": 4455,
+  "no_cik": 39,
+  "not_found": 31
+ },
+ "companies_needed": 4465,
+ "company_files_read": 4434,
+ "files_by_folder": {
+  "edgar_cache": 2529,
+  "us_facts": 1496,
+  "wopt_edgar_cache": 409
+ },
+ "files_unreadable": 0,
+ "companies_marked_not_found": 31,
+ "companies_missing": 0,
+ "fact_rows": 1587664,
+ "companies_with_any_annual_fact": 3989,
+ "companies_with_10K_facts": 3577,
+ "companies_only_foreign_forms(20-F/40-F)": 412,
+ "rows_by_form": {
+  "10-K": 1460353,
+  "20-F": 78747,
+  "10-K/A": 34594,
+  "20-F/A": 5954,
+  "40-F": 4407,
+  "10-KT": 3290,
+  "40-F/A": 262,
+  "10-KT/A": 57
+ },
+ "non_usd_unit_company_tags": 293,
+ "dei_share_rows": 154324,
+ "companies_with_dei_shares": 3905,
+ "new_cache_used": true,
+ "tickers_resolved_by_new_ticker_table": 1
+}

@@ -1,0 +1,220 @@
+{
+ "what": "태그 순서 후보별로, 그 계정에 달린 원값이 기존 패널의 저장값과 전 행에서 같은 비율(재무가 양쪽에 다 있는 행 기준). 맞춘 대상은 저장된 재무 값이다.",
+ "target_field": {
+  "revenue": "raw_revenue_yoy",
+  "cogs": "raw_gross_profitability",
+  "op_cash_flow": "raw_accrual_ratio",
+  "total_equity": "raw_debt_to_equity",
+  "shares": "raw_share_change_yoy"
+ },
+ "search": {
+  "revenue": [
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "Revenues",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerIncludingAssessedTax"
+    ],
+    "all_same": 1.0
+   },
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "Revenues",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "SalesRevenueNet"
+    ],
+    "all_same": 0.99518
+   },
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "SalesRevenueNet",
+     "Revenues",
+     "RevenueFromContractWithCustomerIncludingAssessedTax"
+    ],
+    "all_same": 0.97669
+   },
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "Revenues",
+     "SalesRevenueNet"
+    ],
+    "all_same": 0.94599
+   },
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "Revenues"
+    ],
+    "all_same": 0.93991
+   },
+   {
+    "order": [
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "SalesRevenueNet",
+     "Revenues"
+    ],
+    "all_same": 0.92813
+   },
+   {
+    "order": [
+     "Revenues",
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerIncludingAssessedTax"
+    ],
+    "all_same": 0.61694
+   },
+   {
+    "order": [
+     "Revenues",
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "SalesRevenueNet"
+    ],
+    "all_same": 0.61213
+   },
+   {
+    "order": [
+     "Revenues",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "SalesRevenueNet"
+    ],
+    "all_same": 0.58138
+   },
+   {
+    "order": [
+     "Revenues",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "RevenueFromContractWithCustomerIncludingAssessedTax"
+    ],
+    "all_same": 0.52622
+   },
+   {
+    "order": [
+     "Revenues",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "RevenueFromContractWithCustomerExcludingAssessedTax"
+    ],
+    "all_same": 0.51667
+   },
+   {
+    "order": [
+     "Revenues",
+     "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "SalesRevenueNet",
+     "RevenueFromContractWithCustomerExcludingAssessedTax"
+    ],
+    "all_same": 0.51219
+   }
+  ],
+  "cogs": [
+   {
+    "order": [
+     "CostOfGoodsAndServicesSold",
+     "CostOfRevenue",
+     "CostOfGoodsSold"
+    ],
+    "all_same": 1.0
+   },
+   {
+    "order": [
+     "CostOfGoodsAndServicesSold",
+     "CostOfGoodsSold",
+     "CostOfRevenue"
+    ],
+    "all_same": 0.99656
+   },
+   {
+    "order": [
+     "CostOfRevenue",
+     "CostOfGoodsAndServicesSold",
+     "CostOfGoodsSold"
+    ],
+    "all_same": 0.97267
+   },
+   {
+    "order": [
+     "CostOfGoodsSold",
+     "CostOfGoodsAndServicesSold",
+     "CostOfRevenue"
+    ],
+    "all_same": 0.97002
+   },
+   {
+    "order": [
+     "CostOfRevenue",
+     "CostOfGoodsSold",
+     "CostOfGoodsAndServicesSold"
+    ],
+    "all_same": 0.95077
+   },
+   {
+    "order": [
+     "CostOfGoodsSold",
+     "CostOfRevenue",
+     "CostOfGoodsAndServicesSold"
+    ],
+    "all_same": 0.94822
+   }
+  ],
+  "op_cash_flow": [
+   {
+    "order": [
+     "NetCashProvidedByUsedInOperatingActivities",
+     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+    ],
+    "all_same": 1.0
+   },
+   {
+    "order": [
+     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+     "NetCashProvidedByUsedInOperatingActivities"
+    ],
+    "all_same": 0.55198
+   }
+  ],
+  "total_equity": [
+   {
+    "order": [
+     "StockholdersEquity",
+     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+    ],
+    "all_same": 1.0
+   },
+   {
+    "order": [
+     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+     "StockholdersEquity"
+    ],
+    "all_same": 0.60302
+   }
+  ],
+  "shares": [
+   {
+    "order": [
+     "CommonStockSharesOutstanding",
+     "CommonStockSharesIssued"
+    ],
+    "all_same": 1.0
+   },
+   {
+    "order": [
+     "CommonStockSharesIssued",
+     "CommonStockSharesOutstanding"
+    ],
+    "all_same": 0.74333
+   }
+  ]
+ }
+}
