@@ -1,0 +1,48 @@
+{
+ "universe_common": 5122,
+ "tickers_ever_above_liquidity_floor": 4525,
+ "tickers_never_above_floor": 597,
+ "signal_dates": {
+  "me": 114,
+  "d08": 113,
+  "d15": 113,
+  "d22": 113
+ },
+ "panel_rows_all_lines": 1191887,
+ "panel_rows_facts_cached_share": 0.6819,
+ "tickers_by_facts_status": {
+  "cached": 2948,
+  "missing": 1528,
+  "no_cik": 40,
+  "cached_not_found": 9
+ },
+ "distinct_cik_needed": 4464,
+ "cik_cached_locally": 2938,
+ "cik_cached_as_not_found": 9,
+ "cik_to_fetch": 1517,
+ "tickers_without_cik_in_local_map": 40,
+ "requests_expected": {
+  "companyfacts": 1517,
+  "ticker_table_first_request": 1,
+  "companyfacts_for_tickers_resolved_at_fetch_time_max": 40,
+  "total_min": 1518,
+  "total_max": 1558
+ },
+ "size_expected": {
+  "basis": "로컬에 있는 전체 파일(edgar_cache)의 평균 크기",
+  "mean_file_mb": 2.14,
+  "on_disk_gb_full": 3.24,
+  "on_disk_gb_slim_option": 0.23,
+  "note": "전송은 압축돼 디스크 크기의 10% 안팎이다. --slim 을 주면 패널이 쓰는 계정만 남겨 파일 하나가 약 0.15 MB다."
+ },
+ "duration_expected_minutes_at_default_pause": 15.0,
+ "local_cache_files": {
+  "edgar_cache": 2555,
+  "wopt_edgar_cache": 409,
+  "new_cache": 0
+ },
+ "outputs": {
+  "universe_file": "<data>/us_universe/fetch_universe_us.csv",
+  "cached_list": "<data>/us_universe/ciks_cached.txt"
+ }
+}
