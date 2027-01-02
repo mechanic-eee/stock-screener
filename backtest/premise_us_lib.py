@@ -46,10 +46,12 @@ UNIVERSES = {"U50": (50.0, np.inf), "U30": (30.0, 50.0), "U10": (10.0, 30.0), "U
              "NC": (-np.inf, 30.0), "UALL": (-np.inf, np.inf)}
 U_LABEL = {"U50": "폭락(50% 이상)", "U30": "30 ~ 50%", "U10": "10 ~ 30%", "U0": "10% 미만", "NC": "덜 빠진 종목(30% 미만)",
            "UALL": "전 종목"}
-SEC_TAGS = {                                    # 기존 미국 패널이 쓰는 계정(슬림 캐시 410개에 나타나는 us-gaap 태그 전부)
+# 기존 미국 패널이 쓰는 계정(슬림 캐시 410개에 나타나는 us-gaap 태그 전부). 한 계정에 태그가 여럿이면 앞의 것이 우선이다.
+# 순서는 기존 패널의 저장값과 맞춰 정했다(premise_us_verify_fund.py --search: 이 순서에서 원값 8개가 전 행에서 같다).
+SEC_TAGS = {
     "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
                 "RevenueFromContractWithCustomerIncludingAssessedTax"],
-    "cogs": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
+    "cogs": ["CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold"],
     "gross_profit": ["GrossProfit"],
     "op_income": ["OperatingIncomeLoss"],
     "net_income": ["NetIncomeLoss"],
@@ -126,3 +128,321 @@ def cik_files(folders: list[Path]) -> tuple[dict, set]:
             else:
                 null.add(cik)
     return have, null - set(have)
+
+
+# --------------------------------------------------------------------------- 봉
+class AllBars:
+    """한 종목의 모든 봉(거래 없는 봉 포함) — 기존 패널이 쓰던 '종가·거래량' 시계열과 같은 모양."""
+
+    __slots__ = ("dates", "close", "volume")
+
+    def __init__(self, dates, close, volume):
+        self.dates, self.close, self.volume = dates, close, volume
+
+
+class USeries:
+    """엔진용 시계열(거래 없는 봉 제외, 운영 ATR 포함). exit_data.Series 와 같은 속성·같은 ATR 함수 — 메모리를 아끼려고
+    큰 배열의 조각을 그대로 가리키고 atr22 는 만들지 않는다(이 연구에서 쓰지 않는다)."""
+
+    __slots__ = ("ticker", "dates", "open", "high", "low", "close", "volume", "closeonly", "atr14")
+
+    def __init__(self, ticker, dates, o, h, l, c, v, closeonly):
+        from screener.indicators import atr
+
+        self.ticker, self.dates, self.open, self.high, self.low, self.close, self.volume = ticker, dates, o, h, l, c, v
+        self.closeonly = closeonly
+        self.atr14 = atr(pd.Series(h), pd.Series(l), pd.Series(c), 14).to_numpy(dtype=float)   # screener.indicators.atr 그대로
+
+
+def load_series(data: Path, tickers=None, cut: str | None = None, engine: bool = True) -> tuple[dict, dict]:
+    """({종목: 모든 봉}, {종목: 엔진용 시계열}). cut 이 있으면 그 날짜 뒤의 봉을 버린다(미래 참조 점검용)."""
+    fp = data / "us_panel" / "bars.parquet"
+    if not fp.exists():
+        raise SystemExit(f"모은 봉 없음: {fp} — 먼저 backtest/premise_us_bars.py 를 돌린다")
+    df = pd.read_parquet(fp)
+    if tickers is not None:
+        df = df[df["ticker"].isin(set(tickers))]
+    if cut is not None:
+        df = df[df["date"] <= pd.Timestamp(cut)]
+    df = df.reset_index(drop=True)
+    codes = df["ticker"].cat.codes.to_numpy()
+    names = df["ticker"].cat.categories
+    d = df["date"].to_numpy(dtype="datetime64[ns]")
+    o, h, l, c, v = (df[k].to_numpy(dtype=float) for k in ("open", "high", "low", "close", "volume"))
+    halt = (df["kind"] == "halt").to_numpy()
+    co = (df["kind"] == "closeonly").to_numpy()
+    del df
+    edges = np.flatnonzero(np.diff(codes)) + 1
+    starts = np.concatenate([[0], edges])
+    ends = np.concatenate([edges, [len(codes)]])
+    allb, ser = {}, {}
+    for a, b in zip(starts, ends):
+        t = str(names[codes[a]])
+        allb[t] = AllBars(d[a:b], c[a:b], v[a:b])
+        if not engine:
+            continue
+        if halt[a:b].any():
+            m = ~halt[a:b]
+            s = USeries(t, d[a:b][m], o[a:b][m], h[a:b][m], l[a:b][m], c[a:b][m], v[a:b][m], co[a:b][m])
+        else:
+            s = USeries(t, d[a:b], o[a:b], h[a:b], l[a:b], c[a:b], v[a:b], co[a:b])
+        if len(s.dates):
+            ser[t] = s
+    return allb, ser
+
+
+def load_deep(data: Path) -> dict:
+    """{종목: (날짜, 종가)} — 2016-06-01 앞의 이은 종가(5년 고가 계산용)."""
+    fp = data / "us_panel" / "deep_close.parquet"
+    if not fp.exists():
+        return {}
+    d = pd.read_parquet(fp)
+    return {t: (g["date"].to_numpy(dtype="datetime64[ns]"), g["close"].to_numpy(dtype=float)) for t, g in d.groupby("ticker", sort=False)}
+
+
+# --------------------------------------------------------------------------- 시뮬레이터(상속)
+def _engine():
+    import attr_lib as AL
+    import exit_data as D
+    import tmsim_core as C
+
+    return AL, D, C
+
+
+def make_market(series: dict, cal: np.ndarray | None = None, bench: np.ndarray | None = None):
+    """attr_lib.AMarket 의 계좌·경로·묶음·부트스트랩을 그대로 쓰되, 시세와 후보 목록을 밖에서 넣는 시장 객체.
+    부모의 __init__ 은 부르지 않는다(그쪽은 기존 캐시의 시세·패널을 읽는다). 대신 tmsim_core.Market.__init__ 이 만드는
+    속성(달력·지수·200일선 레짐·끝 가드)을 같은 식으로 만든다."""
+    AL, D, C = _engine()
+
+    class PMarket(AL.AMarket):
+        def __init__(self, series, cal, bench):  # noqa: D401
+            self.mk = MK
+            self.series = series
+            if cal is None:
+                cal, bench = calendar()
+            self.cal, self.bench = cal, bench
+            s = pd.Series(self.bench)
+            ma = s.rolling(200).mean()
+            self.regime = (s >= ma).to_numpy()            # tmsim_core.Market 과 같은 식(recommend._regime)
+            self.reg_dist = (s / ma - 1.0).to_numpy() * 100.0
+            self.nd = len(self.cal)
+            self.end_guard = self.cal[-1] - np.timedelta64(5, "D")
+            self._paths = {}
+            self._bm = {}
+            self._pcache = {}
+            self.bench_tr, self.index_name = total_return_index(self.cal), "S&P 500 총수익지수"
+            self.day = None
+
+        def set_dates(self, rdates):
+            self._paths.clear()
+            self._bm.clear()
+            self.dates = [pd.Timestamp(T) for T in rdates]
+            self.cp = [int(np.searchsorted(self.cal, np.datetime64(T), side="right")) - 1 for T in self.dates]
+            self.kof = {d: k for k, d in enumerate(self.dates)}
+            self.d0 = self.cp[0]
+            self.ddates = self.cal[self.d0:]
+            self.years = float((self.ddates[-1] - self.ddates[0]) / np.timedelta64(1, "D")) / 365.25
+            self.spy = (len(self.ddates) - 1) / self.years          # 이 줄의 연 거래일 수(실제 달력)
+            self.top = [[] for _ in self.dates]
+            self.pool = [[] for _ in self.dates]
+            return self
+
+        def set_line(self, line):                    # 부모의 set_line(패널 읽기)을 쓰지 않는다
+            self.line = line
+            return self.set_dates(signal_dates(line))
+
+        def cand(self, ticker, k, rank=0, L=float("nan")):
+            """엔진의 후보 하나. tmsim_core.Market._build 와 같은 조건(봉 60개 이상, 신호 봉이 7일 안, 진입 봉이 5거래일 안)을
+            확인하고, 하나라도 어긋나면 None. ATR 게이트는 여기서 걸지 않는다(부르는 쪽이 건다)."""
+            s = self.series.get(ticker)
+            if s is None:
+                return None
+            T, cp = self.dates[k], self.cp[k]
+            si = int(np.searchsorted(s.dates, np.datetime64(T), side="right")) - 1
+            if si < C.MIN_BARS or (T - pd.Timestamp(s.dates[si])).days > C.STALE_DAYS:
+                return None
+            ei = si + 1
+            if ei >= len(s.dates) or cp + C.ENTRY_WAIT >= self.nd or s.dates[ei] > self.cal[cp + C.ENTRY_WAIT]:
+                return None
+            atr = float(s.atr14[si])
+            return C.Cand(ticker, int(rank), float(L), si, ei, atr, atr / s.close[si] * 100.0)
+
+        def front_back(self):
+            """일별 로그수익(길이 n−1)의 앞 구간(~2021-12-31)·뒤 구간 마스크."""
+            m = self.ddates[1:] <= SPLIT
+            return m, ~m
+
+    return PMarket(series, cal, bench)
+
+
+def random_picks(pools: list[list], seed: int, n: int = N_PICK):
+    """tmsim_core.Market.random 과 같은 난수(default_rng([시드, 날짜 번호]) 의 순열). 풀에서 n개(풀이 작으면 전부)."""
+    def f(k: int):
+        pl = pools[k]
+        if not pl:
+            return []
+        idx = np.random.default_rng([seed, k]).permutation(len(pl))[:min(n, len(pl))]
+        return [pl[i] for i in idx]
+    return f
+
+
+def list_picks(lists: list[list]):
+    return lambda k: lists[k]
+
+
+# --------------------------------------------------------------------------- 패널 읽기·점수
+FUND4 = ["fundamental", "altman_z", "piotroski", "gross_profit"]
+ATR_GATE = 8.0
+ALT_FLOOR, PIO_FLOOR = 1.1, 2.0
+SMALL_POOL = 3 * N_PICK
+
+
+def load_feat(data: Path, line: str, with_tgt: bool = False, tag: str = "") -> pd.DataFrame:
+    """줄 하나의 패널(premise_us_panel.py 가 만든 것). with_tgt: 결과 변수(premise_us_targets.py)를 붙인다."""
+    f = pd.read_parquet(data / "us_panel" / f"feat_{line}{tag}.parquet")
+    if with_tgt:
+        t = pd.read_parquet(data / "us_panel" / f"tgt_{line}.parquet")
+        f = f.merge(t.drop(columns=["k"]), on=["ticker", "date"], how="left")
+    f["front"] = f["date"] <= pd.Timestamp("2021-12-31")
+    return f
+
+
+def cands_of(rows: pd.DataFrame, rank_col: str | None = None, score_col: str | None = None) -> list:
+    """패널 행들 → 엔진 후보 목록. rows 는 eng_ok 인 행이어야 한다. 종목코드 순(무작위 뽑기가 재현되도록)."""
+    _AL, _D, C = _engine()
+    out = []
+    for r in rows.sort_values("ticker").itertuples():
+        out.append(C.Cand(r.ticker, int(getattr(r, rank_col)) if rank_col else 0, float(getattr(r, score_col)) if score_col else float("nan"),
+                          int(r.si), int(r.ei), float(r.atr), float(r.atr_pct)))
+    return out
+
+
+def pools_by_date(f: pd.DataFrame, mask: np.ndarray, n_dates: int) -> list[list]:
+    """신호일 번호(k) → 그 조건에 드는 후보 목록."""
+    pools: list[list] = [[] for _ in range(n_dates)]
+    sub = f[mask]
+    for k, g in sub.groupby("k", sort=True):
+        pools[int(k)] = cands_of(g)
+    return pools
+
+
+def ranked_lists(f: pd.DataFrame, mask: np.ndarray, score: str, n_dates: int, top: int = N_PICK, gate: str | None = None) -> list[list]:
+    """조건(mask)에 드는 행을 점수 순(같으면 종목코드 순)으로 세워 앞의 top 개를 자른 뒤, gate 열이 참인 것만 남긴다
+    (앞선 검증의 엔진과 같은 순서: 15위까지 자르고 나서 ATR 게이트·부도 재확인·엔진 조건을 건다)."""
+    _AL, _D, C = _engine()
+    out: list[list] = [[] for _ in range(n_dates)]
+    sub = f[mask & f[score].notna().to_numpy()]
+    for k, g in sub.groupby("k", sort=True):
+        g = g.sort_values([score, "ticker"], ascending=[False, True]).head(top)
+        rows = []
+        for i, r in enumerate(g.itertuples()):
+            if gate is not None and not getattr(r, gate):
+                continue
+            rows.append(C.Cand(r.ticker, i + 1, float(getattr(r, score)), int(r.si), int(r.ei), float(r.atr), float(r.atr_pct)))
+        out[int(k)] = rows
+    return out
+
+
+def run_accounts(M, pools: list[list], seeds: int, n_fn=None, cfg=None) -> dict:
+    """무작위 계좌 seeds 개(운영 규칙 B0). 반환: 일별 로그수익 행렬(float32)과 계좌별 개수들.
+    n_fn(k) 가 있으면 신호일 k에 뽑는 개수(순위 계좌와 같은 개수로 맞출 때)."""
+    AL, _D, _C = _engine()
+    cfg = cfg or AL.B0
+    nr = M.nd - M.d0 - 1
+    A = np.empty((seeds, nr), dtype=np.float32)
+    npos, nstop, nclosed, inv = (np.empty(seeds) for _ in range(4))
+    for s in range(seeds):
+        if n_fn is None:
+            pk = random_picks(pools, s)
+        else:
+            def pk(k, s=s):
+                pl = pools[k]
+                m = min(n_fn(k), len(pl))
+                if not pl or m <= 0:
+                    return []
+                idx = np.random.default_rng([s, k]).permutation(len(pl))[:m]
+                return [pl[i] for i in idx]
+        r = M.run_x(cfg, pk)
+        A[s] = np.diff(np.log(r["equity"]))
+        npos[s], nstop[s], nclosed[s], inv[s] = r["n_pos"], r["n_stop"], r["n_closed"], r["invested_mean"]
+    return {"A": A, "n_pos": npos, "n_stop": nstop, "n_closed": nclosed, "invested": inv}
+
+
+def rows_mdd(R: np.ndarray) -> np.ndarray:
+    c = np.concatenate([np.zeros((R.shape[0], 1)), np.cumsum(R, axis=1, dtype=np.float64)], axis=1)
+    return 1.0 - np.exp(-(np.maximum.accumulate(c, axis=1) - c).max(axis=1))
+
+
+def sub_mask(dates: np.ndarray, lo: str, hi: str) -> np.ndarray:
+    """일별 로그수익(길이 n−1) 가운데 (lo, hi] 에 드는 날."""
+    return (dates[1:] > np.datetime64(lo)) & (dates[1:] <= np.datetime64(hi))
+
+
+def acct_summary(M, res: dict) -> dict:
+    """무작위 계좌 묶음의 수준: 연 로그수익(전체·앞·뒤·2020년), 낙폭, 손절 비율, 투자 비중, 한 해 포지션 수."""
+    A = res["A"].astype(np.float64)
+    mf, mb = M.front_back()
+    m20 = sub_mask(M.ddates, Y2020[1], Y2020[2])
+    ann = A.sum(axis=1) / M.years
+    af = A[:, mf].sum(axis=1) / (mf.sum() / M.spy)
+    ab = A[:, mb].sum(axis=1) / (mb.sum() / M.spy)
+    a20 = A[:, m20].sum(axis=1) / (m20.sum() / M.spy)
+    mdd = rows_mdd(A)
+    return {"ann_mean": float(ann.mean()), "ann_med": float(np.median(ann)), "ann_p05": float(np.quantile(ann, 0.05)),
+            "ann_p95": float(np.quantile(ann, 0.95)), "ann_sd": float(ann.std(ddof=1)), "cagr_of_mean": float(np.expm1(ann.mean())),
+            "ann_front": float(af.mean()), "ann_back": float(ab.mean()), "ann_2020": float(a20.mean()),
+            "ann_ex2020": float((A[:, ~m20].sum(axis=1) / ((~m20).sum() / M.spy)).mean()),
+            "mdd_mean": float(mdd.mean()), "mdd_med": float(np.median(mdd)),
+            "stop_share": float(res["n_stop"].sum() / max(1.0, res["n_closed"].sum())), "invested": float(res["invested"].mean()),
+            "pos_per_year": float(res["n_pos"].mean() / M.years), "_ann": ann, "_af": af, "_ab": ab, "_a20": a20, "_mdd": mdd}
+
+
+def acct_contrast(M, a: dict, b: dict, sa: dict, sb: dict, mdd_seeds: int = 200, mdd_B: int = 1000) -> dict:
+    """계좌 묶음 a − b: 시드 평균 연 로그수익의 차이와 달 블록 범위(전체·앞·뒤·2020년·2020년 제외), 앞선 시드의 비율, 낙폭 차이."""
+    AL, _D, _C = _engine()
+    ma, mb_ = a["A"].mean(axis=0, dtype=np.float64), b["A"].mean(axis=0, dtype=np.float64)
+    out = {}
+    c = AL.boot_contrast(ma, mb_, M.boot_mat(), M.spy)
+    out.update(d=c["d_ret"], d_lo=c["d_ret_lo"], d_hi=c["d_ret_hi"], d_se=c["d_ret_se"], mde=c["mde"], p_pos=c["p_pos"])
+    for tag, (_nm, lo, hi) in (("front", PERIODS[0]), ("back", PERIODS[1])):
+        m = sub_mask(M.ddates, lo, hi)
+        cc = AL.boot_contrast(ma, mb_, M.sub_boot_mat(lo, hi), M.spy)       # 범위: 그 구간의 달만 다시 뽑는다(수익 분해와 같은 방식)
+        out.update({f"d_{tag}": AL.ann((ma - mb_)[m], M.spy), f"d_{tag}_lo": cc["d_ret_lo"], f"d_{tag}_hi": cc["d_ret_hi"]})
+    m20 = sub_mask(M.ddates, Y2020[1], Y2020[2])
+    out["d_2020"] = AL.ann((ma - mb_)[m20], M.spy)
+    out["d_ex2020"] = AL.ann((ma - mb_)[~m20], M.spy)
+    n = min(len(sa["_ann"]), len(sb["_ann"]))
+    out["seeds_ahead_paired"] = float((sa["_ann"][:n] > sb["_ann"][:n]).mean())
+    ra = pd.Series(np.concatenate([sa["_ann"], sb["_ann"]])).rank().to_numpy()[:len(sa["_ann"])]
+    out["seeds_ahead_all_pairs"] = float((ra.sum() - len(sa["_ann"]) * (len(sa["_ann"]) + 1) / 2) / (len(sa["_ann"]) * len(sb["_ann"])))
+    out["d_mdd"] = float(sa["_mdd"].mean() - sb["_mdd"].mean())
+    if mdd_seeds:
+        mat, _lens = M.boot_mat()
+        rng = np.random.default_rng(AL.BOOT_SEED)
+        pick = rng.choice(len(mat), size=min(mdd_B, len(mat)), replace=False)
+        na, nb = min(mdd_seeds, len(a["A"])), min(mdd_seeds, len(b["A"]))
+        Aa = np.concatenate([a["A"][:na].astype(np.float64), np.zeros((na, 1))], axis=1)
+        Ab = np.concatenate([b["A"][:nb].astype(np.float64), np.zeros((nb, 1))], axis=1)
+        dm = np.empty(len(pick))
+        for i, bi in enumerate(pick):
+            ix = mat[bi]
+            dm[i] = rows_mdd(Aa[:, ix]).mean() - rows_mdd(Ab[:, ix]).mean()
+        out["d_mdd_lo"], out["d_mdd_hi"] = float(np.quantile(dm, 0.025)), float(np.quantile(dm, 0.975))
+    return out
+
+
+def spearman(a: np.ndarray, b: np.ndarray, min_n: int = 10) -> float:
+    ok = np.isfinite(a) & np.isfinite(b)
+    if ok.sum() < min_n:
+        return float("nan")
+    ra = pd.Series(a[ok]).rank().to_numpy()
+    rb = pd.Series(b[ok]).rank().to_numpy()
+    if ra.std() == 0 or rb.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def month_key(dates) -> np.ndarray:
+    d = pd.to_datetime(pd.Series(dates))
+    return (d.dt.year * 100 + d.dt.month).to_numpy()
