@@ -1,0 +1,76 @@
+{
+ "split_events": 2386,
+ "tickers_with_split_events": 1306,
+ "tickers_asked": 4525,
+ "tickers_source_gave_nothing": 48,
+ "lines": {
+  "me": {
+   "rows": 299935,
+   "mcap_share_all": 0.8136229516395219,
+   "mcap_share_G1": 0.815489905738741,
+   "mcap_share_G2": 0.8696689862136333,
+   "mcap_share_G2_by_universe": {
+    "U50": 0.800665504674378,
+    "U30": 0.8695284520493434,
+    "NC": 0.9020073026523084
+   },
+   "median_mcap_musd_G2_by_universe": {
+    "U50": 1099.7618517116584,
+    "U30": 2789.8371973778,
+    "NC": 6417.184528055783
+   },
+   "rows_with_split_factor_not_1": 23742
+  },
+  "d08": {
+   "rows": 296913,
+   "mcap_share_all": 0.8078494373772789,
+   "mcap_share_G1": 0.8099626683031246,
+   "mcap_share_G2": 0.8707520493267592,
+   "mcap_share_G2_by_universe": {
+    "U50": 0.8019571865443426,
+    "U30": 0.868254128070882,
+    "NC": 0.9031734179578123
+   },
+   "median_mcap_musd_G2_by_universe": {
+    "U50": 1099.9967253180541,
+    "U30": 2768.6691721622715,
+    "NC": 6436.870464479141
+   },
+   "rows_with_split_factor_not_1": 23569
+  },
+  "d15": {
+   "rows": 297289,
+   "mcap_share_all": 0.8091049450198292,
+   "mcap_share_G1": 0.8111412395381178,
+   "mcap_share_G2": 0.8707554808490575,
+   "mcap_share_G2_by_universe": {
+    "U50": 0.8004463916673555,
+    "U30": 0.8691673828421212,
+    "NC": 0.9030825496342738
+   },
+   "median_mcap_musd_G2_by_universe": {
+    "U50": 1114.261975738017,
+    "U30": 2804.5415622150804,
+    "NC": 6436.693686848584
+   },
+   "rows_with_split_factor_not_1": 23486
+  },
+  "d22": {
+   "rows": 297671,
+   "mcap_share_all": 0.8103510251250542,
+   "mcap_share_G1": 0.8125235981334106,
+   "mcap_share_G2": 0.8702203400233229,
+   "mcap_share_G2_by_universe": {
+    "U50": 0.8004385074505664,
+    "U30": 0.8695434270535759,
+    "NC": 0.9027944937565819
+   },
+   "median_mcap_musd_G2_by_universe": {
+    "U50": 1108.909367228927,
+    "U30": 2828.1138310888005,
+    "NC": 6436.070078003723
+   },
+   "rows_with_split_factor_not_1": 23529
+  }
+ }
+}

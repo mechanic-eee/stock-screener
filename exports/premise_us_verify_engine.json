@@ -176,5 +176,61 @@
    "d15_ohlc": "독립 검증 §I: 연 +3.0%, 최대 낙폭 −28.9%, 손절 82%",
    "d15_study": "연 −2.0%, 최대 낙폭 −42.0%, 손절 87%"
   }
+ },
+ "second_implementation": {
+  "me_U50_L": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 8.881784197001252e-16,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 1.9984014443252818e-15,
+   "tickers": 1440
+  },
+  "me_NC_Lx": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 6.661338147750939e-16,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 3.552713678800501e-15,
+   "tickers": 1402
+  },
+  "me_UALL_Lx": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 2.886579864025407e-15,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 2.6645352591003757e-15,
+   "tickers": 1865
+  },
+  "d15_U50_L": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 3.1086244689504383e-15,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 2.220446049250313e-15,
+   "tickers": 1430
+  },
+  "d15_NC_Lx": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 4.440892098500626e-16,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 1.9984014443252818e-15,
+   "tickers": 1394
+  },
+  "d15_UALL_Lx": {
+   "dates_same": true,
+   "dates_top_differ": 0,
+   "dates_pool_differ": 0,
+   "ranked_equity_max_abs_diff": 4.440892098500626e-16,
+   "random_seeds": 10,
+   "random_equity_max_abs_diff": 2.6645352591003757e-15,
+   "tickers": 1859
+  }
  }
 }
