@@ -171,6 +171,9 @@ def stage_second(data, seeds: int, lines: list[str]) -> dict:
             d_rank = float(np.abs(rw["equity"] - rm["equity"]).max())
             d_rand = 0.0
             n_fn = [len(x) for x in top]
+            # 무작위 뽑기는 풀의 순서에 달려 있다: 두 번째 구현은 풀을 순위 순으로 두므로, 같은 순서로 맞춘 뒤 같은 난수로 뽑는다
+            by_t = [{c.ticker: c for c in pl} for pl in pool]
+            pool = [[by_t[k][c.ticker] for c in W.pool[k]] if n_pool == 0 else pool[k] for k in range(len(pool))]
             for s in range(seeds):
                 xw = W.run(AR.Rules("B0"), W.random(s), want_detail=False)["equity"]
 

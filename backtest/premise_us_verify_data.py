@@ -141,12 +141,47 @@ def check_cut(data, cut: str) -> dict:
     return res
 
 
+def check_fwd(data) -> dict:
+    """이후 수익: 분기말 신호일에서 종가 기준 60·120·250봉 수익(b2b)이 기존 검증 패널의 값과 같은가(사전 등록 §7-7, 결과 계산 뒤에 돌린다)."""
+    f = PL.load_feat(data, "me", with_tgt=True)[["ticker", "date", "b2b_60", "b2b_120", "b2b_250"]]
+    out = {}
+    for nm in ("validation_panel_US_v1", "wopt_oos_panel_US"):
+        fp = PL.EXP / f"{nm}.parquet"
+        if not fp.exists():
+            continue
+        o = pd.read_parquet(fp, columns=["ticker", "date", "fwd_60", "fwd_120", "fwd_250"])
+        o["date"] = pd.to_datetime(o["date"])
+        m = o.merge(f, on=["ticker", "date"], how="inner")
+        r = {"old_rows": int(len(o)), "matched_rows": int(len(m)), "dates": int(m["date"].nunique())}
+        for h in (60, 120, 250):
+            x, y = m[f"fwd_{h}"].to_numpy(float), m[f"b2b_{h}"].to_numpy(float) * 100.0
+            both = np.isfinite(x) & np.isfinite(y)
+            d = np.abs(x[both] - y[both])
+            r[f"h{h}"] = {"both": int(both.sum()), "same_within_1e-6": int((d < 1e-6).sum()), "max_abs_diff_pct_points": float(d.max()) if len(d) else 0.0,
+                          "diff_rows": int((d >= 1e-6).sum()), "only_old": int((np.isfinite(x) & ~np.isfinite(y)).sum()),
+                          "only_new": int((~np.isfinite(x) & np.isfinite(y)).sum())}
+            if (d >= 1e-6).any():
+                bad = m[both][d >= 1e-6]
+                r[f"h{h}"]["diff_tickers"] = sorted(bad["ticker"].unique().tolist())[:20]
+                r[f"h{h}"]["diff_dates"] = sorted({str(x.date()) for x in bad["date"]})[:12]
+        out[nm] = r
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=None)
     ap.add_argument("--cuts", nargs="*", default=["2019-06-28", "2021-03-31", "2024-09-30"])
+    ap.add_argument("--fwd", action="store_true", help="이후 수익만 기존 검증 패널과 대조해 결과 파일에 더한다(결과 변수를 만든 뒤)")
     args = ap.parse_args()
     data = PL.data_dir(args.data)
+    if args.fwd:
+        fp = PL.EXP / "premise_us_verify_data.json"
+        out = json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {}
+        out["forward_returns_vs_old_panels"] = check_fwd(data)
+        fp.write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        print(json.dumps(out["forward_returns_vs_old_panels"], ensure_ascii=False, indent=1), flush=True)
+        return 0
     uni = PL.load_universe(data)
     out = {"bars_vs_old_ohlc": check_bars(data)}
     diffs = []

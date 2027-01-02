@@ -446,3 +446,33 @@ def spearman(a: np.ndarray, b: np.ndarray, min_n: int = 10) -> float:
 def month_key(dates) -> np.ndarray:
     d = pd.to_datetime(pd.Series(dates))
     return (d.dt.year * 100 + d.dt.month).to_numpy()
+
+
+class BoundedDict(dict):
+    """엔진의 경로 캐시(Market._paths) 자리에 넣는 사전: 항목이 cap 개를 넘으면 비운다(메모리를 묶어 두려는 것 — 값은 다시 계산된다)."""
+
+    def __init__(self, cap: int):
+        super().__init__()
+        self.cap = int(cap)
+
+    def __setitem__(self, k, v):
+        if len(self) >= self.cap:
+            self.clear()
+        super().__setitem__(k, v)
+
+
+def boot_mean_diff(a, b, B: int = 5000) -> dict:
+    """시간 순으로 짝지은 두 값(달·신호일마다)의 평균 차이와 95% 범위(12개 묶음 원형 블록). NaN 인 짝은 뺀다."""
+    AL, _D, _C = _engine()
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    ok = np.isfinite(a) & np.isfinite(b)
+    r = AL.boot_mean(a[ok] - b[ok], B=B)
+    return {"d": r["mean"], "lo": r["lo"], "hi": r["hi"], "n": r["n"], "share_pos": float(((a[ok] - b[ok]) > 0).mean()) if ok.any() else float("nan")}
+
+
+def period_of_dates(dates) -> dict:
+    """신호일(또는 달) 배열 → {구간 이름: 마스크}. 앞(~2021-12)·뒤·2020년·2020년 제외."""
+    d = pd.to_datetime(pd.Series(dates)).to_numpy(dtype="datetime64[ns]")
+    front = d <= SPLIT
+    y20 = (d > np.datetime64(Y2020[1])) & (d <= np.datetime64(Y2020[2]))
+    return {"all": np.ones(len(d), dtype=bool), "front": front, "back": ~front, "y2020": y20, "ex2020": ~y20}
