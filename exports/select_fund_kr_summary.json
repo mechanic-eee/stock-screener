@@ -1,0 +1,135 @@
+{
+ "pairs_in_panel": 9400,
+ "rows": 9254,
+ "tickers": 2475,
+ "rows_four_signals": 8221,
+ "old_panel_rows": 9273,
+ "rows_both": 9254,
+ "only_old": 19,
+ "only_new": 0,
+ "compare_with_old_panel": {
+  "_score_fundamental": {
+   "rows_both": 9253,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_altman_z": {
+   "rows_both": 9059,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_piotroski": {
+   "rows_both": 8843,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_gross_profit": {
+   "rows_both": 8572,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_accruals": {
+   "rows_both": 9193,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_fundamental": {
+   "rows_both": 9253,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_altman_z": {
+   "rows_both": 9059,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_piotroski": {
+   "rows_both": 8843,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_gross_profit": {
+   "rows_both": 8572,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_accruals": {
+   "rows_both": 9193,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_revenue_yoy": {
+   "rows_both": 8734,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_op_margin": {
+   "rows_both": 9130,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_debt_to_equity": {
+   "rows_both": 9246,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_f_score": {
+   "rows_both": 8843,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_altman_z": {
+   "rows_both": 9059,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_accrual_ratio": {
+   "rows_both": 9193,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_gross_profitability": {
+   "rows_both": 8572,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  }
+ },
+ "coverage_of_rows_with_four_signals": {
+  "roic": 0.9743,
+  "interest_cover": 0.958,
+  "cfo_assets": 0.9955,
+  "op_margin_chg": 0.9956,
+  "asset_growth": 0.9996,
+  "earn_growth": 0.9996,
+  "share_chg": 0.9265,
+  "n_eps": 0.9583,
+  "n_adj": 0.9583,
+  "v_revenue": 0.9993,
+  "v_borrowings": 0.9745
+ },
+ "bank_rows_share": 0.0169,
+ "share_count_check": {
+  "pairs_compared": 1755,
+  "median_ratio_eps_count_over_issued": 0.9847586834580703,
+  "within_10pct": 0.8433048433048433,
+  "within_25pct": 0.9601139601139601,
+  "p05": 0.8370879882152178,
+  "p95": 1.0316461740638152
+ },
+ "unit_adjusted_rows": 517,
+ "final_link": {
+  "tickers_with_count": 2446,
+  "tickers_linked": 531,
+  "tickers_linked_up(more_shares_now)": 211,
+  "tickers_linked_down(fewer_shares_now)": 320,
+  "rows_with_count": 8874,
+  "rows_dropped_by_guard": 137,
+  "last_count_year": {
+   "2021": 78,
+   "2022": 143,
+   "2023": 130,
+   "2024": 398,
+   "2025": 1697
+  }
+ }
+}

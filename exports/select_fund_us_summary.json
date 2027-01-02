@@ -1,0 +1,179 @@
+{
+ "epochs_old": 40294,
+ "epochs_new": 40294,
+ "both": 40294,
+ "only_old": 0,
+ "only_new": 0,
+ "compare_with_old_panel": {
+  "_score_fundamental": {
+   "rows_both": 39334,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_altman_z": {
+   "rows_both": 27617,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_piotroski": {
+   "rows_both": 35978,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_gross_profit": {
+   "rows_both": 19618,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_accruals": {
+   "rows_both": 32856,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_score_share_issuance": {
+   "rows_both": 31912,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_fundamental": {
+   "rows_both": 39334,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_altman_z": {
+   "rows_both": 27617,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_piotroski": {
+   "rows_both": 35978,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_gross_profit": {
+   "rows_both": 19618,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_accruals": {
+   "rows_both": 32856,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "_val_share_issuance": {
+   "rows_both": 31912,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_revenue_yoy": {
+   "rows_both": 18998,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_op_margin": {
+   "rows_both": 16382,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_debt_to_equity": {
+   "rows_both": 35483,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_f_score": {
+   "rows_both": 35978,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_altman_z": {
+   "rows_both": 27617,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_accrual_ratio": {
+   "rows_both": 32856,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_gross_profitability": {
+   "rows_both": 19618,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  },
+  "raw_share_change_yoy": {
+   "rows_both": 31912,
+   "nan_pattern_same": true,
+   "max_abs_diff": 0.0
+  }
+ },
+ "coverage_of_epochs_with_four_signals": {
+  "roic": 0.7742,
+  "interest_cover": 0.7477,
+  "cfo_assets": 0.9164,
+  "op_margin_chg": 0.6242,
+  "asset_growth": 0.9999,
+  "earn_growth": 0.9955,
+  "raw_share_change_yoy": 0.8184,
+  "v_borrowings": 0.785,
+  "v_interest_expense": 0.7676
+ },
+ "slim_share_of_epochs": 0.0648,
+ "debt_tags_absent_share(non-slim)": 0.2799,
+ "debt_set_unknown_by_interest_check_share(non-slim)": 0.2022,
+ "truncation": {
+  "2019-06-28": {
+   "facts_cut": {
+    "epochs_cut": 17737,
+    "epochs_full_upto_cut": 17737,
+    "both": 17737,
+    "only_cut": 0,
+    "only_full": 0,
+    "rows_with_any_difference": 0
+   },
+   "facts_and_tag_choice_cut": {
+    "epochs_cut": 17738,
+    "epochs_full_upto_cut": 17737,
+    "both": 17737,
+    "only_cut": 1,
+    "only_full": 0,
+    "rows_with_any_difference": 4002
+   }
+  },
+  "2021-03-31": {
+   "facts_cut": {
+    "epochs_cut": 22998,
+    "epochs_full_upto_cut": 22998,
+    "both": 22998,
+    "only_cut": 0,
+    "only_full": 0,
+    "rows_with_any_difference": 0
+   },
+   "facts_and_tag_choice_cut": {
+    "epochs_cut": 22998,
+    "epochs_full_upto_cut": 22998,
+    "both": 22998,
+    "only_cut": 0,
+    "only_full": 0,
+    "rows_with_any_difference": 2626
+   }
+  },
+  "2024-09-30": {
+   "facts_cut": {
+    "epochs_cut": 33278,
+    "epochs_full_upto_cut": 33278,
+    "both": 33278,
+    "only_cut": 0,
+    "only_full": 0,
+    "rows_with_any_difference": 0
+   },
+   "facts_and_tag_choice_cut": {
+    "epochs_cut": 33278,
+    "epochs_full_upto_cut": 33278,
+    "both": 33278,
+    "only_cut": 0,
+    "only_full": 0,
+    "rows_with_any_difference": 2215
+   }
+  }
+ }
+}
