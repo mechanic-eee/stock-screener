@@ -1,0 +1,71 @@
+{
+ "tickers": 2778,
+ "by_source": {
+  "page": 2778
+ },
+ "listed_by_source": {
+  "page": 2596
+ },
+ "delisted_by_source": {
+  "page": 182
+ },
+ "delisted_by_year_source": {
+  "2021": {
+   "page": 28
+  },
+  "2022": {
+   "page": 28
+  },
+  "2023": {
+   "page": 16
+  },
+  "2024": {
+   "page": 27
+  },
+  "2025": {
+   "page": 32
+  },
+  "2026": {
+   "page": 51
+  }
+ },
+ "delisted_gap_last_bar_to_delisting_days": {
+  "median": 1.0,
+  "p90": 3.0,
+  "max": 5.0
+ },
+ "bars_rows": 5595426,
+ "bars_first": "2017-01-02",
+ "bars_last": "2026-12-22",
+ "kind": {
+  "ohlc": 5470356,
+  "halt": 125070
+ },
+ "bars_off_calendar_dropped": 0,
+ "raw_capped_at_3000": 1629,
+ "raw_first_bar_year": {
+  "2007": 1,
+  "2008": 1,
+  "2009": 22,
+  "2010": 14,
+  "2011": 17,
+  "2012": 20,
+  "2013": 36,
+  "2014": 1582,
+  "2015": 113,
+  "2016": 86,
+  "2017": 87,
+  "2018": 100,
+  "2019": 96,
+  "2020": 79,
+  "2021": 96,
+  "2022": 77,
+  "2023": 102,
+  "2024": 94,
+  "2025": 89,
+  "2026": 66
+ },
+ "raw_first_bar_min": "2007-06-05",
+ "raw_last_bar_max": "2026-12-30",
+ "listed_last_bar_before_cal_end": 0
+}

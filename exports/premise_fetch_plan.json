@@ -1,0 +1,37 @@
+{
+ "universe_common": 2778,
+ "tickers_no_price_file_yet": 0,
+ "tickers_no_bars": 0,
+ "tickers_ever_above_liquidity_floor": 2484,
+ "of_which_delisted": 96,
+ "tickers_without_corp_code": 0,
+ "tickers_without_corp_code_delisted": 0,
+ "panel_rows_all_lines": 237728,
+ "panel_rows_with_both_reports_cached_now": 92895,
+ "panel_rows_cached_share": 0.3908,
+ "signal_dates": 213,
+ "fiscal_years": [
+  2020,
+  2025
+ ],
+ "company_years_needed": 12230,
+ "company_years_cached": 3881,
+ "company_years_cached_empty": 169,
+ "fs_company_years_to_fetch": 8180,
+ "fs_tickers_to_fetch": 2167,
+ "fs_requests_min": 8180,
+ "fs_requests_max": 16360,
+ "share_company_years_to_fetch": 9405,
+ "share_prev_company_years_to_fetch": 2825,
+ "requests_total_min": 20410,
+ "requests_total_max": 28590,
+ "priority_order": [
+  "재무제표(종목별로 필요한 연도 전부, 패널에 자주 나오는 종목부터)",
+  "주식수 Y",
+  "주식수 Y−1"
+ ],
+ "outputs": {
+  "universe_file": "<data>/universe/fetch_universe.csv",
+  "corp_map": "<data>/universe/dart_corp_map.json"
+ }
+}
