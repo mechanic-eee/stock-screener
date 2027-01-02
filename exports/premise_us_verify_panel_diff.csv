@@ -1,0 +1,4 @@
+line,ticker,date,side,why,drawdown_pct
+me,CBIO,2023-02-28,only_old,not in new panel,61.97530864197531
+d15,CBIO,2023-02-15,only_old,not in new panel,62.46913580246913
+d15,CBIO,2023-03-15,only_old,not in new panel,63.20987654320987

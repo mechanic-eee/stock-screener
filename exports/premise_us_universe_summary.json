@@ -1,0 +1,47 @@
+{
+ "price_file": {
+  "tickers": 6229,
+  "first_bar": "2016-06-01",
+  "last_bar": "2026-06-26",
+  "by_security_type": {
+   "common": 5122,
+   "etf": 494,
+   "warrant_unit": 430,
+   "fund": 133,
+   "spac": 50
+  }
+ },
+ "common": {
+  "tickers": 5122,
+  "to_file_end": 5122,
+  "truncated_at_file_start": 2843,
+  "first_bar_year": {
+   "2016": 2908,
+   "2017": 148,
+   "2018": 194,
+   "2019": 171,
+   "2020": 271,
+   "2021": 494,
+   "2022": 146,
+   "2023": 150,
+   "2024": 217,
+   "2025": 278,
+   "2026": 145
+  },
+  "with_extension_to": "2026-12-21",
+  "with_extension": 5052,
+  "extension_to_end": 4922,
+  "vanished_after_file_end": 70,
+  "with_cik": 5072,
+  "without_cik": 50,
+  "distinct_cik": 5039
+ },
+ "delisted_names_in_source": 0,
+ "note": "시세 파일은 2026-05 ~ 06에 상장돼 있던 종목만 담는다. 그 전에 상장폐지된 종목은 없다.",
+ "listing_now": {
+  "rows": 8408,
+  "common_in_universe_still_listed": 4844,
+  "common_in_universe_not_listed_now": 278,
+  "common_type_changed": 2
+ }
+}
