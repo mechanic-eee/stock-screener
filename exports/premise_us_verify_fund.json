@@ -1,0 +1,236 @@
+{
+ "old_panel_rows_common": 77295,
+ "month_end": {
+  "rows": 77295,
+  "old_available": 62711,
+  "new_available": 63203,
+  "availability_same": 0.9936347758587231,
+  "both_available": 62711,
+  "period_same": 1.0,
+  "fields": {
+   "raw_revenue_yoy": {
+    "old_present": 44364,
+    "new_present": 44364,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_op_margin": {
+    "old_present": 42382,
+    "new_present": 42382,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_debt_to_equity": {
+    "old_present": 54479,
+    "new_present": 54479,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_f_score": {
+    "old_present": 60060,
+    "new_present": 60060,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_altman_z": {
+    "old_present": 52817,
+    "new_present": 52817,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_accrual_ratio": {
+    "old_present": 58117,
+    "new_present": 58117,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_gross_profitability": {
+    "old_present": 35591,
+    "new_present": 35591,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_share_change_yoy": {
+    "old_present": 48303,
+    "new_present": 48303,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_fundamental": {
+    "old_present": 62191,
+    "new_present": 62191,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_altman_z": {
+    "old_present": 52817,
+    "new_present": 52817,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_piotroski": {
+    "old_present": 60060,
+    "new_present": 60060,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_gross_profit": {
+    "old_present": 35591,
+    "new_present": 35591,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_accruals": {
+    "old_present": 58117,
+    "new_present": 58117,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_share_issuance": {
+    "old_present": 48303,
+    "new_present": 48303,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   }
+  },
+  "fund4_old": 31420,
+  "fund4_new": 31625,
+  "fund4_same": 0.9973478232744679,
+  "fund4_rows_all_four_scores_same": 1.0
+ },
+ "d15": {
+  "rows": 76491,
+  "old_available": 62083,
+  "new_available": 62608,
+  "availability_same": 0.9931364474251873,
+  "both_available": 62083,
+  "period_same": 1.0,
+  "fields": {
+   "raw_revenue_yoy": {
+    "old_present": 43840,
+    "new_present": 43840,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_op_margin": {
+    "old_present": 41885,
+    "new_present": 41885,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_debt_to_equity": {
+    "old_present": 53959,
+    "new_present": 53959,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_f_score": {
+    "old_present": 59453,
+    "new_present": 59453,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_altman_z": {
+    "old_present": 52325,
+    "new_present": 52325,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_accrual_ratio": {
+    "old_present": 57507,
+    "new_present": 57507,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_gross_profitability": {
+    "old_present": 35237,
+    "new_present": 35237,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "raw_share_change_yoy": {
+    "old_present": 47863,
+    "new_present": 47863,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_fundamental": {
+    "old_present": 61564,
+    "new_present": 61564,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_altman_z": {
+    "old_present": 52325,
+    "new_present": 52325,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_piotroski": {
+    "old_present": 59453,
+    "new_present": 59453,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_gross_profit": {
+    "old_present": 35237,
+    "new_present": 35237,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_accruals": {
+    "old_present": 57507,
+    "new_present": 57507,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   },
+   "_score_share_issuance": {
+    "old_present": 47863,
+    "new_present": 47863,
+    "presence_same": 1.0,
+    "value_same_where_both": 1.0,
+    "all_same": 1.0
+   }
+  },
+  "fund4_old": 31114,
+  "fund4_new": 31333,
+  "fund4_same": 0.9971369180687925,
+  "fund4_rows_all_four_scores_same": 1.0
+ },
+ "diff_rows": 492,
+ "diff_rows_by_reason": {
+  "new_only": 492
+ },
+ "diff_tickers": 228,
+ "diff_tickers_by_reason": {
+  "new_only": 228
+ },
+ "both_available_rows": 62711
+}

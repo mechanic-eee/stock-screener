@@ -1,0 +1,15 @@
+{
+ "companies_with_10K_index": 3577,
+ "epochs": 40294,
+ "companies_with_epochs": 3576,
+ "epochs_all_four_signals": 15917,
+ "companies_ever_all_four": 1957,
+ "signal_coverage_of_epochs": {
+  "fundamental": 0.9762,
+  "altman_z": 0.6854,
+  "piotroski": 0.8929,
+  "gross_profit": 0.4869,
+  "accruals": 0.8154,
+  "share_issuance": 0.792
+ }
+}

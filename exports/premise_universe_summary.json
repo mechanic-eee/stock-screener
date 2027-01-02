@@ -1,0 +1,57 @@
+{
+ "listed_rows": 2775,
+ "listed_by_type": {
+  "common": 2596,
+  "preferred": 111,
+  "spac": 68
+ },
+ "listed_common_by_market": {
+  "KOSDAQ": 1718,
+  "KOSPI": 828,
+  "KOSDAQ GLOBAL": 50
+ },
+ "delisted_since": "2021-01-01",
+ "delisting_rows_in_window_all_types": 937,
+ "delisted_stock_rows": 342,
+ "still_listed_under_same_code": 0,
+ "delisted_by_type": {
+  "common": 182,
+  "spac": 140,
+  "preferred": 20
+ },
+ "delisted_common_by_year": {
+  "2021": {
+   "n": 28,
+   "in_old_file": 27
+  },
+  "2022": {
+   "n": 28,
+   "in_old_file": 28
+  },
+  "2023": {
+   "n": 16,
+   "in_old_file": 16
+  },
+  "2024": {
+   "n": 27,
+   "in_old_file": 27
+  },
+  "2025": {
+   "n": 32,
+   "in_old_file": 32
+  },
+  "2026": {
+   "n": 51,
+   "in_old_file": 21
+  }
+ },
+ "old_live_file_tickers": 1635,
+ "old_live_not_in_listing_now": 33,
+ "old_live_not_common_now": 190,
+ "old_delisted_file_tickers": 337,
+ "old_delisted_not_common_delisted_now": 186,
+ "reclassified_vs_ops_name_rule": 3,
+ "common_total": 2778,
+ "common_listed": 2596,
+ "common_delisted": 182
+}

@@ -1,0 +1,92 @@
+{
+ "share_files_saved": 1843,
+ "share_files_no_data": 5,
+ "companies": 369,
+ "by_year": {
+  "2021": 369,
+  "2022": 369,
+  "2023": 369,
+  "2024": 368,
+  "2025": 368
+ },
+ "fields_in_file": [
+  "corp_cls",
+  "corp_code",
+  "corp_name",
+  "distb_stock_co",
+  "etc",
+  "istc_totqy",
+  "isu_stock_totqy",
+  "now_to_dcrs_stock_totqy",
+  "now_to_isu_stock_totqy",
+  "profit_incnr",
+  "rcept_no",
+  "rdmstk_repy",
+  "redc",
+  "se",
+  "stlm_dt",
+  "tesstk_co"
+ ],
+ "row_kinds_example": [
+  "보통주",
+  "우선주",
+  "합계",
+  "비고"
+ ],
+ "planned_share_company_years": 12230,
+ "fetched_share_of_plan": 0.1511,
+ "panel_coverage": {
+  "me": {
+   "gated_rows_with_share_count": 0.3639,
+   "tickers_with_any": 369,
+   "tickers": 2352,
+   "U50": 0.3024,
+   "U30": 0.3689,
+   "U10": 0.4723,
+   "U0": 0.5395,
+   "NC": 0.4908,
+   "UALL": 0.3639,
+   "turnover_median_with_bn": 6.64,
+   "turnover_median_without_bn": 1.19
+  },
+  "d08": {
+   "gated_rows_with_share_count": 0.362,
+   "tickers_with_any": 369,
+   "tickers": 2343,
+   "U50": 0.2991,
+   "U30": 0.3687,
+   "U10": 0.4739,
+   "U0": 0.5392,
+   "NC": 0.4914,
+   "UALL": 0.362,
+   "turnover_median_with_bn": 6.59,
+   "turnover_median_without_bn": 1.17
+  },
+  "d15": {
+   "gated_rows_with_share_count": 0.3625,
+   "tickers_with_any": 369,
+   "tickers": 2329,
+   "U50": 0.3007,
+   "U30": 0.3675,
+   "U10": 0.4693,
+   "U0": 0.5327,
+   "NC": 0.4869,
+   "UALL": 0.3625,
+   "turnover_median_with_bn": 6.59,
+   "turnover_median_without_bn": 1.18
+  },
+  "d22": {
+   "gated_rows_with_share_count": 0.364,
+   "tickers_with_any": 369,
+   "tickers": 2337,
+   "U50": 0.3023,
+   "U30": 0.3688,
+   "U10": 0.4657,
+   "U0": 0.5465,
+   "NC": 0.4887,
+   "UALL": 0.364,
+   "turnover_median_with_bn": 6.65,
+   "turnover_median_without_bn": 1.19
+  }
+ }
+}
