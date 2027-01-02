@@ -1,0 +1,28 @@
+{
+ "companies_needed": 4465,
+ "company_files": 4434,
+ "files_by_folder": {
+  "edgar_cache": 2529,
+  "us_facts": 1496,
+  "wopt_edgar_cache": 409
+ },
+ "fact_rows": 301401,
+ "companies_with_any_extra_fact": 3122,
+ "companies_with_interest": 3073,
+ "companies_with_any_debt_tag": 2911,
+ "rows_by_field": {
+  "interest_exp": 161163,
+  "lt_debt_nc": 28444,
+  "lt_debt_total": 27856,
+  "lt_debt_cur": 22331,
+  "loc": 11382,
+  "st_borrow": 10203,
+  "lt_debt_lease": 9587,
+  "lt_debt_lease_cur": 7190,
+  "debt_cur": 6501,
+  "notes_lt": 6232,
+  "debt_combined": 3809,
+  "conv_notes": 3372,
+  "notes_cur": 3331
+ }
+}

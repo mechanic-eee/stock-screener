@@ -1,0 +1,197 @@
+{
+ "NC": {
+  "discovery_pass": [
+   "rsi14",
+   "bb_pctb",
+   "obv_30",
+   "op_margin_chg",
+   "psr",
+   "ret_1m",
+   "size_tv",
+   "earn_growth"
+  ],
+  "discovery_pass_BH_q10": [
+   "rsi14",
+   "bb_pctb",
+   "obv_30",
+   "op_margin_chg",
+   "psr",
+   "size_tv",
+   "earn_growth"
+  ],
+  "discovery_opposite_sign": [
+   "rs_63",
+   "vs_ma200",
+   "ret_6m"
+  ],
+  "holdout_confirmed": [
+   "obv_30",
+   "psr",
+   "size_tv"
+  ],
+  "embargoed_discovery_pass": [
+   "roic",
+   "op_margin_chg",
+   "psr",
+   "ey",
+   "size_tv",
+   "earn_growth"
+  ],
+  "untestable": [],
+  "eligible_for_composite": [
+   "rsi14",
+   "bb_pctb",
+   "obv_30",
+   "op_margin_chg",
+   "psr",
+   "ret_1m",
+   "earn_growth"
+  ]
+ },
+ "UALL": {
+  "discovery_pass": [
+   "dd",
+   "atr_pct",
+   "s_fund",
+   "rs_63",
+   "vs_ma200",
+   "obv_30",
+   "share_chg",
+   "roic",
+   "int_cover",
+   "op_margin",
+   "op_margin_chg",
+   "ey",
+   "mom_12_1",
+   "hi52",
+   "ret_6m",
+   "vol250",
+   "size_tv",
+   "earn_growth"
+  ],
+  "discovery_pass_BH_q10": [
+   "dd",
+   "atr_pct",
+   "s_fund",
+   "rs_63",
+   "vs_ma200",
+   "obv_30",
+   "share_chg",
+   "roic",
+   "int_cover",
+   "op_margin",
+   "op_margin_chg",
+   "ey",
+   "mom_12_1",
+   "hi52",
+   "ret_6m",
+   "vol250",
+   "size_tv",
+   "earn_growth"
+  ],
+  "discovery_opposite_sign": [
+   "vol_surge",
+   "accruals",
+   "asset_growth"
+  ],
+  "holdout_confirmed": [
+   "dd",
+   "atr_pct",
+   "s_fund",
+   "obv_30",
+   "share_chg",
+   "roic",
+   "int_cover",
+   "op_margin",
+   "op_margin_chg",
+   "ey",
+   "vol250",
+   "size_tv",
+   "earn_growth"
+  ],
+  "embargoed_discovery_pass": [
+   "dd",
+   "s_fund",
+   "rs_63",
+   "vs_ma200",
+   "obv_30",
+   "share_chg",
+   "roic",
+   "int_cover",
+   "op_margin",
+   "op_margin_chg",
+   "ey",
+   "mom_12_1",
+   "hi52",
+   "ret_6m",
+   "vol250",
+   "size_tv",
+   "earn_growth"
+  ],
+  "untestable": [],
+  "eligible_for_composite": [
+   "atr_pct",
+   "s_fund",
+   "rs_63",
+   "vs_ma200",
+   "obv_30",
+   "share_chg",
+   "roic",
+   "int_cover",
+   "op_margin",
+   "op_margin_chg",
+   "ey",
+   "mom_12_1",
+   "hi52",
+   "ret_6m",
+   "vol250",
+   "earn_growth"
+  ]
+ },
+ "big_winners_removed_for_S2x": {
+  "발견": [
+   [
+    "267260",
+    1702.5241320352754
+   ],
+   [
+    "022100",
+    1580.0367965594282
+   ],
+   [
+    "065350",
+    1562.5319435406686
+   ],
+   [
+    "003230",
+    1338.3886801617655
+   ],
+   [
+    "298040",
+    1304.1174177614357
+   ]
+  ],
+  "보류": [
+   [
+    "009150",
+    3050.6288601978376
+   ],
+   [
+    "005930",
+    1646.3719019720556
+   ],
+   [
+    "000660",
+    1615.5845098389218
+   ],
+   [
+    "353200",
+    1565.3825209576535
+   ],
+   [
+    "319660",
+    1357.9874702861337
+   ]
+  ]
+ }
+}
